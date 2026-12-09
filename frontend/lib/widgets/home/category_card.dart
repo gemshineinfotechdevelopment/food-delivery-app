@@ -134,6 +134,7 @@ class CategoryList extends StatelessWidget {
         SizedBox(
           height: 112,
           child: ListView.separated(
+            scrollCacheExtent: const ScrollCacheExtent.pixels(0),
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: categories.length,

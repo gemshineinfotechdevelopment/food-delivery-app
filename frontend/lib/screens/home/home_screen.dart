@@ -28,6 +28,29 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey _popularSectionKey = GlobalKey();
+  final ScrollController _scrollController = ScrollController();
+  bool _isScrolled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_handleScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_handleScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _handleScroll() {
+    final scrolled = _scrollController.hasClients && _scrollController.offset > 4;
+    if (scrolled != _isScrolled) {
+      setState(() => _isScrolled = scrolled);
+    }
+  }
 
   void _scrollToPopular() {
     final target = _popularSectionKey.currentContext;
@@ -103,41 +126,69 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            // 1. Top Header (rebuilds only when selectedAddress changes)
-            SliverToBoxAdapter(
-              child: Selector<CartProvider, AddressModel>(
-                selector: (_, cart) => cart.selectedAddress,
-                builder: (context, selectedAddress, _) {
-                  final cart = context.read<CartProvider>();
-                  return AppHeader(
-                    addressLabel: selectedAddress.label,
-                    addressDetail: selectedAddress.fullAddress,
-                    onLocationTap: () => showAddressSelectionSheet(
-                      context,
-                      title: 'Select Delivery Address',
-                      addresses: cart.addresses,
-                      selectedAddressId: selectedAddress.id,
-                      onSelectAddress: cart.selectAddress,
+        child: Column(
+          children: [
+            // Fixed Top Header + Search Bar (stays completely still while scrolling)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              decoration: BoxDecoration(
+                color: AppColors.secondary,
+                border: const Border(
+                  bottom: BorderSide(color: AppColors.border),
+                ),
+                boxShadow: _isScrolled
+                    ? [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.06),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Selector<CartProvider, AddressModel>(
+                    selector: (_, cart) => cart.selectedAddress,
+                    builder: (context, selectedAddress, _) {
+                      final cart = context.read<CartProvider>();
+                      return AppHeader(
+                        addressLabel: selectedAddress.label,
+                        addressDetail: selectedAddress.fullAddress,
+                        onLocationTap: () => showAddressSelectionSheet(
+                          context,
+                          title: 'Select Delivery Address',
+                          addresses: cart.addresses,
+                          selectedAddressId: selectedAddress.id,
+                          onSelectAddress: cart.selectAddress,
+                        ),
+                        onNotificationTap: () =>
+                            _showNotificationsSheet(context),
+                        onProfileTap: () => context.go('/profile'),
+                      );
+                    },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                    child: SearchBarWidget(
+                      readOnly: true,
+                      hintText: 'Search for dishes...',
+                      onTap: () => context.go('/search'),
                     ),
-                    onNotificationTap: () => _showNotificationsSheet(context),
-                    onProfileTap: () => context.go('/profile'),
-                  );
-                },
+                  ),
+                ],
               ),
             ),
 
-            // 2. Pinned Search Bar (stays fixed at top while scrolling)
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _PinnedSearchBarDelegate(
-                onTap: () => context.go('/search'),
-              ),
-            ),
-
-            const SliverToBoxAdapter(child: SizedBox(height: 14)),
+            // Scrollable Home Content
+            Expanded(
+              child: CustomScrollView(
+                controller: _scrollController,
+                scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  const SliverToBoxAdapter(child: SizedBox(height: 14)),
 
             // 3. Promotional Banner
             SliverToBoxAdapter(
@@ -166,6 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: SizedBox(
                   height: 242,
                   child: ListView.separated(
+                    scrollCacheExtent: const ScrollCacheExtent.pixels(0),
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppDimensions.lg,
@@ -204,6 +256,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: SizedBox(
                   height: 124,
                   child: ListView.separated(
+                    scrollCacheExtent: const ScrollCacheExtent.pixels(0),
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppDimensions.lg,
@@ -326,59 +379,12 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
 
             const SliverToBoxAdapter(child: SizedBox(height: 28)),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     );
   }
-}
-
-class _PinnedSearchBarDelegate extends SliverPersistentHeaderDelegate {
-  const _PinnedSearchBarDelegate({required this.onTap});
-
-  final VoidCallback onTap;
-
-  static const double _height = 72;
-
-  @override
-  double get minExtent => _height;
-
-  @override
-  double get maxExtent => _height;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    final isPinned = shrinkOffset > 0 || overlapsContent;
-    return Container(
-      height: _height,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      decoration: BoxDecoration(
-        color: AppColors.secondary,
-        border: isPinned
-            ? const Border(bottom: BorderSide(color: AppColors.border))
-            : null,
-        boxShadow: isPinned
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ]
-            : null,
-      ),
-      child: SearchBarWidget(
-        readOnly: true,
-        hintText: 'Search for dishes...',
-        onTap: onTap,
-      ),
-    );
-  }
-
-  @override
-  bool shouldRebuild(covariant _PinnedSearchBarDelegate oldDelegate) => false;
 }

@@ -87,6 +87,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             child: SizedBox(
               height: 112,
               child: ListView.separated(
+                scrollCacheExtent: const ScrollCacheExtent.pixels(0),
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppDimensions.lg,
@@ -132,6 +133,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     }),
                   )
                 : ListView.separated(
+                    scrollCacheExtent: const ScrollCacheExtent.pixels(0),
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     itemCount: filteredFoods.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 12),

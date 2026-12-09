@@ -27,7 +27,8 @@ void main() {
     expect(find.text('Cart'), findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);
 
-    // Verify search bar stays pinned while scrolling down Home Screen
+    // Verify search bar stays completely still while scrolling down Home Screen
+    final searchPosBefore = tester.getTopLeft(find.text('Search for dishes...'));
     final verticalScrollable = find.byWidgetPredicate(
       (widget) => widget is Scrollable && widget.axis == Axis.vertical,
     );
@@ -38,6 +39,10 @@ void main() {
     );
     expect(find.text('Special Offers'), findsOneWidget);
     expect(find.text('Search for dishes...'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Search for dishes...')),
+      equals(searchPosBefore),
+    );
 
     // Tap a dish card to open Food Details Screen
     await tester.scrollUntilVisible(

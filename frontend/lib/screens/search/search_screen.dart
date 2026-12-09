@@ -162,6 +162,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         },
                       )
                     : ListView.separated(
+                        scrollCacheExtent: const ScrollCacheExtent.pixels(0),
                         padding: const EdgeInsets.all(AppDimensions.lg),
                         itemCount: results.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 12),

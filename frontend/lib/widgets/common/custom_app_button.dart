@@ -199,27 +199,158 @@ class CustomAppButton extends StatelessWidget {
   }
 }
 
-/// Reusable food image widget with memory-bounded caching and offline fallback.
-class FoodImageWidget extends StatelessWidget {
+/// Reusable food image widget that strictly defers network loading until visible in viewport.
+class FoodImageWidget extends StatefulWidget {
   const FoodImageWidget({
     super.key,
     required this.imageUrl,
     this.fallbackIcon = Icons.fastfood_rounded,
     this.fit = BoxFit.cover,
     this.cacheWidth = 520,
+    this.lazyLoad = true,
   });
 
   final String imageUrl;
   final IconData fallbackIcon;
   final BoxFit fit;
   final int? cacheWidth;
+  final bool lazyLoad;
+
+  @override
+  State<FoodImageWidget> createState() => _FoodImageWidgetState();
+}
+
+class _FoodImageWidgetState extends State<FoodImageWidget> {
+  final List<ScrollableState> _scrollables = [];
+  final List<ScrollPosition> _attachedPositions = [];
+  bool _shouldLoad = false;
+  bool _checkScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _shouldLoad = !widget.lazyLoad;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_shouldLoad) return;
+
+    _collectAncestorScrollables();
+    _attachScrollListeners();
+    _scheduleVisibilityCheck();
+  }
+
+  @override
+  void didUpdateWidget(covariant FoodImageWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.lazyLoad && !_shouldLoad) {
+      _shouldLoad = true;
+      _detachScrollListeners();
+      return;
+    }
+    if (!_shouldLoad) {
+      _scheduleVisibilityCheck();
+    }
+  }
+
+  @override
+  void dispose() {
+    _detachScrollListeners();
+    super.dispose();
+  }
+
+  void _collectAncestorScrollables() {
+    _scrollables.clear();
+    context.visitAncestorElements((element) {
+      if (element is StatefulElement && element.state is ScrollableState) {
+        _scrollables.add(element.state as ScrollableState);
+      }
+      return true;
+    });
+  }
+
+  void _attachScrollListeners() {
+    _detachScrollListeners();
+    for (final scrollable in _scrollables) {
+      final position = scrollable.position;
+      position.addListener(_onScroll);
+      _attachedPositions.add(position);
+    }
+  }
+
+  void _detachScrollListeners() {
+    for (final position in _attachedPositions) {
+      position.removeListener(_onScroll);
+    }
+    _attachedPositions.clear();
+  }
+
+  void _onScroll() {
+    if (_shouldLoad) return;
+    _checkVisibility();
+  }
+
+  void _scheduleVisibilityCheck() {
+    if (_shouldLoad || _checkScheduled) return;
+    _checkScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkScheduled = false;
+      _checkVisibility();
+    });
+  }
+
+  void _checkVisibility() {
+    if (!mounted || _shouldLoad) return;
+    if (!_isWithinScrollableViewports()) return;
+
+    _detachScrollListeners();
+    setState(() {
+      _shouldLoad = true;
+    });
+  }
+
+  bool _isWithinScrollableViewports() {
+    final renderObject = context.findRenderObject();
+    if (renderObject is! RenderBox ||
+        !renderObject.hasSize ||
+        renderObject.size.isEmpty) {
+      return false;
+    }
+    if (_scrollables.isEmpty) {
+      return true;
+    }
+
+    for (final scrollable in _scrollables) {
+      if (!scrollable.mounted) continue;
+      final viewportObject = scrollable.context.findRenderObject();
+      if (viewportObject is! RenderBox || !viewportObject.hasSize) {
+        return false;
+      }
+      final topLeft = renderObject.localToGlobal(
+        Offset.zero,
+        ancestor: viewportObject,
+      );
+      final widgetRect = topLeft & renderObject.size;
+      final viewportRect = Offset.zero & viewportObject.size;
+      if (!widgetRect.overlaps(viewportRect)) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (!_shouldLoad) {
+      return _ImagePlaceholder(icon: widget.fallbackIcon, alpha: 0.45);
+    }
+
     return Image.network(
-      imageUrl,
-      fit: fit,
-      cacheWidth: cacheWidth,
+      widget.imageUrl,
+      fit: widget.fit,
+      cacheWidth: widget.cacheWidth,
       gaplessPlayback: true,
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
         if (wasSynchronouslyLoaded) return child;
@@ -231,10 +362,10 @@ class FoodImageWidget extends StatelessWidget {
       },
       loadingBuilder: (context, child, loadingProgress) {
         if (loadingProgress == null) return child;
-        return _ImagePlaceholder(icon: fallbackIcon, alpha: 0.45);
+        return _ImagePlaceholder(icon: widget.fallbackIcon, alpha: 0.45);
       },
       errorBuilder: (context, error, stackTrace) {
-        return _ImagePlaceholder(icon: fallbackIcon, alpha: 0.75);
+        return _ImagePlaceholder(icon: widget.fallbackIcon, alpha: 0.75);
       },
     );
   }
