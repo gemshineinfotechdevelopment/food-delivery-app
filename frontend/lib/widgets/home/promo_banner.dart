@@ -135,7 +135,7 @@ class _PromoBannerState extends State<PromoBanner> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    color: Color(0xFFFFE5CC),
+                                    color: Color(0xFFFFE4E6),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),

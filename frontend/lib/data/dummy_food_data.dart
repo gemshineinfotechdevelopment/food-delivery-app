@@ -72,7 +72,7 @@ class DummyFoodData {
       maxDiscount: 120,
       minOrder: 249,
       badgeText: 'WELCOME',
-      gradientColors: [AppColors.primary, Color(0xFFFF5E3A)],
+      gradientColors: [AppColors.primary, AppColors.primaryDark],
     ),
     CouponModel(
       code: 'FEAST150',
