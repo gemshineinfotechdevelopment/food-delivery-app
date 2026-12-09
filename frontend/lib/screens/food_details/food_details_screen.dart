@@ -1,0 +1,258 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_dimensions.dart';
+import '../../core/constants/app_text_styles.dart';
+import '../../models/food_model.dart';
+import '../../providers/cart_provider.dart';
+import '../../widgets/common/custom_app_button.dart';
+import '../../widgets/food/food_details_header.dart';
+import '../../widgets/food/quantity_selector.dart';
+import '../../widgets/food/veg_nonveg_indicator.dart';
+
+class FoodDetailsScreen extends StatefulWidget {
+  const FoodDetailsScreen({super.key, required this.food});
+
+  final FoodModel food;
+
+  @override
+  State<FoodDetailsScreen> createState() => _FoodDetailsScreenState();
+}
+
+class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
+  int _quantity = 1;
+  late FoodCustomizationOption _selectedPortion;
+  final Set<String> _selectedAddOnIds = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedPortion = widget.food.portionOptions.first;
+  }
+
+  double get _addOnsExtra {
+    double total = 0;
+    for (final opt in widget.food.addOnOptions) {
+      if (_selectedAddOnIds.contains(opt.id)) {
+        total += opt.extraPrice;
+      }
+    }
+    return total;
+  }
+
+  double get _unitPrice =>
+      widget.food.price + _selectedPortion.extraPrice + _addOnsExtra;
+
+  double get _totalPrice => _unitPrice * _quantity;
+
+  void _addToCart() {
+    final food = widget.food;
+    final selectedAddOnLabels = food.addOnOptions
+        .where((opt) => _selectedAddOnIds.contains(opt.id))
+        .map((opt) => opt.label)
+        .toList();
+
+    context.read<CartProvider>().addItem(
+          food,
+          quantity: _quantity,
+          selectedPortion: _selectedPortion.label,
+          portionExtraPrice: _selectedPortion.extraPrice,
+          selectedAddOns: selectedAddOnLabels,
+          addOnsExtraPrice: _addOnsExtra,
+        );
+
+    showAppSnackBar(
+      context,
+      '${food.name} added to cart',
+      action: SnackBarAction(
+        label: 'View Cart',
+        textColor: AppColors.primary,
+        onPressed: () => context.go('/cart'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final food = widget.food;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      bottomNavigationBar: BottomActionBar(
+        child: Row(
+          children: [
+            QuantitySelector(
+              quantity: _quantity,
+              outlined: true,
+              onIncrement: () => setState(() => _quantity++),
+              onDecrement: () {
+                if (_quantity > 1) {
+                  setState(() => _quantity--);
+                }
+              },
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: CustomAppButton(
+                label: 'Add to Cart • ₹${_totalPrice.toInt()}',
+                icon: Icons.shopping_bag_outlined,
+                onPressed: _addToCart,
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FoodDetailsHeader(
+              food: food,
+              onBack: () => context.pop(),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppDimensions.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      VegNonVegIndicator(isVeg: food.isVeg, showLabel: true),
+                      RatingWidget(
+                        rating: food.rating,
+                        ratingCount: food.ratingCount,
+                        compact: false,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(food.name, style: AppTextStyles.h1),
+                  const SizedBox(height: 8),
+                  PriceWidget(
+                    price: food.price,
+                    originalPrice: food.originalPrice,
+                    fontSize: 20,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(food.description, style: AppTextStyles.body),
+                  const SizedBox(height: 22),
+
+                  // Portion Customization
+                  SurfaceCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Choose Portion Size',
+                          style: AppTextStyles.h3,
+                        ),
+                        const SizedBox(height: 10),
+                        ...food.portionOptions.map((option) {
+                          final selected = option.id == _selectedPortion.id;
+                          return InkWell(
+                            onTap: () {
+                              if (selected) return;
+                              setState(() => _selectedPortion = option);
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    selected
+                                        ? Icons.radio_button_checked_rounded
+                                        : Icons.radio_button_off_rounded,
+                                    color: selected
+                                        ? AppColors.primary
+                                        : AppColors.textMuted,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      option.label,
+                                      style: AppTextStyles.title,
+                                    ),
+                                  ),
+                                  Text(
+                                    option.extraPrice == 0
+                                        ? 'Included'
+                                        : '+₹${option.extraPrice.toInt()}',
+                                    style: AppTextStyles.bodyMuted,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  // Optional Add-Ons
+                  if (food.addOnOptions.isNotEmpty)
+                    Material(
+                      color: AppColors.secondary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusLg,
+                        ),
+                        side: const BorderSide(color: AppColors.border),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Add Extra Toppings / Sides',
+                              style: AppTextStyles.h3,
+                            ),
+                            const SizedBox(height: 8),
+                            ...food.addOnOptions.map((option) {
+                              final checked =
+                                  _selectedAddOnIds.contains(option.id);
+                              return CheckboxListTile(
+                                value: checked,
+                                contentPadding: EdgeInsets.zero,
+                                activeColor: AppColors.primary,
+                                controlAffinity: ListTileControlAffinity.leading,
+                                title: Text(
+                                  option.label,
+                                  style: AppTextStyles.title,
+                                ),
+                                secondary: Text(
+                                  '+₹${option.extraPrice.toInt()}',
+                                  style: AppTextStyles.bodyMuted,
+                                ),
+                                onChanged: (value) {
+                                  setState(() {
+                                    if (value == true) {
+                                      _selectedAddOnIds.add(option.id);
+                                    } else {
+                                      _selectedAddOnIds.remove(option.id);
+                                    }
+                                  });
+                                },
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 24),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

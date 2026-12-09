@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/food_data.dart';
+import '../../core/constants/app_colors.dart';
 
-class HomeBottomNavigation extends StatelessWidget {
-  const HomeBottomNavigation({
+class CustomBottomNavigationBar extends StatelessWidget {
+  const CustomBottomNavigationBar({
     super.key,
     required this.currentIndex,
     required this.cartCount,
@@ -18,10 +18,8 @@ class HomeBottomNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.background,
-        border: const Border(
-          top: BorderSide(color: AppColors.border),
-        ),
+        color: AppColors.secondary,
+        border: const Border(top: BorderSide(color: AppColors.border)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
@@ -33,7 +31,7 @@ class HomeBottomNavigation extends StatelessWidget {
       child: NavigationBar(
         selectedIndex: currentIndex,
         onDestinationSelected: onTap,
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.secondary,
         surfaceTintColor: Colors.transparent,
         indicatorColor: AppColors.primarySoft,
         height: 68,

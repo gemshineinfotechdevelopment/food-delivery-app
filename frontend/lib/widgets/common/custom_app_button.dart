@@ -1,0 +1,367 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_dimensions.dart';
+import '../../core/constants/app_text_styles.dart';
+
+/// Displays a consistent floating SnackBar across screens.
+void showAppSnackBar(
+  BuildContext context,
+  String message, {
+  SnackBarAction? action,
+}) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: action,
+      ),
+    );
+}
+
+/// Opens a styled ModalBottomSheet with a consistent drag handle and padding.
+Future<T?> showAppBottomSheet<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    backgroundColor: AppColors.secondary,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (sheetContext) {
+      return SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            isScrollControlled
+                ? MediaQuery.viewInsetsOf(sheetContext).bottom + 20
+                : 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              builder(sheetContext),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Reusable white surface card with rounded corners and subtle border.
+class SurfaceCard extends StatelessWidget {
+  const SurfaceCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+    this.radius = AppDimensions.radiusLg,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: AppColors.secondary,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Sticky bottom bar container shared by Food Details, Cart, Checkout, and Tracking.
+class BottomActionBar extends StatelessWidget {
+  const BottomActionBar({
+    super.key,
+    required this.child,
+  });
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      decoration: BoxDecoration(
+        color: AppColors.secondary,
+        border: const Border(top: BorderSide(color: AppColors.border)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(top: false, child: child),
+    );
+  }
+}
+
+/// Primary / outlined CTA button reused across screens.
+class CustomAppButton extends StatelessWidget {
+  const CustomAppButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.isOutlined = false,
+    this.isFullWidth = true,
+    this.height = 50,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final bool isOutlined;
+  final bool isFullWidth;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 18),
+          const SizedBox(width: 8),
+        ],
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w700,
+              color: isOutlined ? AppColors.primary : AppColors.secondary,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    final button = isOutlined
+        ? OutlinedButton(
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              side: const BorderSide(color: AppColors.primary, width: 1.5),
+              minimumSize: Size(0, height),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+              ),
+            ),
+            child: child,
+          )
+        : ElevatedButton(
+            onPressed: onPressed,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.secondary,
+              elevation: 0,
+              minimumSize: Size(0, height),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+              ),
+            ),
+            child: child,
+          );
+
+    return isFullWidth ? SizedBox(width: double.infinity, child: button) : button;
+  }
+}
+
+/// Reusable food image widget with memory-bounded caching and offline fallback.
+class FoodImageWidget extends StatelessWidget {
+  const FoodImageWidget({
+    super.key,
+    required this.imageUrl,
+    this.fallbackIcon = Icons.fastfood_rounded,
+    this.fit = BoxFit.cover,
+    this.cacheWidth = 520,
+  });
+
+  final String imageUrl;
+  final IconData fallbackIcon;
+  final BoxFit fit;
+  final int? cacheWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.network(
+      imageUrl,
+      fit: fit,
+      cacheWidth: cacheWidth,
+      gaplessPlayback: true,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded) return child;
+        return AnimatedOpacity(
+          opacity: frame == null ? 0.35 : 1,
+          duration: const Duration(milliseconds: 220),
+          child: child,
+        );
+      },
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+        return _ImagePlaceholder(icon: fallbackIcon, alpha: 0.45);
+      },
+      errorBuilder: (context, error, stackTrace) {
+        return _ImagePlaceholder(icon: fallbackIcon, alpha: 0.75);
+      },
+    );
+  }
+}
+
+class _ImagePlaceholder extends StatelessWidget {
+  const _ImagePlaceholder({
+    required this.icon,
+    required this.alpha,
+  });
+
+  final IconData icon;
+  final double alpha;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.background,
+      child: Center(
+        child: Icon(
+          icon,
+          color: AppColors.primary.withValues(alpha: alpha),
+          size: 28,
+        ),
+      ),
+    );
+  }
+}
+
+/// Reusable price display with optional strikethrough MRP.
+class PriceWidget extends StatelessWidget {
+  const PriceWidget({
+    super.key,
+    required this.price,
+    this.originalPrice,
+    this.fontSize = 15.5,
+  });
+
+  final double price;
+  final double? originalPrice;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(
+            '₹${price.toInt()}',
+            style: AppTextStyles.price.copyWith(fontSize: fontSize),
+          ),
+          if (originalPrice != null && originalPrice! > price) ...[
+            const SizedBox(width: 5),
+            Text(
+              '₹${originalPrice!.toInt()}',
+              style: TextStyle(
+                fontSize: fontSize - 3.5,
+                color: AppColors.textMuted,
+                decoration: TextDecoration.lineThrough,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Reusable rating pill badge.
+class RatingWidget extends StatelessWidget {
+  const RatingWidget({
+    super.key,
+    required this.rating,
+    this.ratingCount,
+    this.compact = true,
+  });
+
+  final double rating;
+  final int? ratingCount;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 7 : 9,
+        vertical: compact ? 3 : 4,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.successSoft,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.star_rounded,
+            color: AppColors.success,
+            size: 14,
+          ),
+          const SizedBox(width: 2),
+          Text(
+            rating.toStringAsFixed(1),
+            style: TextStyle(
+              fontSize: compact ? 11.5 : 12.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.success,
+            ),
+          ),
+          if (!compact && ratingCount != null) ...[
+            const SizedBox(width: 4),
+            Text(
+              '($ratingCount)',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

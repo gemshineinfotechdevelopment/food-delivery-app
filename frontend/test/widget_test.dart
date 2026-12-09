@@ -1,10 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:food_delivery_app/main.dart';
 
 void main() {
-  testWidgets('Home screen renders all required sections and interactions', (
+  testWidgets('Full single-restaurant ordering flow across screens', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -15,68 +15,76 @@ void main() {
     });
 
     await tester.pumpWidget(const FoodDeliveryApp());
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    // Header, Search Bar, Promo Banner, Quick Offers, Categories
+    // Home screen checks
     expect(find.text('SpiceCraft Kitchen'), findsOneWidget);
-    expect(find.text('Cravings delivered fresh & fast'), findsOneWidget);
-    expect(find.text('12, MG Road, Bengaluru'), findsOneWidget);
-    expect(find.text('Search for dishes...'), findsOneWidget);
-    expect(find.text('Delicious Food,\nDelivered Fresh!'), findsOneWidget);
-    expect(find.text('Get 20% OFF on your first order'), findsOneWidget);
-    expect(find.text('Order Now'), findsOneWidget);
-    expect(find.text('20% Off'), findsOneWidget);
-    expect(find.text('Free Delivery'), findsOneWidget);
-    expect(find.text('Above ₹299'), findsOneWidget);
     expect(find.text('Food Categories'), findsOneWidget);
-    expect(find.text('See all'), findsOneWidget);
-    expect(find.text('Breakfast'), findsWidgets);
-    expect(find.text('Lunch'), findsWidgets);
     expect(find.text('Popular Dishes'), findsOneWidget);
-
-    // Bottom Navigation Bar items
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Categories'), findsOneWidget);
     expect(find.text('Search'), findsOneWidget);
     expect(find.text('Cart'), findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);
 
-    // Scroll Popular Dishes into view, tap ADD, and verify cart badge increments
-    await tester.ensureVisible(find.text('ADD').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('ADD').first);
-    await tester.pump();
-    expect(find.text('1'), findsWidgets);
-
+    // Verify search bar stays pinned while scrolling down Home Screen
     final verticalScrollable = find.byWidgetPredicate(
       (widget) => widget is Scrollable && widget.axis == Axis.vertical,
     );
-
-    // Scroll down to verify Best Sellers, Recommended For You, Special Offers
-    await tester.scrollUntilVisible(
-      find.text('Best Sellers'),
-      250,
-      scrollable: verticalScrollable,
-    );
-    expect(find.text('Best Sellers'), findsOneWidget);
-
-    await tester.scrollUntilVisible(
-      find.text('Recommended For You'),
-      250,
-      scrollable: verticalScrollable,
-    );
-    expect(find.text('Recommended For You'), findsOneWidget);
-
     await tester.scrollUntilVisible(
       find.text('Special Offers'),
       250,
       scrollable: verticalScrollable,
     );
     expect(find.text('Special Offers'), findsOneWidget);
-    expect(find.text('20% OFF First Order'), findsOneWidget);
+    expect(find.text('Search for dishes...'), findsOneWidget);
+
+    // Tap a dish card to open Food Details Screen
+    await tester.scrollUntilVisible(
+      find.text('Hyderabadi Dum Biryani'),
+      -250,
+      scrollable: verticalScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hyderabadi Dum Biryani').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose Portion Size'), findsOneWidget);
+    expect(find.text('Add to Cart • ₹329'), findsOneWidget);
+
+    // Add to Cart from Food Details
+    await tester.tap(find.text('Add to Cart • ₹329'));
+    await tester.pumpAndSettle();
+
+    // Navigate to Cart via SnackBar action
+    await tester.tap(find.text('View Cart'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your Cart (1)'), findsOneWidget);
+    expect(find.text('Bill Details'), findsOneWidget);
+
+    // Proceed to Checkout
+    await tester.tap(find.text('Proceed to Checkout'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Checkout'), findsOneWidget);
+    expect(find.text('Cash on Delivery'), findsOneWidget);
+
+    // Place Order -> navigates to Order Tracking
+    await tester.tap(find.textContaining('Place Order'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Order Progress'), findsOneWidget);
+    expect(find.text('Order Placed'), findsOneWidget);
+    expect(find.text('Out for Delivery'), findsOneWidget);
+
+    // Back to Home
+    await tester.tap(find.text('Back to Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('SpiceCraft Kitchen'), findsOneWidget);
   });
 
-  testWidgets('Search filters dishes on the Home Screen', (
+  testWidgets('Categories, Search, and Profile -> My Orders navigation', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -87,12 +95,30 @@ void main() {
     });
 
     await tester.pumpWidget(const FoodDeliveryApp());
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'Biryani');
-    await tester.pump();
+    // Categories tab
+    await tester.tap(find.text('Categories'));
+    await tester.pumpAndSettle();
+    expect(find.text('Menu Categories'), findsOneWidget);
 
-    expect(find.text('Hyderabadi Dum Biryani'), findsWidgets);
-    expect(find.text('Showing 1 matching dish(es)'), findsOneWidget);
+    // Search tab + empty state
+    await tester.tap(find.text('Search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search Menu'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'NonExistentDishXYZ');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No dishes found for "NonExistentDishXYZ"'),
+      findsOneWidget,
+    );
+
+    // Profile tab -> My Orders
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aarav Sharma'), findsOneWidget);
+    await tester.tap(find.text('My Orders'));
+    await tester.pumpAndSettle();
+    expect(find.text('Order #SC-10428'), findsOneWidget);
   });
 }

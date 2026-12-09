@@ -1,0 +1,288 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/dummy_food_data.dart';
+import '../data/dummy_order_data.dart';
+import '../models/address_model.dart';
+import '../models/cart_item_model.dart';
+import '../models/food_model.dart';
+import '../models/order_model.dart';
+import '../services/cart_service.dart';
+
+/// Central Provider managing cart state, coupons, addresses, searches, and orders.
+class CartProvider extends ChangeNotifier {
+  CartProvider({CartService? cartService})
+      : _cartService = cartService ?? const CartService();
+
+  final CartService _cartService;
+
+  final List<CartItemModel> _items = [];
+  final List<OrderModel> _orders = List.of(DummyOrderData.initialOrders);
+  final List<AddressModel> _addresses = List.of(DummyOrderData.savedAddresses);
+  final List<String> _recentSearches = List.of(DummyFoodData.recentSearches);
+
+  CouponModel? _appliedCoupon;
+  String _selectedAddressId = DummyOrderData.savedAddresses.first.id;
+  String _customerName = DummyOrderData.defaultCustomerName;
+  String _customerPhone = DummyOrderData.defaultCustomerPhone;
+  String _customerEmail = DummyOrderData.defaultCustomerEmail;
+
+  List<CartItemModel> get items => List.unmodifiable(_items);
+  List<OrderModel> get orders => List.unmodifiable(_orders);
+  List<AddressModel> get addresses => List.unmodifiable(_addresses);
+  List<String> get recentSearches => List.unmodifiable(_recentSearches);
+  CouponModel? get appliedCoupon => _appliedCoupon;
+
+  String get customerName => _customerName;
+  String get customerPhone => _customerPhone;
+  String get customerEmail => _customerEmail;
+
+  AddressModel get selectedAddress {
+    for (final addr in _addresses) {
+      if (addr.id == _selectedAddressId) return addr;
+    }
+    return _addresses.first;
+  }
+
+  int get totalItemCount =>
+      _items.fold(0, (sum, item) => sum + item.quantity);
+
+  double get subtotal => _cartService.calculateSubtotal(_items);
+
+  double get deliveryCharge =>
+      _cartService.calculateDeliveryCharge(subtotal);
+
+  double get tax => _cartService.calculateTax(subtotal);
+
+  double get discount =>
+      _cartService.calculateCouponDiscount(subtotal, _appliedCoupon);
+
+  double get totalAmount => _cartService.calculateTotal(
+        subtotal: subtotal,
+        deliveryCharge: deliveryCharge,
+        tax: tax,
+        discount: discount,
+      );
+
+  int getQuantityForFood(String foodId) {
+    return _items
+        .where((item) => item.food.id == foodId)
+        .fold(0, (sum, item) => sum + item.quantity);
+  }
+
+  String _buildCartKey(
+    String foodId,
+    String portion,
+    List<String> addOns,
+  ) {
+    final sortedAddOns = List<String>.from(addOns)..sort();
+    return '$foodId|$portion|${sortedAddOns.join(',')}';
+  }
+
+  void addItem(
+    FoodModel food, {
+    int quantity = 1,
+    String selectedPortion = 'Regular',
+    double portionExtraPrice = 0,
+    List<String> selectedAddOns = const [],
+    double addOnsExtraPrice = 0,
+  }) {
+    final key = _buildCartKey(food.id, selectedPortion, selectedAddOns);
+    final index = _items.indexWhere((item) => item.key == key);
+
+    if (index >= 0) {
+      _items[index] = _items[index].copyWith(
+        quantity: _items[index].quantity + quantity,
+      );
+    } else {
+      _items.add(
+        CartItemModel(
+          key: key,
+          food: food,
+          quantity: quantity,
+          selectedPortion: selectedPortion,
+          portionExtraPrice: portionExtraPrice,
+          selectedAddOns: List<String>.from(selectedAddOns),
+          addOnsExtraPrice: addOnsExtraPrice,
+        ),
+      );
+    }
+    notifyListeners();
+  }
+
+  void incrementItem(String key) {
+    final index = _items.indexWhere((item) => item.key == key);
+    if (index >= 0) {
+      _items[index] = _items[index].copyWith(
+        quantity: _items[index].quantity + 1,
+      );
+      notifyListeners();
+    }
+  }
+
+  void decrementItem(String key) {
+    final index = _items.indexWhere((item) => item.key == key);
+    if (index >= 0) {
+      final current = _items[index].quantity;
+      if (current <= 1) {
+        _items.removeAt(index);
+      } else {
+        _items[index] = _items[index].copyWith(quantity: current - 1);
+      }
+      _validateCouponAfterCartChange();
+      notifyListeners();
+    }
+  }
+
+  void incrementFoodSimple(FoodModel food) {
+    final index = _items.indexWhere((item) => item.food.id == food.id);
+    if (index >= 0) {
+      incrementItem(_items[index].key);
+    } else {
+      addItem(
+        food,
+        selectedPortion: food.portionOptions.first.label,
+        portionExtraPrice: food.portionOptions.first.extraPrice,
+      );
+    }
+  }
+
+  void decrementFoodSimple(FoodModel food) {
+    final index = _items.lastIndexWhere((item) => item.food.id == food.id);
+    if (index >= 0) {
+      decrementItem(_items[index].key);
+    }
+  }
+
+  void removeItem(String key) {
+    _items.removeWhere((item) => item.key == key);
+    _validateCouponAfterCartChange();
+    notifyListeners();
+  }
+
+  void clearCart() {
+    if (_items.isEmpty && _appliedCoupon == null) return;
+    _items.clear();
+    _appliedCoupon = null;
+    notifyListeners();
+  }
+
+  void _validateCouponAfterCartChange() {
+    if (_appliedCoupon != null && subtotal < _appliedCoupon!.minOrder) {
+      _appliedCoupon = null;
+    }
+  }
+
+  /// Returns null on success or a human-readable validation error message.
+  String? applyCoupon(String code) {
+    final coupon = _cartService.findCouponByCode(code);
+    if (coupon == null) {
+      return 'Invalid coupon code. Try FIRST20, FEAST150, or SWEET15.';
+    }
+    if (subtotal < coupon.minOrder) {
+      return 'Add ₹${(coupon.minOrder - subtotal).ceil()} more to use ${coupon.code}.';
+    }
+    _appliedCoupon = coupon;
+    notifyListeners();
+    return null;
+  }
+
+  void removeCoupon() {
+    if (_appliedCoupon == null) return;
+    _appliedCoupon = null;
+    notifyListeners();
+  }
+
+  void addRecentSearch(String query) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+    _recentSearches.removeWhere(
+      (entry) => entry.toLowerCase() == trimmed.toLowerCase(),
+    );
+    _recentSearches.insert(0, trimmed);
+    if (_recentSearches.length > 6) {
+      _recentSearches.removeLast();
+    }
+    notifyListeners();
+  }
+
+  void removeRecentSearch(String query) {
+    _recentSearches.remove(query);
+    notifyListeners();
+  }
+
+  void selectAddress(String addressId) {
+    if (_selectedAddressId == addressId) return;
+    _selectedAddressId = addressId;
+    notifyListeners();
+  }
+
+  void addOrUpdateAddress(AddressModel address) {
+    final index = _addresses.indexWhere((a) => a.id == address.id);
+    if (index >= 0) {
+      _addresses[index] = address;
+    } else {
+      _addresses.insert(0, address);
+    }
+    _selectedAddressId = address.id;
+    notifyListeners();
+  }
+
+  void updateProfile({
+    required String name,
+    required String phone,
+    required String email,
+  }) {
+    _customerName = name.trim();
+    _customerPhone = phone.trim();
+    _customerEmail = email.trim();
+    notifyListeners();
+  }
+
+  OrderModel? findOrderById(String id) {
+    for (final order in _orders) {
+      if (order.id == id) return order;
+    }
+    return null;
+  }
+
+  OrderModel placeOrder({
+    required String customerName,
+    required String customerPhone,
+    required String deliveryAddress,
+    required String paymentMethod,
+  }) {
+    final orderId = 'SC-${10430 + _orders.length}';
+    final order = OrderModel(
+      id: orderId,
+      items: _items
+          .map(
+            (cartItem) => OrderItemSummary(
+              name: cartItem.food.name,
+              quantity: cartItem.quantity,
+              price: cartItem.lineTotal,
+              isVeg: cartItem.food.isVeg,
+              customization: cartItem.customizationSummary,
+            ),
+          )
+          .toList(),
+      subtotal: subtotal,
+      deliveryCharge: deliveryCharge,
+      tax: tax,
+      discount: discount,
+      totalAmount: totalAmount,
+      orderDate: 'Just now',
+      estimatedDeliveryTime: '25-30 mins',
+      status: OrderStatus.confirmed,
+      deliveryAddress: deliveryAddress,
+      paymentMethod: paymentMethod,
+      customerName: customerName,
+      customerPhone: customerPhone,
+    );
+
+    _orders.insert(0, order);
+    _items.clear();
+    _appliedCoupon = null;
+    notifyListeners();
+    return order;
+  }
+}

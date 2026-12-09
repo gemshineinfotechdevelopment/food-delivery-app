@@ -1,0 +1,259 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_dimensions.dart';
+import '../../core/constants/app_text_styles.dart';
+import '../../data/dummy_food_data.dart';
+import '../../providers/cart_provider.dart';
+import '../../widgets/cart/cart_item_card.dart';
+import '../../widgets/cart/coupon_card.dart';
+import '../../widgets/cart/order_summary.dart';
+import '../../widgets/common/custom_app_button.dart';
+import '../../widgets/common/custom_empty_state.dart';
+
+class CartScreen extends StatefulWidget {
+  const CartScreen({super.key});
+
+  @override
+  State<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends State<CartScreen> {
+  final TextEditingController _couponController = TextEditingController();
+
+  @override
+  void dispose() {
+    _couponController.dispose();
+    super.dispose();
+  }
+
+  void _applyCouponCode(String code, CartProvider cart) {
+    final error = cart.applyCoupon(code);
+    showAppSnackBar(
+      context,
+      error ?? 'Coupon ${code.toUpperCase()} applied!',
+    );
+    if (error == null) {
+      _couponController.clear();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = context.watch<CartProvider>();
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text('Your Cart (${cart.totalItemCount})'),
+        actions: [
+          if (cart.items.isNotEmpty)
+            TextButton(
+              onPressed: cart.clearCart,
+              child: const Text(
+                'Clear',
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+        ],
+      ),
+      bottomNavigationBar: cart.items.isEmpty
+          ? null
+          : BottomActionBar(
+              child: Row(
+                children: [
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Total Payable', style: AppTextStyles.caption),
+                      Text(
+                        '₹${cart.totalAmount.toStringAsFixed(2)}',
+                        style: AppTextStyles.h2.copyWith(
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: CustomAppButton(
+                      label: 'Proceed to Checkout',
+                      icon: Icons.arrow_forward_rounded,
+                      onPressed: () => context.push('/checkout'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+      body: cart.items.isEmpty
+          ? CustomEmptyState(
+              icon: Icons.shopping_bag_outlined,
+              title: 'Your cart is empty',
+              subtitle:
+                  'Looks like you haven\'t added any dishes from SpiceCraft Kitchen yet.',
+              actionLabel: 'Browse Menu',
+              onAction: () => context.go('/'),
+            )
+          : CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.lg,
+                    AppDimensions.lg,
+                    AppDimensions.lg,
+                    12,
+                  ),
+                  sliver: SliverList.separated(
+                    itemCount: cart.items.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final item = cart.items[index];
+                      return CartItemCard(
+                        item: item,
+                        onIncrement: () => cart.incrementItem(item.key),
+                        onDecrement: () => cart.decrementItem(item.key),
+                        onRemove: () => cart.removeItem(item.key),
+                      );
+                    },
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.lg,
+                    8,
+                    AppDimensions.lg,
+                    AppDimensions.xl,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SurfaceCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Apply Coupon',
+                                style: AppTextStyles.h3,
+                              ),
+                              const SizedBox(height: 10),
+                              if (cart.appliedCoupon != null)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.successSoft,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: AppColors.success.withValues(
+                                        alpha: 0.35,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.check_circle_rounded,
+                                        color: AppColors.success,
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          '${cart.appliedCoupon!.code} applied • Saved ₹${cart.discount.toStringAsFixed(0)}',
+                                          style: AppTextStyles.title.copyWith(
+                                            color: AppColors.success,
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: cart.removeCoupon,
+                                        child: const Text(
+                                          'Remove',
+                                          style: TextStyle(
+                                            color: AppColors.nonVegRed,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              else
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _couponController,
+                                        textCapitalization:
+                                            TextCapitalization.characters,
+                                        decoration: const InputDecoration(
+                                          hintText:
+                                              'Enter code (e.g. FIRST20)',
+                                          isDense: true,
+                                          fillColor: AppColors.background,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    CustomAppButton(
+                                      label: 'Apply',
+                                      isFullWidth: false,
+                                      height: 44,
+                                      onPressed: () => _applyCouponCode(
+                                        _couponController.text,
+                                        cart,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height: 162,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: DummyFoodData.coupons.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 12),
+                            itemBuilder: (context, index) {
+                              final coupon = DummyFoodData.coupons[index];
+                              return CouponCard(
+                                coupon: coupon,
+                                width: 232,
+                                isApplied:
+                                    cart.appliedCoupon?.code == coupon.code,
+                                onApply: () =>
+                                    _applyCouponCode(coupon.code, cart),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        OrderSummary(
+                          subtotal: cart.subtotal,
+                          deliveryCharge: cart.deliveryCharge,
+                          tax: cart.tax,
+                          discount: cart.discount,
+                          total: cart.totalAmount,
+                          appliedCouponCode: cart.appliedCoupon?.code,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
