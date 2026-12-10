@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../data/dummy_food_data.dart';
 import '../../models/food_model.dart';
 import '../../providers/cart_provider.dart';
+import '../../screens/auth/login_screen.dart';
 import '../../screens/cart/cart_screen.dart';
 import '../../screens/categories/categories_screen.dart';
 import '../../screens/checkout/checkout_screen.dart';
@@ -12,22 +13,37 @@ import '../../screens/food_details/food_details_screen.dart';
 import '../../screens/home/home_screen.dart';
 import '../../screens/orders/order_history_screen.dart';
 import '../../screens/orders/order_tracking_screen.dart';
-import '../../screens/profile/profile_screen.dart';
 import '../../screens/search/search_screen.dart';
 import '../../widgets/common/custom_bottom_navigation.dart';
 
-/// Centralized go_router configuration with a 5-tab bottom navigation shell.
+/// Centralized go_router configuration with a 4-tab bottom navigation shell.
 class AppRoutes {
   const AppRoutes._();
 
   static final GlobalKey<NavigatorState> _rootNavigatorKey =
       GlobalKey<NavigatorState>();
 
-  static GoRouter createRouter() {
+  static GoRouter createRouter(CartProvider cartProvider) {
     return GoRouter(
       navigatorKey: _rootNavigatorKey,
-      initialLocation: '/',
+      initialLocation: cartProvider.isLoggedIn ? '/' : '/login',
+      refreshListenable: cartProvider,
+      redirect: (context, state) {
+        final isLoggingIn = state.matchedLocation == '/login';
+        if (!cartProvider.isLoggedIn) {
+          return isLoggingIn ? null : '/login';
+        }
+        if (isLoggingIn) {
+          return '/';
+        }
+        return null;
+      },
       routes: [
+        GoRoute(
+          parentNavigatorKey: _rootNavigatorKey,
+          path: '/login',
+          builder: (context, state) => const LoginScreen(),
+        ),
         StatefulShellRoute.indexedStack(
           builder: (context, state, navigationShell) {
             return _MainNavigationShell(navigationShell: navigationShell);
@@ -65,14 +81,6 @@ class AppRoutes {
                 GoRoute(
                   path: '/cart',
                   builder: (context, state) => const CartScreen(),
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: '/profile',
-                  builder: (context, state) => const ProfileScreen(),
                 ),
               ],
             ),

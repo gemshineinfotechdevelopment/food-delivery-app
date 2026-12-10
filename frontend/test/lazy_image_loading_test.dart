@@ -28,6 +28,12 @@ void main() {
       await tester.pumpWidget(const FoodDeliveryApp());
       await tester.pumpAndSettle();
 
+      // Log in with 10-digit mobile number to reach HomeScreen.
+      await tester.enterText(find.byType(TextFormField), '9876543210');
+      await tester.pump();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
       // Top-of-page visible image loads immediately.
       expect(_findNetworkImage(DummyFoodData.promoBannerImage), findsOneWidget);
 

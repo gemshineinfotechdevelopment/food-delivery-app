@@ -7,27 +7,35 @@ class DummyCategoryData {
 
   static const List<CategoryModel> categories = [
     CategoryModel(
-      id: 'breakfast',
-      name: 'Breakfast',
-      subtitle: 'Crispy dosas & morning bowls',
+      id: 'biryani',
+      name: 'Biryani',
+      subtitle: 'Hyderabadi & Lucknowi dum',
       imageUrl:
-          'https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?auto=format&fit=crop&w=400&q=80',
-      icon: Icons.free_breakfast_rounded,
+          'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=400&q=80',
+      icon: Icons.rice_bowl_rounded,
     ),
     CategoryModel(
-      id: 'lunch',
-      name: 'Lunch',
-      subtitle: 'Hearty thalis & rice bowls',
+      id: 'chicken_fried_rice',
+      name: 'Chicken Fried Rice',
+      subtitle: 'Wok-tossed & Schezwan rice',
       imageUrl:
-          'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=400&q=80',
-      icon: Icons.lunch_dining_rounded,
+          'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=400&q=80',
+      icon: Icons.ramen_dining_rounded,
     ),
     CategoryModel(
-      id: 'dinner',
-      name: 'Dinner',
-      subtitle: 'Signature curries & biryanis',
+      id: 'south_indian',
+      name: 'South Indian',
+      subtitle: 'Dosa, Idli Vada & Chettinad',
       imageUrl:
-          'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=400&q=80',
+          'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=400&q=80',
+      icon: Icons.restaurant_rounded,
+    ),
+    CategoryModel(
+      id: 'north_indian',
+      name: 'North Indian',
+      subtitle: 'Butter Chicken, Paneer & Naan',
+      imageUrl:
+          'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=400&q=80',
       icon: Icons.dinner_dining_rounded,
     ),
     CategoryModel(

@@ -19,24 +19,27 @@ class FoodDeliveryApp extends StatefulWidget {
 }
 
 class _FoodDeliveryAppState extends State<FoodDeliveryApp> {
+  late final CartProvider _cartProvider;
   late final GoRouter _router;
 
   @override
   void initState() {
     super.initState();
-    _router = AppRoutes.createRouter();
+    _cartProvider = CartProvider();
+    _router = AppRoutes.createRouter(_cartProvider);
   }
 
   @override
   void dispose() {
     _router.dispose();
+    _cartProvider.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => CartProvider(),
+    return ChangeNotifierProvider.value(
+      value: _cartProvider,
       child: MaterialApp.router(
         title: RestaurantProfile.name,
         debugShowCheckedModeBanner: false,

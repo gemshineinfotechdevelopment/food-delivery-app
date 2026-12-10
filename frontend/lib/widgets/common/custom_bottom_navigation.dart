@@ -83,11 +83,6 @@ class CustomBottomNavigationBar extends StatelessWidget {
             ),
             label: 'Cart',
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded, color: AppColors.primary),
-            label: 'Profile',
-          ),
         ],
       ),
     );

@@ -85,7 +85,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             color: AppColors.secondary,
             padding: const EdgeInsets.symmetric(vertical: 14),
             child: SizedBox(
-              height: 112,
+              height: 122,
               child: ListView.separated(
                 scrollCacheExtent: const ScrollCacheExtent.pixels(0),
                 scrollDirection: Axis.horizontal,
@@ -96,7 +96,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
                 itemBuilder: (context, index) {
                   if (index == 0) {
-                    return _AllCategoryCard(
+                    return AllCategoryCard(
                       isSelected: _selectedCategory == 'All',
                       onTap: () => _selectCategory('All'),
                     );
@@ -159,62 +159,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _AllCategoryCard extends StatelessWidget {
-  const _AllCategoryCard({
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        width: 84,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primarySoft : AppColors.secondary,
-          borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: const BoxDecoration(
-                color: AppColors.background,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.restaurant_menu_rounded,
-                color: isSelected ? AppColors.primary : AppColors.textDark,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'All',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected ? AppColors.primary : AppColors.textDark,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

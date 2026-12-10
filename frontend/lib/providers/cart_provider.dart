@@ -25,6 +25,7 @@ class CartProvider extends ChangeNotifier {
   String _customerName = DummyOrderData.defaultCustomerName;
   String _customerPhone = DummyOrderData.defaultCustomerPhone;
   String _customerEmail = DummyOrderData.defaultCustomerEmail;
+  bool _isLoggedIn = false;
 
   List<CartItemModel> get items => List.unmodifiable(_items);
   List<OrderModel> get orders => List.unmodifiable(_orders);
@@ -35,6 +36,7 @@ class CartProvider extends ChangeNotifier {
   String get customerName => _customerName;
   String get customerPhone => _customerPhone;
   String get customerEmail => _customerEmail;
+  bool get isLoggedIn => _isLoggedIn;
 
   AddressModel get selectedAddress {
     for (final addr in _addresses) {
@@ -235,6 +237,22 @@ class CartProvider extends ChangeNotifier {
     _customerName = name.trim();
     _customerPhone = phone.trim();
     _customerEmail = email.trim();
+    notifyListeners();
+  }
+
+  /// Logs the user in with a validated 10-digit mobile number.
+  bool loginWithPhone(String rawPhone) {
+    final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
+    if (digits.length != 10) return false;
+    _customerPhone = '+91 ${digits.substring(0, 5)} ${digits.substring(5)}';
+    _isLoggedIn = true;
+    notifyListeners();
+    return true;
+  }
+
+  void logout() {
+    if (!_isLoggedIn) return;
+    _isLoggedIn = false;
     notifyListeners();
   }
 

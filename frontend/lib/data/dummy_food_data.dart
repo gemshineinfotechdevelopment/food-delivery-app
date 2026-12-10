@@ -106,7 +106,7 @@ class DummyFoodData {
       originalPrice: 379,
       rating: 4.9,
       ratingCount: 1420,
-      category: 'Dinner',
+      category: 'Biryani',
       isVeg: false,
       imageUrl:
           'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=800&q=80',
@@ -124,7 +124,7 @@ class DummyFoodData {
       originalPrice: 310,
       rating: 4.8,
       ratingCount: 890,
-      category: 'Lunch',
+      category: 'North Indian',
       isVeg: true,
       imageUrl:
           'https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=800&q=80',
@@ -141,7 +141,7 @@ class DummyFoodData {
       price: 149,
       rating: 4.7,
       ratingCount: 1120,
-      category: 'Breakfast',
+      category: 'South Indian',
       isVeg: true,
       imageUrl:
           'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=800&q=80',
@@ -159,7 +159,7 @@ class DummyFoodData {
       originalPrice: 399,
       rating: 4.9,
       ratingCount: 1680,
-      category: 'Dinner',
+      category: 'North Indian',
       isVeg: false,
       imageUrl:
           'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=800&q=80',
@@ -176,7 +176,7 @@ class DummyFoodData {
       price: 219,
       rating: 4.6,
       ratingCount: 410,
-      category: 'Breakfast',
+      category: 'Snacks',
       isVeg: false,
       imageUrl:
           'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=800&q=80',
@@ -192,7 +192,7 @@ class DummyFoodData {
       originalPrice: 330,
       rating: 4.8,
       ratingCount: 770,
-      category: 'Lunch',
+      category: 'North Indian',
       isVeg: true,
       imageUrl:
           'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
@@ -339,6 +339,96 @@ class DummyFoodData {
           extraPrice: 40,
         ),
       ],
+    ),
+    FoodModel(
+      id: 'f13',
+      name: 'Classic Chicken Fried Rice',
+      description:
+          'Fragrant basmati rice wok-tossed on high flame with tender chicken strips, spring onions, egg, and soy-pepper glaze.',
+      price: 229,
+      originalPrice: 259,
+      rating: 4.8,
+      ratingCount: 980,
+      category: 'Chicken Fried Rice',
+      isVeg: false,
+      imageUrl:
+          'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=800&q=80',
+      prepTime: '15 mins',
+      isPopular: true,
+      badge: 'Wok Hit',
+    ),
+    FoodModel(
+      id: 'f14',
+      name: 'Schezwan Chicken Fried Rice',
+      description:
+          'Fiery Sichuan-style chicken fried rice with roasted garlic, crunchy bell peppers, and smoky chili oil.',
+      price: 249,
+      rating: 4.7,
+      ratingCount: 640,
+      category: 'Chicken Fried Rice',
+      isVeg: false,
+      imageUrl:
+          'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=80',
+      prepTime: '18 mins',
+      isBestSeller: true,
+    ),
+    FoodModel(
+      id: 'f15',
+      name: 'Idli Sambar & Medu Vada',
+      description:
+          'Steamed fluffy rice cakes paired with crispy golden medu vada, hot drumstick sambar, and three signature chutneys.',
+      price: 119,
+      rating: 4.8,
+      ratingCount: 910,
+      category: 'South Indian',
+      isVeg: true,
+      imageUrl:
+          'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=800&q=80',
+      prepTime: '12 mins',
+    ),
+    FoodModel(
+      id: 'f16',
+      name: 'Chettinad Chicken & Parotta',
+      description:
+          'Aromatic stone-ground black pepper Chettinad chicken curry served with two flaky layered Malabar parottas.',
+      price: 299,
+      originalPrice: 339,
+      rating: 4.9,
+      ratingCount: 720,
+      category: 'South Indian',
+      isVeg: false,
+      imageUrl:
+          'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80',
+      prepTime: '22 mins',
+    ),
+    FoodModel(
+      id: 'f17',
+      name: 'Dal Makhani & Tandoori Roti',
+      description:
+          '24-hour slow-simmered black lentils finished with white butter and cream, served with two crisp tandoori rotis.',
+      price: 239,
+      rating: 4.8,
+      ratingCount: 830,
+      category: 'North Indian',
+      isVeg: true,
+      imageUrl:
+          'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80',
+      prepTime: '20 mins',
+    ),
+    FoodModel(
+      id: 'f18',
+      name: 'Lucknowi Mutton Dum Biryani',
+      description:
+          'Awadhi-style fragrant biryani with melt-in-mouth spiced mutton, kewra essence, and caramelized birista.',
+      price: 389,
+      originalPrice: 439,
+      rating: 4.9,
+      ratingCount: 690,
+      category: 'Biryani',
+      isVeg: false,
+      imageUrl:
+          'https://images.unsplash.com/photo-1633945274405-b6c8069047b0?auto=format&fit=crop&w=800&q=80',
+      prepTime: '28 mins',
     ),
   ];
 

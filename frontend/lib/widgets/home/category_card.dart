@@ -26,7 +26,7 @@ class CategoryCard extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
-        width: 84,
+        width: 92,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primarySoft : AppColors.secondary,
@@ -66,13 +66,76 @@ class CategoryCard extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               category.name,
-              maxLines: 1,
+              maxLines: 2,
+              textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 11.5,
+                height: 1.15,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: isSelected ? AppColors.primary : AppColors.textDark,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "All" category pill card shared by Home and Categories screens.
+class AllCategoryCard extends StatelessWidget {
+  const AllCategoryCard({
+    super.key,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        width: 92,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primarySoft : AppColors.secondary,
+          borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : AppColors.border,
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: const BoxDecoration(
+                color: AppColors.background,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.restaurant_menu_rounded,
+                color: isSelected ? AppColors.primary : AppColors.textDark,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'All',
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.15,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                 color: isSelected ? AppColors.primary : AppColors.textDark,
               ),
@@ -90,17 +153,22 @@ class CategoryList extends StatelessWidget {
     super.key,
     required this.categories,
     this.selectedCategory,
+    this.includeAllOption = false,
+    this.onAllTap,
     required this.onCategoryTap,
     this.onSeeAllTap,
   });
 
   final List<CategoryModel> categories;
   final String? selectedCategory;
+  final bool includeAllOption;
+  final VoidCallback? onAllTap;
   final ValueChanged<CategoryModel> onCategoryTap;
   final VoidCallback? onSeeAllTap;
 
   @override
   Widget build(BuildContext context) {
+    final totalCount = categories.length + (includeAllOption ? 1 : 0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -132,15 +200,21 @@ class CategoryList extends StatelessWidget {
           ),
         ),
         SizedBox(
-          height: 112,
+          height: 122,
           child: ListView.separated(
             scrollCacheExtent: const ScrollCacheExtent.pixels(0),
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: categories.length,
+            itemCount: totalCount,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
-              final category = categories[index];
+              if (includeAllOption && index == 0) {
+                return AllCategoryCard(
+                  isSelected: selectedCategory == 'All',
+                  onTap: onAllTap ?? onSeeAllTap ?? () {},
+                );
+              }
+              final category = categories[index - (includeAllOption ? 1 : 0)];
               return CategoryCard(
                 category: category,
                 isSelected: selectedCategory == category.name,

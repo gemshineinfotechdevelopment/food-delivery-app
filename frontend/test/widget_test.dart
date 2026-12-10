@@ -2,9 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:food_delivery_app/main.dart';
+import 'package:food_delivery_app/widgets/home/category_card.dart';
+
+Future<void> _loginWithMobile(
+  WidgetTester tester, {
+  String mobile = '9876543210',
+}) async {
+  expect(find.text('Sign in with mobile'), findsOneWidget);
+  await tester.enterText(find.byType(TextFormField), mobile);
+  await tester.pump();
+  await tester.tap(find.text('Continue'));
+  await tester.pumpAndSettle();
+}
 
 void main() {
-  testWidgets('Full single-restaurant ordering flow across screens', (
+  testWidgets('Mobile login allows only 10 digits and gates app access', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -17,6 +29,50 @@ void main() {
     await tester.pumpWidget(const FoodDeliveryApp());
     await tester.pumpAndSettle();
 
+    // App opens on LoginScreen and blocks Home content until authenticated
+    expect(find.text('Sign in with mobile'), findsOneWidget);
+    expect(find.text('Food Categories'), findsNothing);
+
+    // Non-digit characters are stripped and <10 digits fail validation
+    await tester.enterText(find.byType(TextFormField), '12abc345');
+    await tester.pump();
+    expect(find.text('12345'), findsOneWidget);
+    expect(find.text('5 / 10'), findsOneWidget);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Please enter a valid 10-digit mobile number'),
+      findsOneWidget,
+    );
+    expect(find.text('Food Categories'), findsNothing);
+
+    // Input longer than 10 digits is capped at 10 digits and grants access
+    await tester.enterText(find.byType(TextFormField), '9876543210999');
+    await tester.pump();
+    expect(find.text('9876543210'), findsOneWidget);
+    expect(find.text('10 / 10'), findsOneWidget);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Food Categories'), findsOneWidget);
+    expect(find.text('Popular Dishes'), findsOneWidget);
+  });
+
+  testWidgets('Full single-restaurant ordering flow across screens', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(const FoodDeliveryApp());
+    await tester.pumpAndSettle();
+    await _loginWithMobile(tester);
+
     // Home screen checks
     expect(find.text('SpiceCraft Kitchen'), findsOneWidget);
     expect(find.text('Food Categories'), findsOneWidget);
@@ -25,7 +81,13 @@ void main() {
     expect(find.text('Categories'), findsOneWidget);
     expect(find.text('Search'), findsOneWidget);
     expect(find.text('Cart'), findsOneWidget);
-    expect(find.text('Profile'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Profile'),
+      ),
+      findsNothing,
+    );
 
     // Verify search bar stays completely still while scrolling down Home Screen
     final searchPosBefore = tester.getTopLeft(find.text('Search for dishes...'));
@@ -89,7 +151,7 @@ void main() {
     expect(find.text('SpiceCraft Kitchen'), findsOneWidget);
   });
 
-  testWidgets('Categories, Search, and Profile -> My Orders navigation', (
+  testWidgets('Categories, Search, and Home Header Profile -> My Orders & Logout', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -101,6 +163,7 @@ void main() {
 
     await tester.pumpWidget(const FoodDeliveryApp());
     await tester.pumpAndSettle();
+    await _loginWithMobile(tester, mobile: '9123456789');
 
     // Categories tab
     await tester.tap(find.text('Categories'));
@@ -118,12 +181,120 @@ void main() {
       findsOneWidget,
     );
 
-    // Profile tab -> My Orders
-    await tester.tap(find.text('Profile'));
+    // Back to Home -> tap top-right Profile icon -> verify Profile sheet & My Orders
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Aarav Sharma'), findsOneWidget);
+    expect(find.text('+91 91234 56789'), findsOneWidget);
     await tester.tap(find.text('My Orders'));
     await tester.pumpAndSettle();
     expect(find.text('Order #SC-10428'), findsOneWidget);
+
+    // Back to Home -> open Profile sheet again -> Logout -> returns to LoginScreen
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Logout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Logout').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in with mobile'), findsOneWidget);
+  });
+
+  testWidgets('Home sort button opens sort options without navigating to Search', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(const FoodDeliveryApp());
+    await tester.pumpAndSettle();
+    await _loginWithMobile(tester);
+
+    // Tap the sort button in the Home search bar
+    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.pumpAndSettle();
+
+    // Sort sheet opens and stays on Home (did NOT navigate to Search Menu)
+    expect(find.text('Sort Dishes'), findsOneWidget);
+    expect(find.text('Search Menu'), findsNothing);
+    expect(find.text('Price: Low to High'), findsOneWidget);
+
+    // Choose Price: Low to High -> Saffron Gulab Jamun (₹99) moves to the front
+    await tester.tap(find.text('Price: Low to High'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Search Menu'), findsNothing);
+    expect(find.text('Sorted by: Price: Low to High'), findsOneWidget);
+    expect(find.text('Saffron Gulab Jamun (2 pcs)'), findsOneWidget);
+
+    // Reset restores default order
+    await tester.tap(find.text('Reset'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sorted by: Price: Low to High'), findsNothing);
+  });
+
+  testWidgets('Home categories show All, Biryani, Chicken Fried Rice, South & North Indian without Breakfast', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(const FoodDeliveryApp());
+    await tester.pumpAndSettle();
+    await _loginWithMobile(tester);
+
+    final categoryListFinder = find.byType(CategoryList);
+    expect(
+      find.descendant(of: categoryListFinder, matching: find.text('All')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: categoryListFinder, matching: find.text('Biryani')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: categoryListFinder,
+        matching: find.text('Chicken Fried Rice'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Breakfast'), findsNothing);
+
+    final horizontalCategoryList = find.descendant(
+      of: categoryListFinder,
+      matching: find.byType(ListView),
+    );
+    await tester.drag(horizontalCategoryList, const Offset(-160, 0));
+    await tester.pumpAndSettle();
+
+    final southIndianFinder = find.descendant(
+      of: categoryListFinder,
+      matching: find.text('South Indian'),
+    );
+    final northIndianFinder = find.descendant(
+      of: categoryListFinder,
+      matching: find.text('North Indian'),
+    );
+    expect(southIndianFinder, findsOneWidget);
+    expect(northIndianFinder, findsOneWidget);
+
+    // Tapping South Indian navigates to Categories filtered to South Indian dishes
+    await tester.tap(southIndianFinder);
+    await tester.pumpAndSettle();
+    expect(find.text('South Indian Dishes (3)'), findsOneWidget);
+    expect(find.text('Idli Sambar & Medu Vada'), findsOneWidget);
   });
 }

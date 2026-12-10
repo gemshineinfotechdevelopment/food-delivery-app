@@ -3,26 +3,43 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../data/dummy_food_data.dart';
 import '../../providers/cart_provider.dart';
-import '../../widgets/checkout/address_card.dart';
-import '../../widgets/common/custom_app_button.dart';
-import '../../widgets/profile/profile_menu_item.dart';
+import '../checkout/address_card.dart';
+import '../common/custom_app_button.dart';
+import 'profile_menu_item.dart';
 
-class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+/// Opens the customer Profile modal sheet directly from the Home header icon.
+void showProfileSheet(BuildContext context) {
+  showAppBottomSheet<void>(
+    context,
+    isScrollControlled: true,
+    builder: (sheetContext) => _ProfileSheetContent(
+      parentContext: context,
+      sheetContext: sheetContext,
+    ),
+  );
+}
 
-  void _showEditProfileSheet(BuildContext context, CartProvider cart) {
+class _ProfileSheetContent extends StatelessWidget {
+  const _ProfileSheetContent({
+    required this.parentContext,
+    required this.sheetContext,
+  });
+
+  final BuildContext parentContext;
+  final BuildContext sheetContext;
+
+  void _showEditProfileSheet(CartProvider cart) {
     final nameCtrl = TextEditingController(text: cart.customerName);
     final phoneCtrl = TextEditingController(text: cart.customerPhone);
     final emailCtrl = TextEditingController(text: cart.customerEmail);
 
     showAppBottomSheet<void>(
-      context,
+      parentContext,
       isScrollControlled: true,
-      builder: (sheetContext) => Column(
+      builder: (editContext) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -51,7 +68,7 @@ class ProfileScreen extends StatelessWidget {
                 phone: phoneCtrl.text,
                 email: emailCtrl.text,
               );
-              Navigator.pop(sheetContext);
+              Navigator.pop(editContext);
             },
           ),
         ],
@@ -63,9 +80,9 @@ class ProfileScreen extends StatelessWidget {
     });
   }
 
-  void _showSupportDialog(BuildContext context) {
+  void _showSupportDialog() {
     showDialog<void>(
-      context: context,
+      context: parentContext,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Help & Support'),
         content: const Column(
@@ -89,9 +106,9 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void _showAboutRestaurantDialog(BuildContext context) {
+  void _showAboutRestaurantDialog() {
     showDialog<void>(
-      context: context,
+      context: parentContext,
       builder: (dialogContext) => AlertDialog(
         title: const Text('About ${RestaurantProfile.name}'),
         content: const Text(RestaurantProfile.about),
@@ -105,9 +122,9 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void _showLogoutDialog(BuildContext context) {
+  void _showLogoutDialog(CartProvider cart) {
     showDialog<void>(
-      context: context,
+      context: parentContext,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Logout'),
         content: const Text(
@@ -121,7 +138,8 @@ class ProfileScreen extends StatelessWidget {
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              showAppSnackBar(context, 'Logged out (Demo UI mode)');
+              Navigator.pop(sheetContext);
+              cart.logout();
             },
             child: const Text(
               'Logout',
@@ -152,19 +170,34 @@ class ProfileScreen extends StatelessWidget {
         .map((part) => part[0].toUpperCase())
         .join();
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Profile')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppDimensions.lg),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.78,
+      ),
+      child: SingleChildScrollView(
         child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Profile', style: AppTextStyles.h2),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(sheetContext),
+                  icon: const Icon(Icons.close_rounded),
+                  tooltip: 'Close',
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
             SurfaceCard(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
                   CircleAvatar(
-                    radius: 30,
+                    radius: 28,
                     backgroundColor: AppColors.primarySoft,
                     child: Text(
                       initials.isEmpty ? 'U' : initials,
@@ -186,10 +219,11 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    onPressed: () => _showEditProfileSheet(
-                      context,
-                      context.read<CartProvider>(),
-                    ),
+                    onPressed: () {
+                      final cart = parentContext.read<CartProvider>();
+                      Navigator.pop(sheetContext);
+                      _showEditProfileSheet(cart);
+                    },
                     icon: const Icon(
                       Icons.edit_outlined,
                       color: AppColors.primary,
@@ -199,7 +233,7 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             SurfaceCard(
               padding: EdgeInsets.zero,
               child: Column(
@@ -208,7 +242,10 @@ class ProfileScreen extends StatelessWidget {
                     icon: Icons.receipt_long_rounded,
                     title: 'My Orders',
                     subtitle: '${summary.orderCount} order(s) placed',
-                    onTap: () => context.push('/orders'),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      parentContext.push('/orders');
+                    },
                   ),
                   const Divider(height: 1, color: AppColors.divider),
                   ProfileMenuItem(
@@ -216,9 +253,10 @@ class ProfileScreen extends StatelessWidget {
                     title: 'Saved Addresses',
                     subtitle: '${summary.addressCount} saved address(es)',
                     onTap: () {
-                      final cart = context.read<CartProvider>();
+                      final cart = parentContext.read<CartProvider>();
+                      Navigator.pop(sheetContext);
                       showAddressSelectionSheet(
-                        context,
+                        parentContext,
                         title: 'Saved Addresses',
                         addresses: cart.addresses,
                         selectedAddressId: cart.selectedAddress.id,
@@ -231,21 +269,22 @@ class ProfileScreen extends StatelessWidget {
                     icon: Icons.support_agent_rounded,
                     title: 'Help & Support',
                     subtitle: 'Call or email customer care',
-                    onTap: () => _showSupportDialog(context),
+                    onTap: _showSupportDialog,
                   ),
                   const Divider(height: 1, color: AppColors.divider),
                   ProfileMenuItem(
                     icon: Icons.storefront_rounded,
                     title: 'About ${RestaurantProfile.name}',
                     subtitle: 'Our kitchen story & standards',
-                    onTap: () => _showAboutRestaurantDialog(context),
+                    onTap: _showAboutRestaurantDialog,
                   ),
                   const Divider(height: 1, color: AppColors.divider),
                   ProfileMenuItem(
                     icon: Icons.logout_rounded,
                     title: 'Logout',
                     isDestructive: true,
-                    onTap: () => _showLogoutDialog(context),
+                    onTap: () =>
+                        _showLogoutDialog(parentContext.read<CartProvider>()),
                   ),
                 ],
               ),

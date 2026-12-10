@@ -8,6 +8,7 @@ import '../../core/constants/app_text_styles.dart';
 import '../../data/dummy_category_data.dart';
 import '../../data/dummy_food_data.dart';
 import '../../models/address_model.dart';
+import '../../models/food_model.dart';
 import '../../providers/cart_provider.dart';
 import '../../widgets/cart/coupon_card.dart';
 import '../../widgets/checkout/address_card.dart';
@@ -18,6 +19,45 @@ import '../../widgets/home/category_card.dart';
 import '../../widgets/home/food_card.dart';
 import '../../widgets/home/food_list_section.dart';
 import '../../widgets/home/promo_banner.dart';
+import '../../widgets/profile/profile_sheet.dart';
+
+enum HomeSortOption {
+  recommended(
+    label: 'Relevance (Default)',
+    subtitle: 'Curated kitchen order',
+    icon: Icons.auto_awesome_rounded,
+  ),
+  ratingHighToLow(
+    label: 'Rating: High to Low',
+    subtitle: 'Top-rated dishes first',
+    icon: Icons.star_rounded,
+  ),
+  priceLowToHigh(
+    label: 'Price: Low to High',
+    subtitle: 'Most affordable dishes first',
+    icon: Icons.trending_down_rounded,
+  ),
+  priceHighToLow(
+    label: 'Price: High to Low',
+    subtitle: 'Chef specials & platters first',
+    icon: Icons.trending_up_rounded,
+  ),
+  fastestPrep(
+    label: 'Fastest Prep Time',
+    subtitle: 'Quickest dishes to your door',
+    icon: Icons.schedule_rounded,
+  );
+
+  const HomeSortOption({
+    required this.label,
+    required this.subtitle,
+    required this.icon,
+  });
+
+  final String label;
+  final String subtitle;
+  final IconData icon;
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -30,6 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey _popularSectionKey = GlobalKey();
   final ScrollController _scrollController = ScrollController();
   bool _isScrolled = false;
+  HomeSortOption _sortOption = HomeSortOption.recommended;
 
   @override
   void initState() {
@@ -61,6 +102,170 @@ class _HomeScreenState extends State<HomeScreen> {
         curve: Curves.easeInOutCubic,
       );
     }
+  }
+
+  int _prepMinutes(FoodModel food) {
+    return int.tryParse(food.prepTime.split(' ').first) ?? 999;
+  }
+
+  List<FoodModel> _sortFoods(List<FoodModel> source) {
+    if (_sortOption == HomeSortOption.recommended) return source;
+    final sorted = List<FoodModel>.from(source);
+    switch (_sortOption) {
+      case HomeSortOption.recommended:
+        break;
+      case HomeSortOption.ratingHighToLow:
+        sorted.sort((a, b) => b.rating.compareTo(a.rating));
+      case HomeSortOption.priceLowToHigh:
+        sorted.sort((a, b) => a.price.compareTo(b.price));
+      case HomeSortOption.priceHighToLow:
+        sorted.sort((a, b) => b.price.compareTo(a.price));
+      case HomeSortOption.fastestPrep:
+        sorted.sort((a, b) => _prepMinutes(a).compareTo(_prepMinutes(b)));
+    }
+    return sorted;
+  }
+
+  void _showSortSheet() {
+    showAppBottomSheet<void>(
+      context,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.68,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text('Sort Dishes', style: AppTextStyles.h2),
+                    ),
+                    if (_sortOption != HomeSortOption.recommended)
+                      TextButton(
+                        onPressed: () {
+                          setState(
+                            () => _sortOption = HomeSortOption.recommended,
+                          );
+                          Navigator.pop(sheetContext);
+                        },
+                        child: const Text(
+                          'Reset',
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Choose how dishes are ordered on Home',
+                  style: AppTextStyles.bodyMuted,
+                ),
+                const SizedBox(height: 14),
+                ...HomeSortOption.values.map((option) {
+                  final selected = option == _sortOption;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Material(
+                      color: selected
+                          ? AppColors.primarySoft
+                          : AppColors.background,
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusMd,
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusMd,
+                        ),
+                        onTap: () {
+                          setState(() => _sortOption = option);
+                          Navigator.pop(sheetContext);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.radiusMd,
+                            ),
+                            border: Border.all(
+                              color: selected
+                                  ? AppColors.primary
+                                  : AppColors.border,
+                              width: selected ? 1.5 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: selected
+                                      ? AppColors.primary
+                                      : AppColors.secondary,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  option.icon,
+                                  size: 18,
+                                  color: selected
+                                      ? Colors.white
+                                      : AppColors.textDark,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      option.label,
+                                      style: AppTextStyles.title.copyWith(
+                                        color: selected
+                                            ? AppColors.primaryDark
+                                            : AppColors.textDark,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      option.subtitle,
+                                      style: AppTextStyles.caption,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                selected
+                                    ? Icons.check_circle_rounded
+                                    : Icons.radio_button_unchecked_rounded,
+                                size: 20,
+                                color: selected
+                                    ? AppColors.primary
+                                    : AppColors.textMuted,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _showNotificationsSheet(BuildContext context) {
@@ -119,9 +324,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final popular = DummyFoodData.popularFoods;
-    final bestSellers = DummyFoodData.bestSellerFoods;
-    final recommended = DummyFoodData.recommendedFoods;
+    final popular = _sortFoods(DummyFoodData.popularFoods);
+    final bestSellers = _sortFoods(DummyFoodData.bestSellerFoods);
+    final recommended = _sortFoods(DummyFoodData.recommendedFoods);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -165,7 +370,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         onNotificationTap: () =>
                             _showNotificationsSheet(context),
-                        onProfileTap: () => context.go('/profile'),
+                        onProfileTap: () => showProfileSheet(context),
                       );
                     },
                   ),
@@ -174,7 +379,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: SearchBarWidget(
                       readOnly: true,
                       hintText: 'Search for dishes...',
+                      hasActiveFilter: _sortOption != HomeSortOption.recommended,
                       onTap: () => context.go('/search'),
+                      onFilterTap: _showSortSheet,
                     ),
                   ),
                 ],
@@ -190,6 +397,63 @@ class _HomeScreenState extends State<HomeScreen> {
                 slivers: [
                   const SliverToBoxAdapter(child: SizedBox(height: 14)),
 
+            if (_sortOption != HomeSortOption.recommended)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primarySoft,
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusMd,
+                      ),
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _sortOption.icon,
+                          size: 16,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Sorted by: ${_sortOption.label}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textDark,
+                            ),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => setState(
+                            () => _sortOption = HomeSortOption.recommended,
+                          ),
+                          child: const Text(
+                            'Reset',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
             // 3. Promotional Banner
             SliverToBoxAdapter(
               child: PromoBanner(onOrderNow: _scrollToPopular),
@@ -199,6 +463,9 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverToBoxAdapter(
               child: CategoryList(
                 categories: DummyCategoryData.categories,
+                includeAllOption: true,
+                selectedCategory: 'All',
+                onAllTap: () => context.go('/categories?category=All'),
                 onCategoryTap: (category) {
                   context.go('/categories?category=${category.name}');
                 },
