@@ -10,6 +10,7 @@ import {
   DashboardIcon,
   FoodIcon,
   MenuIcon,
+  OrdersIcon,
   PlusIcon,
   ReportIcon,
   SalesReportIcon,
@@ -25,6 +26,7 @@ interface AdminShellProps {
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: DashboardIcon },
+  { href: "/orders", label: "Orders", icon: OrdersIcon },
   { href: "/categories", label: "Categories", icon: CategoriesIcon },
   { href: "/products", label: "Product", icon: FoodIcon },
   { href: "/sales", label: "Sales", icon: SalesReportIcon },
@@ -64,7 +66,6 @@ export function AdminShell({
           </div>
         </div>
 
-        <div className="nav-label">Management</div>
         <nav className="nav-list" aria-label="Admin Navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -118,7 +119,7 @@ export function AdminShell({
               Live Kitchen
             </span>
             {action ?? (
-              <Link href="/products#add-product" className="btn-primary">
+              <Link href="/products?add=1" className="btn-primary">
                 <PlusIcon />
                 <span>Add Product</span>
               </Link>

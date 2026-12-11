@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id        String    @id
+  name      String    @unique
+  subtitle  String    @default("")
+  imageUrl  String    @default("") @map("image_url")
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  products  Product[]
+
+  @@map("categories")
+}
+
+model MealTime {
+  id        String            @id @default(cuid())
+  name      String            @unique
+  isActive  Boolean           @default(true) @map("is_active")
+  createdAt DateTime          @default(now()) @map("created_at")
+  products  ProductMealTime[]
+
+  @@map("meal_times")
+}
+
+model Product {
+  id            String            @id @default(cuid())
+  name          String
+  description   String            @default("")
+  price         Decimal           @db.Decimal(10, 2)
+  originalPrice Decimal?          @map("original_price") @db.Decimal(10, 2)
+  rating        Decimal           @default(4.8) @db.Decimal(3, 2)
+  categoryId    String            @map("category_id")
+  category      Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  foodType      String            @default("veg") @map("food_type")
+  imageUrl      String            @default("") @map("image_url")
+  prepTime      String            @default("20 mins") @map("prep_time")
+  badge         String?
+  isAvailable   Boolean           @default(true) @map("is_available")
+  isPopular     Boolean           @default(false) @map("is_popular")
+  isBestSeller  Boolean           @default(false) @map("is_best_seller")
+  isRecommended Boolean           @default(false) @map("is_recommended")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  mealTimes     ProductMealTime[]
+
+  @@index([categoryId, foodType])
+  @@map("products")
+}
+
+model ProductMealTime {
+  productId  String   @map("product_id")
+  mealTimeId String   @map("meal_time_id")
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  mealTime   MealTime @relation(fields: [mealTimeId], references: [id], onDelete: Cascade)
+
+  @@id([productId, mealTimeId])
+  @@map("product_meal_times")
+}

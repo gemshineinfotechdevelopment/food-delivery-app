@@ -32,3 +32,16 @@ CREATE TABLE IF NOT EXISTS products (
 
 CREATE INDEX IF NOT EXISTS idx_products_category_food_type
   ON products (category_id, food_type);
+
+CREATE TABLE IF NOT EXISTS meal_times (
+  id VARCHAR(120) PRIMARY KEY,
+  name VARCHAR(120) NOT NULL UNIQUE,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS product_meal_times (
+  product_id VARCHAR(120) NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  meal_time_id VARCHAR(120) NOT NULL REFERENCES meal_times(id) ON DELETE CASCADE,
+  PRIMARY KEY (product_id, meal_time_id)
+);
