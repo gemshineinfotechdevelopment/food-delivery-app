@@ -78,9 +78,28 @@ void main() {
     expect(find.text('Food Categories'), findsOneWidget);
     expect(find.text('Popular Dishes'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Categories'), findsOneWidget);
-    expect(find.text('Search'), findsOneWidget);
-    expect(find.text('Cart'), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Cart'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Categories'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Search'),
+      ),
+      findsNothing,
+    );
     expect(
       find.descendant(
         of: find.byType(NavigationBar),
@@ -145,10 +164,16 @@ void main() {
     expect(find.text('Order Placed'), findsOneWidget);
     expect(find.text('Out for Delivery'), findsOneWidget);
 
-    // Back to Home
+    // Back to Home -> open History tab and verify newly placed order appears
     await tester.tap(find.text('Back to Home'));
     await tester.pumpAndSettle();
     expect(find.text('SpiceCraft Kitchen'), findsOneWidget);
+
+    await tester.tap(find.text('History'));
+    await tester.pumpAndSettle();
+    expect(find.text('Order History'), findsOneWidget);
+    expect(find.text('Order #SC-10433'), findsOneWidget);
+    expect(find.text('1x Hyderabadi Dum Biryani'), findsWidgets);
   });
 
   testWidgets('Categories, Search, and Home Header Profile -> My Orders & Logout', (
@@ -165,13 +190,15 @@ void main() {
     await tester.pumpAndSettle();
     await _loginWithMobile(tester, mobile: '9123456789');
 
-    // Categories tab
-    await tester.tap(find.text('Categories'));
+    // See All -> Categories page -> Back
+    await tester.tap(find.text('See All'));
     await tester.pumpAndSettle();
     expect(find.text('Menu Categories'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
 
-    // Search tab + empty state
-    await tester.tap(find.text('Search'));
+    // Top Search bar -> Search page + empty state -> Back
+    await tester.tap(find.text('Search for dishes...'));
     await tester.pumpAndSettle();
     expect(find.text('Search Menu'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'NonExistentDishXYZ');
@@ -182,7 +209,7 @@ void main() {
     );
 
     // Back to Home -> tap top-right Profile icon -> verify Profile sheet & My Orders
-    await tester.tap(find.text('Home'));
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
@@ -296,5 +323,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('South Indian Dishes (3)'), findsOneWidget);
     expect(find.text('Idli Sambar & Medu Vada'), findsOneWidget);
+
+    // Back button returns to Home Page
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Food Categories'), findsOneWidget);
+  });
+
+  testWidgets('See All opens Categories Page and Top Search opens Search Page with back navigation', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(const FoodDeliveryApp());
+    await tester.pumpAndSettle();
+    await _loginWithMobile(tester);
+
+    // 1. Tap "See All" -> navigates to dedicated Categories Page with back button
+    await tester.tap(find.text('See All'));
+    await tester.pumpAndSettle();
+    expect(find.text('Menu Categories'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+
+    // Back returns to Home Page
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Popular Dishes'), findsOneWidget);
+
+    // 2. Tap top Search Bar -> navigates to dedicated Search Page with back button
+    await tester.tap(find.text('Search for dishes...'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search Menu'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+
+    // Search by food name and clear search
+    await tester.enterText(find.byType(TextField), 'Biryani');
+    await tester.pumpAndSettle();
+    expect(find.text('Hyderabadi Dum Biryani'), findsWidgets);
+    expect(find.byTooltip('Clear search'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Popular Cravings'), findsOneWidget);
+
+    // Back returns to Home Page
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Popular Dishes'), findsOneWidget);
   });
 }

@@ -69,7 +69,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
       action: SnackBarAction(
         label: 'View Cart',
         textColor: AppColors.primary,
-        onPressed: () => context.go('/cart'),
+        onPressed: () => context.push('/cart'),
       ),
     );
   }

@@ -8,14 +8,20 @@ import '../../core/constants/app_text_styles.dart';
 import '../../data/dummy_category_data.dart';
 import '../../data/dummy_food_data.dart';
 import '../../providers/cart_provider.dart';
+import '../../widgets/cart/cart_item_card.dart';
 import '../../widgets/common/custom_empty_state.dart';
 import '../../widgets/home/category_card.dart';
 import '../../widgets/home/food_card.dart';
 
 class CategoriesScreen extends StatefulWidget {
-  const CategoriesScreen({super.key, this.initialCategory});
+  const CategoriesScreen({
+    super.key,
+    this.initialCategory,
+    this.showBackButton = false,
+  });
 
   final String? initialCategory;
+  final bool showBackButton;
 
   @override
   State<CategoriesScreen> createState() => _CategoriesScreenState();
@@ -53,9 +59,19 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       vegOnly: _vegOnly,
     );
 
+    final canPop = widget.showBackButton || context.canPop();
+
     return Scaffold(
       backgroundColor: AppColors.background,
+      bottomNavigationBar: const FloatingCartBar(),
       appBar: AppBar(
+        leading: canPop
+            ? IconButton(
+                onPressed: () => context.pop(),
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Back',
+              )
+            : null,
         title: const Text('Menu Categories'),
         actions: [
           Padding(

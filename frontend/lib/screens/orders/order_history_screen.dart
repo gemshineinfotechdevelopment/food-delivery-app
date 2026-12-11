@@ -12,17 +12,29 @@ import '../../widgets/common/custom_empty_state.dart';
 import '../../widgets/orders/order_status_timeline.dart';
 
 class OrderHistoryScreen extends StatelessWidget {
-  const OrderHistoryScreen({super.key});
+  const OrderHistoryScreen({super.key, this.showBackButton = false});
+
+  final bool showBackButton;
 
   @override
   Widget build(BuildContext context) {
     final orders = context.select<CartProvider, List<OrderModel>>(
       (cart) => cart.orders,
     );
+    final canPop = showBackButton || context.canPop();
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('My Orders')),
+      appBar: AppBar(
+        leading: canPop
+            ? IconButton(
+                onPressed: () => context.pop(),
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Back',
+              )
+            : null,
+        title: const Text('Order History'),
+      ),
       body: orders.isEmpty
           ? CustomEmptyState(
               icon: Icons.receipt_long_outlined,

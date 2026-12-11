@@ -10,6 +10,7 @@ import '../../data/dummy_food_data.dart';
 import '../../models/address_model.dart';
 import '../../models/food_model.dart';
 import '../../providers/cart_provider.dart';
+import '../../widgets/cart/cart_item_card.dart';
 import '../../widgets/cart/coupon_card.dart';
 import '../../widgets/checkout/address_card.dart';
 import '../../widgets/common/custom_app_button.dart';
@@ -380,7 +381,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       readOnly: true,
                       hintText: 'Search for dishes...',
                       hasActiveFilter: _sortOption != HomeSortOption.recommended,
-                      onTap: () => context.go('/search'),
+                      onTap: () => context.push('/search'),
                       onFilterTap: _showSortSheet,
                     ),
                   ),
@@ -465,11 +466,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 categories: DummyCategoryData.categories,
                 includeAllOption: true,
                 selectedCategory: 'All',
-                onAllTap: () => context.go('/categories?category=All'),
+                onAllTap: () => context.push('/categories?category=All'),
                 onCategoryTap: (category) {
-                  context.go('/categories?category=${category.name}');
+                  context.push(
+                    '/categories?category=${Uri.encodeComponent(category.name)}',
+                  );
                 },
-                onSeeAllTap: () => context.go('/categories'),
+                onSeeAllTap: () => context.push('/categories'),
               ),
             ),
 
@@ -480,7 +483,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 title: 'Popular Dishes',
                 subtitle: 'Most loved dishes from our kitchen',
                 actionLabel: 'Explore',
-                onActionTap: () => context.go('/categories'),
+                onActionTap: () => context.push('/categories'),
                 child: SizedBox(
                   height: 242,
                   child: ListView.separated(
@@ -649,6 +652,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
+            const FloatingCartBar(),
           ],
         ),
       ),

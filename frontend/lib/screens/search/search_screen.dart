@@ -7,12 +7,20 @@ import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../data/dummy_food_data.dart';
 import '../../providers/cart_provider.dart';
+import '../../widgets/cart/cart_item_card.dart';
 import '../../widgets/common/custom_empty_state.dart';
 import '../../widgets/common/custom_search_bar.dart';
 import '../../widgets/home/food_card.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({
+    super.key,
+    this.showBackButton = false,
+    this.autofocus = false,
+  });
+
+  final bool showBackButton;
+  final bool autofocus;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -44,9 +52,21 @@ class _SearchScreenState extends State<SearchScreen> {
     final trimmed = _query.trim();
     final results = DummyFoodData.searchFoods(trimmed);
 
+    final canPop = widget.showBackButton || context.canPop();
+
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Search Menu')),
+      bottomNavigationBar: const FloatingCartBar(),
+      appBar: AppBar(
+        leading: canPop
+            ? IconButton(
+                onPressed: () => context.pop(),
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Back',
+              )
+            : null,
+        title: const Text('Search Menu'),
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -56,6 +76,7 @@ class _SearchScreenState extends State<SearchScreen> {
             child: SearchBarWidget(
               controller: _controller,
               showFilter: false,
+              autofocus: widget.autofocus,
               hintText: 'Search biryani, dosa, lassi...',
               onChanged: (value) {
                 if (_query != value) {

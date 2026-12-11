@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/dummy_food_data.dart';
 import '../../models/food_model.dart';
+import '../../models/order_model.dart';
 import '../../providers/cart_provider.dart';
 import '../../screens/auth/login_screen.dart';
 import '../../screens/cart/cart_screen.dart';
@@ -16,7 +17,7 @@ import '../../screens/orders/order_tracking_screen.dart';
 import '../../screens/search/search_screen.dart';
 import '../../widgets/common/custom_bottom_navigation.dart';
 
-/// Centralized go_router configuration with a 4-tab bottom navigation shell.
+/// Centralized go_router configuration with a 2-tab bottom navigation shell.
 class AppRoutes {
   const AppRoutes._();
 
@@ -60,31 +61,36 @@ class AppRoutes {
             StatefulShellBranch(
               routes: [
                 GoRoute(
-                  path: '/categories',
-                  builder: (context, state) {
-                    final category = state.uri.queryParameters['category'];
-                    return CategoriesScreen(initialCategory: category);
-                  },
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: '/search',
-                  builder: (context, state) => const SearchScreen(),
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: '/cart',
-                  builder: (context, state) => const CartScreen(),
+                  path: '/history',
+                  builder: (context, state) => const OrderHistoryScreen(),
                 ),
               ],
             ),
           ],
+        ),
+        GoRoute(
+          parentNavigatorKey: _rootNavigatorKey,
+          path: '/cart',
+          builder: (context, state) => const CartScreen(),
+        ),
+        GoRoute(
+          parentNavigatorKey: _rootNavigatorKey,
+          path: '/categories',
+          builder: (context, state) {
+            final category = state.uri.queryParameters['category'];
+            return CategoriesScreen(
+              initialCategory: category,
+              showBackButton: true,
+            );
+          },
+        ),
+        GoRoute(
+          parentNavigatorKey: _rootNavigatorKey,
+          path: '/search',
+          builder: (context, state) => const SearchScreen(
+            showBackButton: true,
+            autofocus: true,
+          ),
         ),
         GoRoute(
           parentNavigatorKey: _rootNavigatorKey,
@@ -106,7 +112,8 @@ class AppRoutes {
         GoRoute(
           parentNavigatorKey: _rootNavigatorKey,
           path: '/orders',
-          builder: (context, state) => const OrderHistoryScreen(),
+          builder: (context, state) =>
+              const OrderHistoryScreen(showBackButton: true),
         ),
         GoRoute(
           parentNavigatorKey: _rootNavigatorKey,
@@ -128,15 +135,17 @@ class _MainNavigationShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cartCount = context.select<CartProvider, int>(
-      (cart) => cart.totalItemCount,
+    final activeOrderCount = context.select<CartProvider, int>(
+      (cart) => cart.orders
+          .where((order) => order.status != OrderStatus.delivered)
+          .length,
     );
 
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: CustomBottomNavigationBar(
         currentIndex: navigationShell.currentIndex,
-        cartCount: cartCount,
+        activeOrderCount: activeOrderCount,
         onTap: (index) {
           navigationShell.goBranch(
             index,

@@ -6,13 +6,13 @@ class CustomBottomNavigationBar extends StatelessWidget {
   const CustomBottomNavigationBar({
     super.key,
     required this.currentIndex,
-    required this.cartCount,
     required this.onTap,
+    this.activeOrderCount = 0,
   });
 
   final int currentIndex;
-  final int cartCount;
   final ValueChanged<int> onTap;
+  final int activeOrderCount;
 
   @override
   Widget build(BuildContext context) {
@@ -42,46 +42,35 @@ class CustomBottomNavigationBar extends StatelessWidget {
             selectedIcon: Icon(Icons.home_rounded, color: AppColors.primary),
             label: 'Home',
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.grid_view_outlined),
-            selectedIcon:
-                Icon(Icons.grid_view_rounded, color: AppColors.primary),
-            label: 'Categories',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.search_rounded),
-            selectedIcon: Icon(Icons.search_rounded, color: AppColors.primary),
-            label: 'Search',
-          ),
           NavigationDestination(
             icon: Badge(
-              isLabelVisible: cartCount > 0,
+              isLabelVisible: activeOrderCount > 0,
               backgroundColor: AppColors.primary,
               label: Text(
-                '$cartCount',
+                '$activeOrderCount',
                 style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              child: const Icon(Icons.shopping_bag_outlined),
+              child: const Icon(Icons.history_rounded),
             ),
             selectedIcon: Badge(
-              isLabelVisible: cartCount > 0,
+              isLabelVisible: activeOrderCount > 0,
               backgroundColor: AppColors.primary,
               label: Text(
-                '$cartCount',
+                '$activeOrderCount',
                 style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               child: const Icon(
-                Icons.shopping_bag_rounded,
+                Icons.history_rounded,
                 color: AppColors.primary,
               ),
             ),
-            label: 'Cart',
+            label: 'History',
           ),
         ],
       ),

@@ -18,6 +18,7 @@ class SearchBarWidget extends StatelessWidget {
     this.onFilterTap,
     this.showFilter = true,
     this.hasActiveFilter = false,
+    this.autofocus = false,
   });
 
   final TextEditingController? controller;
@@ -31,6 +32,7 @@ class SearchBarWidget extends StatelessWidget {
   final VoidCallback? onFilterTap;
   final bool showFilter;
   final bool hasActiveFilter;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -53,36 +55,62 @@ class SearchBarWidget extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.search_rounded,
-            color: AppColors.primary,
-            size: 22,
-          ),
-          const SizedBox(width: 10),
           Expanded(
-            child: TextField(
-              controller: controller,
-              focusNode: focusNode,
-              readOnly: readOnly,
-              onTap: onTap,
-              onChanged: onChanged,
-              onSubmitted: onSubmitted,
-              textInputAction: TextInputAction.search,
-              style: const TextStyle(
-                fontSize: 14.5,
-                color: AppColors.textDark,
-                fontWeight: FontWeight.w500,
-              ),
-              decoration: InputDecoration(
-                hintText: hintText,
-                hintStyle: const TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textMuted,
-                  fontWeight: FontWeight.w400,
-                ),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: readOnly ? onTap : null,
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.search_rounded,
+                    color: AppColors.primary,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: readOnly
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Text(
+                              hintText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: AppColors.textMuted,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                          )
+                        : TextField(
+                            controller: controller,
+                            focusNode: focusNode,
+                            autofocus: autofocus,
+                            onTap: onTap,
+                            onChanged: onChanged,
+                            onSubmitted: onSubmitted,
+                            textInputAction: TextInputAction.search,
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              color: AppColors.textDark,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: hintText,
+                              hintStyle: const TextStyle(
+                                fontSize: 14,
+                                color: AppColors.textMuted,
+                                fontWeight: FontWeight.w400,
+                              ),
+                              border: InputBorder.none,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                              ),
+                            ),
+                          ),
+                  ),
+                ],
               ),
             ),
           ),
