@@ -127,12 +127,12 @@ void main() {
 
     // Tap a dish card to open Food Details Screen
     await tester.scrollUntilVisible(
-      find.text('Hyderabadi Dum Biryani'),
+      find.text('Chicken Biryani'),
       -250,
       scrollable: verticalScrollable,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Hyderabadi Dum Biryani').first);
+    await tester.tap(find.text('Chicken Biryani').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Choose Portion Size'), findsOneWidget);
@@ -173,7 +173,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Order History'), findsOneWidget);
     expect(find.text('Order #SC-10433'), findsOneWidget);
-    expect(find.text('1x Hyderabadi Dum Biryani'), findsWidgets);
+    expect(find.text('1x Chicken Biryani'), findsWidgets);
   });
 
   testWidgets('Categories, Search, and Home Header Profile -> My Orders & Logout', (
@@ -260,15 +260,26 @@ void main() {
 
     expect(find.text('Search Menu'), findsNothing);
     expect(find.text('Sorted by: Price: Low to High'), findsOneWidget);
+
+    final verticalScrollable = find.byWidgetPredicate(
+      (widget) => widget is Scrollable && widget.axis == Axis.vertical,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Saffron Gulab Jamun (2 pcs)'),
+      180,
+      scrollable: verticalScrollable,
+    );
     expect(find.text('Saffron Gulab Jamun (2 pcs)'), findsOneWidget);
 
     // Reset restores default order
+    tester.state<ScrollableState>(verticalScrollable).position.jumpTo(0);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reset'));
     await tester.pumpAndSettle();
     expect(find.text('Sorted by: Price: Low to High'), findsNothing);
   });
 
-  testWidgets('Home categories show All, Biryani, Chicken Fried Rice, South & North Indian without Breakfast', (
+  testWidgets('Product-level Veg/Non-Veg filter combines cleanly with independent categories', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -288,41 +299,105 @@ void main() {
       findsOneWidget,
     );
     expect(
+      find.descendant(of: categoryListFinder, matching: find.text('Veg')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: categoryListFinder, matching: find.text('Non-Veg')),
+      findsOneWidget,
+    );
+    expect(find.text('Veg Categories'), findsNothing);
+    expect(find.text('Non-Veg Categories'), findsNothing);
+
+    // Categories remain independent of food type
+    expect(
       find.descendant(of: categoryListFinder, matching: find.text('Biryani')),
       findsOneWidget,
     );
     expect(
       find.descendant(
         of: categoryListFinder,
-        matching: find.text('Chicken Fried Rice'),
+        matching: find.text('South Indian'),
       ),
       findsOneWidget,
     );
-    expect(find.text('Breakfast'), findsNothing);
 
-    final horizontalCategoryList = find.descendant(
-      of: categoryListFinder,
-      matching: find.byType(ListView),
+    // Filter Home by Veg -> only Veg dishes appear
+    await tester.tap(
+      find.descendant(of: categoryListFinder, matching: find.text('Veg')),
     );
-    await tester.drag(horizontalCategoryList, const Offset(-160, 0));
     await tester.pumpAndSettle();
+    expect(find.text('Chicken Biryani'), findsNothing);
+    expect(find.text('Veg Biryani'), findsWidgets);
 
-    final southIndianFinder = find.descendant(
-      of: categoryListFinder,
-      matching: find.text('South Indian'),
+    // Filter Home by Non-Veg -> only Non-Veg dishes appear
+    await tester.tap(
+      find.descendant(of: categoryListFinder, matching: find.text('Non-Veg')),
     );
-    final northIndianFinder = find.descendant(
-      of: categoryListFinder,
-      matching: find.text('North Indian'),
-    );
-    expect(southIndianFinder, findsOneWidget);
-    expect(northIndianFinder, findsOneWidget);
-
-    // Tapping South Indian navigates to Categories filtered to South Indian dishes
-    await tester.tap(southIndianFinder);
     await tester.pumpAndSettle();
-    expect(find.text('South Indian Dishes (3)'), findsOneWidget);
-    expect(find.text('Idli Sambar & Medu Vada'), findsOneWidget);
+    expect(find.text('Veg Biryani'), findsNothing);
+    expect(find.text('Chicken Biryani'), findsWidgets);
+
+    // Tap All -> allows browsing all products again
+    await tester.tap(
+      find.descendant(of: categoryListFinder, matching: find.text('All')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Chicken Biryani'), findsWidgets);
+    expect(find.text('Veg Biryani'), findsWidgets);
+
+    // Open Biryani category -> shows both Veg and Non-Veg Biryani under one category
+    await tester.tap(
+      find.descendant(of: categoryListFinder, matching: find.text('Biryani')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Biryani • All (3)'), findsOneWidget);
+    expect(find.text('Chicken Biryani'), findsOneWidget);
+    expect(find.text('Veg Biryani'), findsOneWidget);
+    expect(find.text('Mutton Biryani'), findsOneWidget);
+
+    // Combine Category (Biryani) + Veg filter -> shows Veg Biryani only
+    await tester.tap(find.text('Veg').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Biryani • Veg (1)'), findsOneWidget);
+    expect(find.text('Veg Biryani'), findsOneWidget);
+    expect(find.text('Chicken Biryani'), findsNothing);
+
+    // Combine Category (Biryani) + Non-Veg filter -> shows Chicken & Mutton Biryani only
+    await tester.tap(find.text('Non-Veg').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Biryani • Non-Veg (2)'), findsOneWidget);
+    expect(find.text('Chicken Biryani'), findsOneWidget);
+    expect(find.text('Mutton Biryani'), findsOneWidget);
+    expect(find.text('Veg Biryani'), findsNothing);
+
+    // Switch category to Rice while Non-Veg stays selected -> Egg Fried Rice
+    final horizontalCatScroll = find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axis == Axis.horizontal,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Rice'),
+      120,
+      scrollable: horizontalCatScroll.first,
+    );
+    await tester.tap(find.text('Rice').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Rice • Non-Veg (1)'), findsOneWidget);
+    expect(find.text('Egg Fried Rice'), findsOneWidget);
+
+    // Switch to Veg + South Indian -> Idly & Dosa
+    await tester.tap(find.text('Veg').first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('South Indian'),
+      -120,
+      scrollable: horizontalCatScroll.first,
+    );
+    await tester.tap(find.text('South Indian').first);
+    await tester.pumpAndSettle();
+    expect(find.text('South Indian • Veg (2)'), findsOneWidget);
+    expect(find.text('Idly'), findsOneWidget);
+    expect(find.text('Dosa'), findsOneWidget);
 
     // Back button returns to Home Page
     await tester.tap(find.byTooltip('Back'));
@@ -364,7 +439,8 @@ void main() {
     // Search by food name and clear search
     await tester.enterText(find.byType(TextField), 'Biryani');
     await tester.pumpAndSettle();
-    expect(find.text('Hyderabadi Dum Biryani'), findsWidgets);
+    expect(find.text('Chicken Biryani'), findsWidgets);
+    expect(find.text('Veg Biryani'), findsWidgets);
     expect(find.byTooltip('Clear search'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Clear search'));

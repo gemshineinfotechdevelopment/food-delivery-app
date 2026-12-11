@@ -14,6 +14,7 @@ export default function CategoriesPage() {
   const [imageUrl, setImageUrl] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +31,7 @@ export default function CategoriesPage() {
 
   function resetForm() {
     setEditingId(null);
+    setShowForm(false);
     setName("");
     setSubtitle("");
     setImageUrl("");
@@ -103,6 +105,7 @@ export default function CategoriesPage() {
 
   function startEdit(category: AdminCategory) {
     setEditingId(category.id);
+    setShowForm(true);
     setName(category.name);
     setSubtitle(category.subtitle);
     setImageUrl(category.imageUrl);
@@ -120,10 +123,27 @@ export default function CategoriesPage() {
   });
 
   return (
-    <AdminShell
-      title="Categories"
-      subtitle="Create, edit, and toggle menu categories shown on the app"
-    >
+      <AdminShell
+        title="Categories"
+        subtitle="Manage, edit, and toggle menu categories shown on the app"
+        action={
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              setEditingId(null);
+              setName("");
+              setSubtitle("");
+              setImageUrl("");
+              setIsActive(true);
+              setShowForm(true);
+            }}
+          >
+            <PlusIcon />
+            <span>Add Category</span>
+          </button>
+        }
+      >
       {notice && (
         <div className="alert-banner">
           <span>{notice}</span>
@@ -150,28 +170,35 @@ export default function CategoriesPage() {
         </div>
       )}
 
-      <div className="two-col-grid" style={{ gridTemplateColumns: "1fr 1.6fr" }}>
-        <section className="card">
+      {(showForm || editingId) && (
+        <section className="card" style={{ marginBottom: 22 }}>
           <div className="card-header">
             <div>
               <h3 className="card-title">
                 {editingId ? "Edit Category" : "Add New Category"}
               </h3>
               <p className="card-subtitle">
-                Organize dishes under clean kitchen categories
+                {editingId
+                  ? "Update category details and menu visibility"
+                  : "Organize dishes under clean kitchen categories"}
               </p>
             </div>
-            {editingId && (
+            <div style={{ display: "flex", gap: 8 }}>
               <button type="button" className="btn-outline" onClick={resetForm}>
                 Cancel
               </button>
-            )}
+              <button
+                type="submit"
+                form="category-form"
+                className="btn-primary"
+                disabled={saving}
+              >
+                {saving ? "Saving..." : "Save"}
+              </button>
+            </div>
           </div>
 
-          <form
-            onSubmit={handleSubmit}
-            style={{ display: "flex", flexDirection: "column", gap: 14 }}
-          >
+          <form id="category-form" onSubmit={handleSubmit} className="form-grid">
             <div className="form-field">
               <label className="form-label" htmlFor="cat-name">
                 Category Name *
@@ -199,7 +226,7 @@ export default function CategoriesPage() {
               />
             </div>
 
-            <div className="form-field">
+            <div className="form-field form-field-full">
               <label className="form-label" htmlFor="cat-img">
                 Image URL
               </label>
@@ -213,6 +240,7 @@ export default function CategoriesPage() {
             </div>
 
             <div
+              className="form-field-full"
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -242,20 +270,11 @@ export default function CategoriesPage() {
               </button>
             </div>
 
-            <button type="submit" className="btn-primary" disabled={saving}>
-              <PlusIcon />
-              <span>
-                {saving
-                  ? "Saving..."
-                  : editingId
-                    ? "Save Category"
-                    : "Create Category"}
-              </span>
-            </button>
           </form>
         </section>
+      )}
 
-        <section className="card">
+      <section className="card">
           <div className="toolbar">
             <div>
               <h3 className="card-title">All Categories ({filtered.length})</h3>
@@ -346,7 +365,6 @@ export default function CategoriesPage() {
             </table>
           </div>
         </section>
-      </div>
     </AdminShell>
   );
 }

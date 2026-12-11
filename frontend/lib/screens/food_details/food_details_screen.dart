@@ -8,7 +8,6 @@ import '../../core/constants/app_text_styles.dart';
 import '../../models/food_model.dart';
 import '../../providers/cart_provider.dart';
 import '../../widgets/common/custom_app_button.dart';
-import '../../widgets/food/food_details_header.dart';
 import '../../widgets/food/quantity_selector.dart';
 import '../../widgets/food/veg_nonveg_indicator.dart';
 
@@ -77,9 +76,61 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final food = widget.food;
+    final imageHeight = (MediaQuery.sizeOf(context).height * 0.28).clamp(
+      220.0,
+      250.0,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      appBar: AppBar(
+        leading: IconButton(
+          onPressed: () => context.pop(),
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: 'Back',
+        ),
+        title: Text(
+          food.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.schedule_rounded,
+                      size: 14,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      food.prepTime,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       bottomNavigationBar: BottomActionBar(
         child: Row(
           children: [
@@ -105,12 +156,52 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
         ),
       ),
       body: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FoodDetailsHeader(
-              food: food,
-              onBack: () => context.pop(),
+            // Bounded Food Image below AppBar with rounded bottom corners
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(24),
+              ),
+              child: SizedBox(
+                height: imageHeight,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    FoodImageWidget(
+                      imageUrl: food.imageUrl,
+                      fit: BoxFit.cover,
+                      cacheWidth: 900,
+                    ),
+                    if (food.badge != null)
+                      Positioned(
+                        left: 16,
+                        bottom: 14,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.textDark.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            food.badge!,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.all(AppDimensions.lg),

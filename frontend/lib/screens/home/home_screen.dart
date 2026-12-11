@@ -8,6 +8,7 @@ import '../../core/constants/app_text_styles.dart';
 import '../../data/dummy_category_data.dart';
 import '../../data/dummy_food_data.dart';
 import '../../models/address_model.dart';
+import '../../models/category_model.dart';
 import '../../models/food_model.dart';
 import '../../providers/cart_provider.dart';
 import '../../widgets/cart/cart_item_card.dart';
@@ -72,6 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final ScrollController _scrollController = ScrollController();
   bool _isScrolled = false;
   HomeSortOption _sortOption = HomeSortOption.recommended;
+  FoodType? _selectedFoodType;
 
   @override
   void initState() {
@@ -109,9 +111,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return int.tryParse(food.prepTime.split(' ').first) ?? 999;
   }
 
-  List<FoodModel> _sortFoods(List<FoodModel> source) {
-    if (_sortOption == HomeSortOption.recommended) return source;
-    final sorted = List<FoodModel>.from(source);
+  List<FoodModel> _filterAndSortFoods(List<FoodModel> source) {
+    final filtered = _selectedFoodType == null
+        ? source
+        : source.where((food) => food.foodType == _selectedFoodType).toList();
+
+    if (_sortOption == HomeSortOption.recommended) return filtered;
+    final sorted = List<FoodModel>.from(filtered);
     switch (_sortOption) {
       case HomeSortOption.recommended:
         break;
@@ -325,9 +331,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final popular = _sortFoods(DummyFoodData.popularFoods);
-    final bestSellers = _sortFoods(DummyFoodData.bestSellerFoods);
-    final recommended = _sortFoods(DummyFoodData.recommendedFoods);
+    final popular = _filterAndSortFoods(DummyFoodData.popularFoods);
+    final bestSellers = _filterAndSortFoods(DummyFoodData.bestSellerFoods);
+    final recommended = _filterAndSortFoods(DummyFoodData.recommendedFoods);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -460,151 +466,172 @@ class _HomeScreenState extends State<HomeScreen> {
               child: PromoBanner(onOrderNow: _scrollToPopular),
             ),
 
-            // 4. Food Categories
+            // 4. Food Categories (independent categories + product-level Veg/Non-Veg filter)
             SliverToBoxAdapter(
               child: CategoryList(
                 categories: DummyCategoryData.categories,
-                includeAllOption: true,
-                selectedCategory: 'All',
-                onAllTap: () => context.push('/categories?category=All'),
+                selectedFoodType: _selectedFoodType,
+                onFoodTypeTap: (foodType) {
+                  if (_selectedFoodType == foodType) return;
+                  setState(() => _selectedFoodType = foodType);
+                },
                 onCategoryTap: (category) {
+                  final foodTypeQuery = _selectedFoodType != null
+                      ? '&food_type=${_selectedFoodType!.apiValue}'
+                      : '';
                   context.push(
-                    '/categories?category=${Uri.encodeComponent(category.name)}',
+                    '/categories?category=${Uri.encodeComponent(category.name)}$foodTypeQuery',
                   );
                 },
-                onSeeAllTap: () => context.push('/categories'),
+                onSeeAllTap: () {
+                  final foodTypeQuery = _selectedFoodType != null
+                      ? '?food_type=${_selectedFoodType!.apiValue}'
+                      : '';
+                  context.push('/categories$foodTypeQuery');
+                },
               ),
             ),
 
             // 5. Popular Dishes
-            SliverToBoxAdapter(
-              key: _popularSectionKey,
-              child: FoodListSection(
-                title: 'Popular Dishes',
-                subtitle: 'Most loved dishes from our kitchen',
-                actionLabel: 'Explore',
-                onActionTap: () => context.push('/categories'),
-                child: SizedBox(
-                  height: 242,
-                  child: ListView.separated(
-                    scrollCacheExtent: const ScrollCacheExtent.pixels(0),
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.lg,
-                    ),
-                    itemCount: popular.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 14),
-                    itemBuilder: (context, index) {
-                      final food = popular[index];
-                      return Selector<CartProvider, int>(
-                        selector: (_, cart) => cart.getQuantityForFood(food.id),
-                        builder: (context, quantity, _) {
-                          final cart = context.read<CartProvider>();
-                          return FoodCard(
-                            food: food,
-                            width: 218,
-                            quantity: quantity,
-                            onTap: () =>
-                                context.push('/food/${food.id}', extra: food),
-                            onAdd: () => cart.incrementFoodSimple(food),
-                            onIncrement: () => cart.incrementFoodSimple(food),
-                            onDecrement: () => cart.decrementFoodSimple(food),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-
-            // 6. Best Sellers
-            SliverToBoxAdapter(
-              child: FoodListSection(
-                title: 'Best Sellers',
-                subtitle: 'Signature recipes ordered every day',
-                child: SizedBox(
-                  height: 124,
-                  child: ListView.separated(
-                    scrollCacheExtent: const ScrollCacheExtent.pixels(0),
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.lg,
-                    ),
-                    itemCount: bestSellers.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 12),
-                    itemBuilder: (context, index) {
-                      final food = bestSellers[index];
-                      return Selector<CartProvider, int>(
-                        selector: (_, cart) => cart.getQuantityForFood(food.id),
-                        builder: (context, quantity, _) {
-                          final cart = context.read<CartProvider>();
-                          return BestSellerCard(
-                            food: food,
-                            quantity: quantity,
-                            onTap: () =>
-                                context.push('/food/${food.id}', extra: food),
-                            onAdd: () => cart.incrementFoodSimple(food),
-                            onIncrement: () => cart.incrementFoodSimple(food),
-                            onDecrement: () => cart.decrementFoodSimple(food),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-
-            // 7. Recommended For You (2-Column Grid)
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 22, 16, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Recommended For You', style: AppTextStyles.h2),
-                    SizedBox(height: 2),
-                    Text(
-                      'Handpicked dishes crafted for your cravings',
-                      style: AppTextStyles.bodyMuted,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg),
-              sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 14,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 0.67,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final food = recommended[index];
-                    return Selector<CartProvider, int>(
-                      selector: (_, cart) => cart.getQuantityForFood(food.id),
-                      builder: (context, quantity, _) {
-                        final cart = context.read<CartProvider>();
-                        return RecommendedFoodCard(
-                          food: food,
-                          quantity: quantity,
-                          onTap: () =>
-                              context.push('/food/${food.id}', extra: food),
-                          onAdd: () => cart.incrementFoodSimple(food),
-                          onIncrement: () => cart.incrementFoodSimple(food),
-                          onDecrement: () => cart.decrementFoodSimple(food),
+            if (popular.isNotEmpty)
+              SliverToBoxAdapter(
+                key: _popularSectionKey,
+                child: FoodListSection(
+                  title: 'Popular Dishes',
+                  subtitle: 'Most loved dishes from our kitchen',
+                  actionLabel: 'Explore',
+                  onActionTap: () {
+                    final foodTypeQuery = _selectedFoodType != null
+                        ? '?food_type=${_selectedFoodType!.apiValue}'
+                        : '';
+                    context.push('/categories$foodTypeQuery');
+                  },
+                  child: SizedBox(
+                    height: 242,
+                    child: ListView.separated(
+                      scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.lg,
+                      ),
+                      itemCount: popular.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 14),
+                      itemBuilder: (context, index) {
+                        final food = popular[index];
+                        return Selector<CartProvider, int>(
+                          selector: (_, cart) =>
+                              cart.getQuantityForFood(food.id),
+                          builder: (context, quantity, _) {
+                            final cart = context.read<CartProvider>();
+                            return FoodCard(
+                              food: food,
+                              width: 218,
+                              quantity: quantity,
+                              onTap: () =>
+                                  context.push('/food/${food.id}', extra: food),
+                              onAdd: () => cart.incrementFoodSimple(food),
+                              onIncrement: () => cart.incrementFoodSimple(food),
+                              onDecrement: () => cart.decrementFoodSimple(food),
+                            );
+                          },
                         );
                       },
-                    );
-                  },
-                  childCount: recommended.length,
+                    ),
+                  ),
                 ),
               ),
-            ),
+
+            // 6. Best Sellers
+            if (bestSellers.isNotEmpty)
+              SliverToBoxAdapter(
+                child: FoodListSection(
+                  title: 'Best Sellers',
+                  subtitle: 'Signature recipes ordered every day',
+                  child: SizedBox(
+                    height: 124,
+                    child: ListView.separated(
+                      scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.lg,
+                      ),
+                      itemCount: bestSellers.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 12),
+                      itemBuilder: (context, index) {
+                        final food = bestSellers[index];
+                        return Selector<CartProvider, int>(
+                          selector: (_, cart) =>
+                              cart.getQuantityForFood(food.id),
+                          builder: (context, quantity, _) {
+                            final cart = context.read<CartProvider>();
+                            return BestSellerCard(
+                              food: food,
+                              quantity: quantity,
+                              onTap: () =>
+                                  context.push('/food/${food.id}', extra: food),
+                              onAdd: () => cart.incrementFoodSimple(food),
+                              onIncrement: () => cart.incrementFoodSimple(food),
+                              onDecrement: () => cart.decrementFoodSimple(food),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+
+            // 7. Recommended For You (2-Column Grid)
+            if (recommended.isNotEmpty) ...[
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16, 22, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Recommended For You', style: AppTextStyles.h2),
+                      SizedBox(height: 2),
+                      Text(
+                        'Handpicked dishes crafted for your cravings',
+                        style: AppTextStyles.bodyMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg),
+                sliver: SliverGrid(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 14,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: 0.67,
+                  ),
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final food = recommended[index];
+                      return Selector<CartProvider, int>(
+                        selector: (_, cart) => cart.getQuantityForFood(food.id),
+                        builder: (context, quantity, _) {
+                          final cart = context.read<CartProvider>();
+                          return RecommendedFoodCard(
+                            food: food,
+                            quantity: quantity,
+                            onTap: () =>
+                                context.push('/food/${food.id}', extra: food),
+                            onAdd: () => cart.incrementFoodSimple(food),
+                            onIncrement: () => cart.incrementFoodSimple(food),
+                            onDecrement: () => cart.decrementFoodSimple(food),
+                          );
+                        },
+                      );
+                    },
+                    childCount: recommended.length,
+                  ),
+                ),
+              ),
+            ],
 
             // 8. Special Offers
             SliverToBoxAdapter(

@@ -1,0 +1,34 @@
+-- SpiceCraft Kitchen PostgreSQL Schema
+-- Veg and Non-Veg are managed at the product level via products.food_type.
+-- Categories remain independent of dietary type (no duplicate Veg/Non-Veg categories).
+
+CREATE TABLE IF NOT EXISTS categories (
+  id VARCHAR(120) PRIMARY KEY,
+  name VARCHAR(120) NOT NULL UNIQUE,
+  subtitle TEXT NOT NULL DEFAULT '',
+  image_url TEXT NOT NULL DEFAULT '',
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS products (
+  id VARCHAR(120) PRIMARY KEY,
+  name VARCHAR(180) NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  price NUMERIC(10, 2) NOT NULL CHECK (price > 0),
+  original_price NUMERIC(10, 2),
+  rating NUMERIC(3, 2) NOT NULL DEFAULT 4.8,
+  category_id VARCHAR(120) NOT NULL REFERENCES categories(id) ON DELETE RESTRICT,
+  food_type VARCHAR(10) NOT NULL DEFAULT 'veg' CHECK (food_type IN ('veg', 'non-veg')),
+  image_url TEXT NOT NULL DEFAULT '',
+  prep_time VARCHAR(40) NOT NULL DEFAULT '20 mins',
+  badge VARCHAR(60),
+  is_available BOOLEAN NOT NULL DEFAULT TRUE,
+  is_popular BOOLEAN NOT NULL DEFAULT FALSE,
+  is_best_seller BOOLEAN NOT NULL DEFAULT FALSE,
+  is_recommended BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_products_category_food_type
+  ON products (category_id, food_type);

@@ -1,3 +1,5 @@
+import 'category_model.dart';
+
 /// Customization option for a dish (e.g., Spice Level, Extra Cheese).
 class FoodCustomizationOption {
   const FoodCustomizationOption({
@@ -21,8 +23,9 @@ class FoodModel {
     this.originalPrice,
     required this.rating,
     required this.ratingCount,
+    required this.categoryId,
     required this.category,
-    required this.isVeg,
+    required this.foodType,
     required this.imageUrl,
     required this.prepTime,
     this.isPopular = false,
@@ -47,6 +50,31 @@ class FoodModel {
     ],
   });
 
+  factory FoodModel.fromJson(Map<String, dynamic> json) {
+    final fallbackIsVeg = json['isVeg'] is bool ? json['isVeg'] as bool : true;
+    return FoodModel(
+      id: (json['id'] ?? '').toString(),
+      name: (json['name'] ?? '').toString(),
+      description: (json['description'] ?? '').toString(),
+      price: (json['price'] as num?)?.toDouble() ?? 0,
+      originalPrice: (json['originalPrice'] as num?)?.toDouble(),
+      rating: (json['rating'] as num?)?.toDouble() ?? 4.8,
+      ratingCount: (json['ratingCount'] as num?)?.toInt() ?? 100,
+      categoryId: (json['category_id'] ?? json['categoryId'] ?? '').toString(),
+      category: (json['category'] ?? '').toString(),
+      foodType: FoodType.fromApi(
+        json['food_type']?.toString(),
+        fallbackIsVeg: fallbackIsVeg,
+      ),
+      imageUrl: (json['imageUrl'] ?? '').toString(),
+      prepTime: (json['prepTime'] ?? '20 mins').toString(),
+      isPopular: json['isPopular'] == true,
+      isBestSeller: json['isBestSeller'] == true,
+      isRecommended: json['isRecommended'] == true,
+      badge: json['badge']?.toString(),
+    );
+  }
+
   final String id;
   final String name;
   final String description;
@@ -54,8 +82,9 @@ class FoodModel {
   final double? originalPrice;
   final double rating;
   final int ratingCount;
+  final String categoryId;
   final String category;
-  final bool isVeg;
+  final FoodType foodType;
   final String imageUrl;
   final String prepTime;
   final bool isPopular;
@@ -64,4 +93,6 @@ class FoodModel {
   final String? badge;
   final List<FoodCustomizationOption> portionOptions;
   final List<FoodCustomizationOption> addOnOptions;
+
+  bool get isVeg => foodType == FoodType.veg;
 }

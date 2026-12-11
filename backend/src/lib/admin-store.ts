@@ -5,44 +5,58 @@ import type {
   AdminCategory,
   AdminDatabase,
   AdminFoodItem,
+  AdminOrderSummary,
   AdminSettings,
+  FoodType,
+  OrderStatus,
+  SalesReportData,
+  TopSellingDish,
 } from "./admin-types";
+
+export function parseFoodType(value: unknown): FoodType | null {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "veg" || normalized === "non-veg") {
+    return normalized;
+  }
+  return null;
+}
 
 const INITIAL_DATABASE: AdminDatabase = {
   categories: [
     {
-      id: "biryani",
-      name: "Biryani",
-      subtitle: "Hyderabadi & Lucknowi dum",
+      id: "south_indian",
+      name: "South Indian",
+      subtitle: "Idly, Dosa & Chettinad classics",
       imageUrl:
-        "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=400&q=80",
+        "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=400&q=80",
       isActive: true,
       createdAt: "2026-12-01T10:00:00.000Z",
     },
     {
-      id: "chicken_fried_rice",
-      name: "Chicken Fried Rice",
-      subtitle: "Wok-tossed & Schezwan rice",
+      id: "north_indian",
+      name: "North Indian",
+      subtitle: "Paneer, Dal Makhani & Naan",
       imageUrl:
-        "https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=400&q=80",
+        "https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=400&q=80",
       isActive: true,
       createdAt: "2026-12-01T10:05:00.000Z",
     },
     {
-      id: "south_indian",
-      name: "South Indian",
-      subtitle: "Dosa, Idli Vada & Chettinad",
+      id: "biryani",
+      name: "Biryani",
+      subtitle: "Veg, Chicken & Mutton dum biryani",
       imageUrl:
-        "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=400&q=80",
+        "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=400&q=80",
       isActive: true,
       createdAt: "2026-12-01T10:10:00.000Z",
     },
     {
-      id: "north_indian",
-      name: "North Indian",
-      subtitle: "Butter Chicken, Paneer & Naan",
+      id: "rice",
+      name: "Rice",
+      subtitle: "Pulao, Egg & Fried Rice bowls",
       imageUrl:
-        "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=400&q=80",
+        "https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=400&q=80",
       isActive: true,
       createdAt: "2026-12-01T10:15:00.000Z",
     },
@@ -56,13 +70,31 @@ const INITIAL_DATABASE: AdminDatabase = {
       createdAt: "2026-12-01T10:20:00.000Z",
     },
     {
-      id: "beverages",
-      name: "Beverages",
-      subtitle: "Fresh lassi, cold brew & coolers",
+      id: "chicken",
+      name: "Chicken",
+      subtitle: "Butter Chicken & pepper roasts",
       imageUrl:
-        "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=400&q=80",
+        "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=400&q=80",
       isActive: true,
       createdAt: "2026-12-01T10:25:00.000Z",
+    },
+    {
+      id: "mutton",
+      name: "Mutton",
+      subtitle: "Slow-cooked mutton & rogan josh",
+      imageUrl:
+        "https://images.unsplash.com/photo-1633945274405-b6c8069047b0?auto=format&fit=crop&w=400&q=80",
+      isActive: true,
+      createdAt: "2026-12-01T10:30:00.000Z",
+    },
+    {
+      id: "fish",
+      name: "Fish",
+      subtitle: "Coastal fish curry & fry",
+      imageUrl:
+        "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&w=400&q=80",
+      isActive: true,
+      createdAt: "2026-12-01T10:35:00.000Z",
     },
     {
       id: "desserts",
@@ -71,19 +103,30 @@ const INITIAL_DATABASE: AdminDatabase = {
       imageUrl:
         "https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=400&q=80",
       isActive: true,
-      createdAt: "2026-12-01T10:30:00.000Z",
+      createdAt: "2026-12-01T10:40:00.000Z",
+    },
+    {
+      id: "beverages",
+      name: "Beverages",
+      subtitle: "Fresh lassi, cold brew & coolers",
+      imageUrl:
+        "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=400&q=80",
+      isActive: true,
+      createdAt: "2026-12-01T10:45:00.000Z",
     },
   ],
   foods: [
     {
       id: "f1",
-      name: "Hyderabadi Dum Biryani",
+      name: "Chicken Biryani",
       description:
         "Long-grain saffron basmati rice slow-cooked on dum with spiced chicken, caramelized onions, and cooling mint raita.",
       price: 329,
       originalPrice: 379,
       rating: 4.9,
+      category_id: "biryani",
       category: "Biryani",
+      food_type: "non-veg",
       isVeg: false,
       imageUrl:
         "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=800&q=80",
@@ -93,17 +136,63 @@ const INITIAL_DATABASE: AdminDatabase = {
       isPopular: true,
       isBestSeller: true,
       isRecommended: false,
-      createdAt: "2026-12-02T09:00:00.000Z",
+      createdAt: "2026-12-10T18:20:00.000Z",
+    },
+    {
+      id: "f22",
+      name: "Veg Biryani",
+      description:
+        "Aromatic basmati rice layered with spiced seasonal vegetables, paneer cubes, saffron, and mint raita.",
+      price: 249,
+      originalPrice: 289,
+      rating: 4.8,
+      category_id: "biryani",
+      category: "Biryani",
+      food_type: "veg",
+      isVeg: true,
+      imageUrl:
+        "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80",
+      prepTime: "22 mins",
+      badge: "Pure Veg",
+      isAvailable: true,
+      isPopular: true,
+      isBestSeller: false,
+      isRecommended: true,
+      createdAt: "2026-12-10T18:15:00.000Z",
+    },
+    {
+      id: "f18",
+      name: "Mutton Biryani",
+      description:
+        "Awadhi-style fragrant dum biryani with tender slow-cooked spiced mutton, kewra essence, and crispy birista.",
+      price: 389,
+      originalPrice: 439,
+      rating: 4.9,
+      category_id: "biryani",
+      category: "Biryani",
+      food_type: "non-veg",
+      isVeg: false,
+      imageUrl:
+        "https://images.unsplash.com/photo-1633945274405-b6c8069047b0?auto=format&fit=crop&w=800&q=80",
+      prepTime: "28 mins",
+      badge: "Chef Special",
+      isAvailable: true,
+      isPopular: false,
+      isBestSeller: true,
+      isRecommended: true,
+      createdAt: "2026-12-10T18:12:00.000Z",
     },
     {
       id: "f13",
-      name: "Classic Chicken Fried Rice",
+      name: "Egg Fried Rice",
       description:
-        "Fragrant basmati rice wok-tossed on high flame with tender chicken strips, spring onions, egg, and soy-pepper glaze.",
-      price: 229,
-      originalPrice: 259,
+        "Fragrant basmati rice wok-tossed on high flame with farm-fresh eggs, spring onions, garlic, and soy-pepper glaze.",
+      price: 209,
+      originalPrice: 239,
       rating: 4.8,
-      category: "Chicken Fried Rice",
+      category_id: "rice",
+      category: "Rice",
+      food_type: "non-veg",
       isVeg: false,
       imageUrl:
         "https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=800&q=80",
@@ -113,16 +202,18 @@ const INITIAL_DATABASE: AdminDatabase = {
       isPopular: true,
       isBestSeller: false,
       isRecommended: false,
-      createdAt: "2026-12-03T11:30:00.000Z",
+      createdAt: "2026-12-10T18:00:00.000Z",
     },
     {
       id: "f3",
-      name: "Crispy Ghee Masala Dosa",
+      name: "Dosa",
       description:
         "Golden fermented rice-lentil crepe roasted with pure ghee, stuffed with spiced potato masala, coconut chutney, and sambar.",
       price: 149,
       rating: 4.7,
+      category_id: "south_indian",
       category: "South Indian",
+      food_type: "veg",
       isVeg: true,
       imageUrl:
         "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=800&q=80",
@@ -132,7 +223,27 @@ const INITIAL_DATABASE: AdminDatabase = {
       isPopular: true,
       isBestSeller: true,
       isRecommended: false,
-      createdAt: "2026-12-04T08:00:00.000Z",
+      createdAt: "2026-12-09T08:00:00.000Z",
+    },
+    {
+      id: "f15",
+      name: "Idly",
+      description:
+        "Steamed fluffy rice cakes served warm with hot drumstick sambar and three signature freshly ground chutneys.",
+      price: 99,
+      rating: 4.8,
+      category_id: "south_indian",
+      category: "South Indian",
+      food_type: "veg",
+      isVeg: true,
+      imageUrl:
+        "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=800&q=80",
+      prepTime: "12 mins",
+      isAvailable: true,
+      isPopular: true,
+      isBestSeller: false,
+      isRecommended: false,
+      createdAt: "2026-12-08T09:45:00.000Z",
     },
     {
       id: "f4",
@@ -142,7 +253,9 @@ const INITIAL_DATABASE: AdminDatabase = {
       price: 349,
       originalPrice: 399,
       rating: 4.9,
-      category: "North Indian",
+      category_id: "chicken",
+      category: "Chicken",
+      food_type: "non-veg",
       isVeg: false,
       imageUrl:
         "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=800&q=80",
@@ -152,7 +265,7 @@ const INITIAL_DATABASE: AdminDatabase = {
       isPopular: false,
       isBestSeller: true,
       isRecommended: true,
-      createdAt: "2026-12-05T13:15:00.000Z",
+      createdAt: "2026-12-07T13:15:00.000Z",
     },
     {
       id: "f2",
@@ -162,7 +275,9 @@ const INITIAL_DATABASE: AdminDatabase = {
       price: 269,
       originalPrice: 310,
       rating: 4.8,
+      category_id: "north_indian",
       category: "North Indian",
+      food_type: "veg",
       isVeg: true,
       imageUrl:
         "https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=800&q=80",
@@ -175,31 +290,15 @@ const INITIAL_DATABASE: AdminDatabase = {
       createdAt: "2026-12-06T12:00:00.000Z",
     },
     {
-      id: "f15",
-      name: "Idli Sambar & Medu Vada",
-      description:
-        "Steamed fluffy rice cakes paired with crispy golden medu vada, hot drumstick sambar, and three signature chutneys.",
-      price: 119,
-      rating: 4.8,
-      category: "South Indian",
-      isVeg: true,
-      imageUrl:
-        "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=800&q=80",
-      prepTime: "12 mins",
-      isAvailable: true,
-      isPopular: false,
-      isBestSeller: false,
-      isRecommended: false,
-      createdAt: "2026-12-07T09:45:00.000Z",
-    },
-    {
       id: "f8",
       name: "Punjabi Samosa Platter",
       description:
         "Crisp flaky pastry pockets stuffed with spiced potatoes and green peas, served with sweet tamarind and mint chutneys.",
       price: 119,
       rating: 4.8,
+      category_id: "snacks",
       category: "Snacks",
+      food_type: "veg",
       isVeg: true,
       imageUrl:
         "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=800&q=80",
@@ -208,7 +307,27 @@ const INITIAL_DATABASE: AdminDatabase = {
       isPopular: true,
       isBestSeller: false,
       isRecommended: false,
-      createdAt: "2026-12-08T16:00:00.000Z",
+      createdAt: "2026-12-05T16:00:00.000Z",
+    },
+    {
+      id: "f20",
+      name: "Malabar Fish Curry & Rice",
+      description:
+        "Fresh seer fish simmered in roasted coconut, curry leaf, and tamarind gravy served with steamed matta rice.",
+      price: 339,
+      rating: 4.8,
+      category_id: "fish",
+      category: "Fish",
+      food_type: "non-veg",
+      isVeg: false,
+      imageUrl:
+        "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&w=800&q=80",
+      prepTime: "24 mins",
+      isAvailable: true,
+      isPopular: false,
+      isBestSeller: false,
+      isRecommended: true,
+      createdAt: "2026-12-04T15:00:00.000Z",
     },
     {
       id: "f9",
@@ -217,7 +336,9 @@ const INITIAL_DATABASE: AdminDatabase = {
         "Rich Alphonso mango blended with chilled creamy yogurt, roasted pistachios, and aromatic green cardamom.",
       price: 129,
       rating: 4.9,
+      category_id: "beverages",
       category: "Beverages",
+      food_type: "veg",
       isVeg: true,
       imageUrl:
         "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=800&q=80",
@@ -226,7 +347,7 @@ const INITIAL_DATABASE: AdminDatabase = {
       isPopular: false,
       isBestSeller: true,
       isRecommended: true,
-      createdAt: "2026-12-09T14:20:00.000Z",
+      createdAt: "2026-12-03T14:20:00.000Z",
     },
     {
       id: "f11",
@@ -236,7 +357,9 @@ const INITIAL_DATABASE: AdminDatabase = {
       price: 179,
       originalPrice: 209,
       rating: 4.9,
+      category_id: "desserts",
       category: "Desserts",
+      food_type: "veg",
       isVeg: true,
       imageUrl:
         "https://images.unsplash.com/photo-1624353365286-3f8d62daad51?auto=format&fit=crop&w=800&q=80",
@@ -246,7 +369,7 @@ const INITIAL_DATABASE: AdminDatabase = {
       isPopular: false,
       isBestSeller: true,
       isRecommended: true,
-      createdAt: "2026-12-10T18:10:00.000Z",
+      createdAt: "2026-12-02T18:10:00.000Z",
     },
   ],
   orders: [
@@ -303,6 +426,74 @@ const DATA_FILE = path.join(DATA_DIR, "admin-db.json");
 
 let memoryFallback: AdminDatabase = structuredClone(INITIAL_DATABASE);
 
+function slugifyCategory(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+}
+
+function normalizeFoodItem(
+  raw: Partial<AdminFoodItem> & { categoryId?: string },
+  categories: AdminCategory[],
+): AdminFoodItem {
+  const foodType: FoodType =
+    parseFoodType(raw.food_type) ?? (raw.isVeg === false ? "non-veg" : "veg");
+  const rawCategoryId =
+    typeof raw.category_id === "string"
+      ? raw.category_id.trim()
+      : typeof raw.categoryId === "string"
+        ? raw.categoryId.trim()
+        : "";
+  const rawCategoryName =
+    typeof raw.category === "string" ? raw.category.trim() : "";
+
+  const matchedCategory =
+    categories.find((c) => rawCategoryId && c.id === rawCategoryId) ??
+    categories.find(
+      (c) =>
+        rawCategoryName &&
+        c.name.toLowerCase() === rawCategoryName.toLowerCase(),
+    );
+
+  const categoryId =
+    matchedCategory?.id ?? (rawCategoryId || slugifyCategory(rawCategoryName) || "general");
+  const categoryName = matchedCategory?.name ?? (rawCategoryName || "General");
+
+  return {
+    id: raw.id ?? `f_${Date.now()}`,
+    name: typeof raw.name === "string" ? raw.name.trim() : "Untitled Dish",
+    description:
+      typeof raw.description === "string" ? raw.description.trim() : "",
+    price: typeof raw.price === "number" && raw.price > 0 ? raw.price : 100,
+    originalPrice:
+      typeof raw.originalPrice === "number" ? raw.originalPrice : undefined,
+    rating: typeof raw.rating === "number" ? raw.rating : 4.8,
+    category_id: categoryId,
+    category: categoryName,
+    food_type: foodType,
+    isVeg: foodType === "veg",
+    imageUrl:
+      typeof raw.imageUrl === "string"
+        ? raw.imageUrl
+        : "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80",
+    prepTime:
+      typeof raw.prepTime === "string" && raw.prepTime.trim()
+        ? raw.prepTime.trim()
+        : "20 mins",
+    badge: typeof raw.badge === "string" && raw.badge.trim() ? raw.badge.trim() : undefined,
+    isAvailable: typeof raw.isAvailable === "boolean" ? raw.isAvailable : true,
+    isPopular: Boolean(raw.isPopular),
+    isBestSeller: Boolean(raw.isBestSeller),
+    isRecommended: Boolean(raw.isRecommended),
+    createdAt:
+      typeof raw.createdAt === "string"
+        ? raw.createdAt
+        : new Date().toISOString(),
+  };
+}
+
 function readDb(): AdminDatabase {
   try {
     if (!fs.existsSync(DATA_FILE)) {
@@ -312,13 +503,16 @@ function readDb(): AdminDatabase {
     }
     const raw = fs.readFileSync(DATA_FILE, "utf8");
     const parsed = JSON.parse(raw) as Partial<AdminDatabase>;
+    const categories = Array.isArray(parsed.categories)
+      ? parsed.categories
+      : structuredClone(INITIAL_DATABASE.categories);
+    const foods = Array.isArray(parsed.foods)
+      ? parsed.foods.map((item) => normalizeFoodItem(item, categories))
+      : structuredClone(INITIAL_DATABASE.foods);
+
     return {
-      categories: Array.isArray(parsed.categories)
-        ? parsed.categories
-        : structuredClone(INITIAL_DATABASE.categories),
-      foods: Array.isArray(parsed.foods)
-        ? parsed.foods
-        : structuredClone(INITIAL_DATABASE.foods),
+      categories,
+      foods,
       orders: Array.isArray(parsed.orders)
         ? parsed.orders
         : structuredClone(INITIAL_DATABASE.orders),
@@ -353,7 +547,9 @@ export function getOverviewData() {
     name: cat.name,
     isActive: cat.isActive,
     foodCount: db.foods.filter(
-      (f) => f.category.toLowerCase() === cat.name.toLowerCase(),
+      (f) =>
+        f.category_id === cat.id ||
+        f.category.toLowerCase() === cat.name.toLowerCase(),
     ).length,
   }));
 
@@ -420,6 +616,11 @@ export function updateCategory(
       patch.imageUrl !== undefined ? patch.imageUrl.trim() : existing.imageUrl,
   };
   db.categories[index] = updated;
+  if (patch.name !== undefined) {
+    db.foods = db.foods.map((food) =>
+      food.category_id === id ? { ...food, category: updated.name } : food,
+    );
+  }
   writeDb(db);
   return updated;
 }
@@ -433,25 +634,115 @@ export function deleteCategory(id: string): boolean {
   return true;
 }
 
-export function listFoods(): AdminFoodItem[] {
-  const db = readDb();
-  return [...db.foods].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+export function resolveCategoryRef(input: {
+  categoryId?: string;
+  category?: string;
+}): AdminCategory | null {
+  const categories = readDb().categories;
+  const byId = input.categoryId?.trim();
+  if (byId) {
+    const found = categories.find((c) => c.id === byId);
+    if (found) return found;
+  }
+  const byName = input.category?.trim();
+  if (byName) {
+    const found = categories.find(
+      (c) => c.name.toLowerCase() === byName.toLowerCase(),
+    );
+    if (found) return found;
+  }
+  return null;
 }
 
-export function createFood(
-  input: Omit<AdminFoodItem, "id" | "createdAt" | "rating">,
-): AdminFoodItem {
+export interface FoodFilterOptions {
+  categoryId?: string;
+  category?: string;
+  foodType?: FoodType;
+  availableOnly?: boolean;
+  search?: string;
+}
+
+export function listFoods(filters?: FoodFilterOptions): AdminFoodItem[] {
   const db = readDb();
+  const normalizedCategoryId = filters?.categoryId?.trim();
+  const normalizedCategoryName = filters?.category?.trim().toLowerCase();
+  const normalizedSearch = filters?.search?.trim().toLowerCase();
+
+  return [...db.foods]
+    .filter((food) => {
+      if (filters?.foodType && food.food_type !== filters.foodType) {
+        return false;
+      }
+      if (
+        normalizedCategoryId &&
+        normalizedCategoryId.toLowerCase() !== "all" &&
+        food.category_id !== normalizedCategoryId &&
+        food.category.toLowerCase() !== normalizedCategoryId.toLowerCase()
+      ) {
+        return false;
+      }
+      if (
+        normalizedCategoryName &&
+        normalizedCategoryName !== "all" &&
+        food.category.toLowerCase() !== normalizedCategoryName &&
+        food.category_id.toLowerCase() !== normalizedCategoryName
+      ) {
+        return false;
+      }
+      if (filters?.availableOnly && !food.isAvailable) {
+        return false;
+      }
+      if (normalizedSearch) {
+        const matches =
+          food.name.toLowerCase().includes(normalizedSearch) ||
+          food.description.toLowerCase().includes(normalizedSearch) ||
+          food.category.toLowerCase().includes(normalizedSearch);
+        if (!matches) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export interface CreateFoodInput {
+  name: string;
+  description: string;
+  price: number;
+  originalPrice?: number;
+  category_id: string;
+  food_type: FoodType;
+  imageUrl: string;
+  prepTime: string;
+  badge?: string;
+  isAvailable: boolean;
+  isPopular: boolean;
+  isBestSeller: boolean;
+  isRecommended: boolean;
+}
+
+export function createFood(input: CreateFoodInput): AdminFoodItem {
+  const db = readDb();
+  const matchedCat = db.categories.find((c) => c.id === input.category_id);
+  const categoryName = matchedCat?.name ?? input.category_id;
+
   const food: AdminFoodItem = {
-    ...input,
     id: `f_${Date.now()}`,
     name: input.name.trim(),
     description: input.description.trim(),
-    category: input.category.trim(),
+    price: input.price,
+    originalPrice: input.originalPrice,
+    rating: 4.8,
+    category_id: input.category_id,
+    category: categoryName,
+    food_type: input.food_type,
+    isVeg: input.food_type === "veg",
     imageUrl: input.imageUrl.trim(),
     prepTime: input.prepTime.trim() || "20 mins",
     badge: input.badge?.trim() ? input.badge.trim() : undefined,
-    rating: 4.8,
+    isAvailable: input.isAvailable,
+    isPopular: input.isPopular,
+    isBestSeller: input.isBestSeller,
+    isRecommended: input.isRecommended,
     createdAt: new Date().toISOString(),
   };
   db.foods.unshift(food);
@@ -459,16 +750,71 @@ export function createFood(
   return food;
 }
 
+export interface UpdateFoodPatch {
+  name?: string;
+  description?: string;
+  price?: number;
+  originalPrice?: number | null;
+  category_id?: string;
+  food_type?: FoodType;
+  imageUrl?: string;
+  prepTime?: string;
+  badge?: string | null;
+  isAvailable?: boolean;
+  isPopular?: boolean;
+  isBestSeller?: boolean;
+  isRecommended?: boolean;
+}
+
 export function updateFood(
   id: string,
-  patch: Partial<Omit<AdminFoodItem, "id" | "createdAt">>,
+  patch: UpdateFoodPatch,
 ): AdminFoodItem | null {
   const db = readDb();
   const index = db.foods.findIndex((f) => f.id === id);
   if (index < 0) return null;
+  const existing = db.foods[index];
+
+  const nextCategoryId = patch.category_id ?? existing.category_id;
+  const matchedCat = db.categories.find((c) => c.id === nextCategoryId);
+  const nextCategoryName = matchedCat?.name ?? existing.category;
+  const nextFoodType = patch.food_type ?? existing.food_type;
+
   const updated: AdminFoodItem = {
-    ...db.foods[index],
-    ...patch,
+    ...existing,
+    ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+    ...(patch.description !== undefined
+      ? { description: patch.description.trim() }
+      : {}),
+    ...(patch.price !== undefined ? { price: patch.price } : {}),
+    ...(patch.originalPrice !== undefined
+      ? { originalPrice: patch.originalPrice ?? undefined }
+      : {}),
+    category_id: nextCategoryId,
+    category: nextCategoryName,
+    food_type: nextFoodType,
+    isVeg: nextFoodType === "veg",
+    ...(patch.imageUrl !== undefined
+      ? { imageUrl: patch.imageUrl.trim() }
+      : {}),
+    ...(patch.prepTime !== undefined
+      ? { prepTime: patch.prepTime.trim() || "20 mins" }
+      : {}),
+    ...(patch.badge !== undefined
+      ? { badge: patch.badge?.trim() ? patch.badge.trim() : undefined }
+      : {}),
+    ...(typeof patch.isAvailable === "boolean"
+      ? { isAvailable: patch.isAvailable }
+      : {}),
+    ...(typeof patch.isPopular === "boolean"
+      ? { isPopular: patch.isPopular }
+      : {}),
+    ...(typeof patch.isBestSeller === "boolean"
+      ? { isBestSeller: patch.isBestSeller }
+      : {}),
+    ...(typeof patch.isRecommended === "boolean"
+      ? { isRecommended: patch.isRecommended }
+      : {}),
   };
   db.foods[index] = updated;
   writeDb(db);
@@ -496,4 +842,158 @@ export function updateSettings(patch: Partial<AdminSettings>): AdminSettings {
   };
   writeDb(db);
   return db.settings;
+}
+
+const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  placed: "Order Placed",
+  confirmed: "Confirmed",
+  preparing: "Preparing",
+  outForDelivery: "Out for Delivery",
+  delivered: "Delivered",
+};
+
+const ORDER_STATUS_ORDER: OrderStatus[] = [
+  "placed",
+  "confirmed",
+  "preparing",
+  "outForDelivery",
+  "delivered",
+];
+
+function parseOrderItems(itemsSummary: string): { name: string; quantity: number }[] {
+  return itemsSummary
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const match = part.match(/^(.+?)\s*(?:×|x)\s*(\d+)$/i);
+      if (!match) {
+        return { name: part, quantity: 1 };
+      }
+      return {
+        name: match[1].trim(),
+        quantity: Math.max(1, Number.parseInt(match[2], 10) || 1),
+      };
+    });
+}
+
+export function getSalesReportData(): SalesReportData {
+  const db = readDb();
+  const orders = db.orders;
+  const totalOrders = orders.length;
+  const totalRevenue = orders.reduce((sum, o) => sum + o.totalAmount, 0);
+  const deliveredList = orders.filter((o) => o.status === "delivered");
+  const deliveredRevenue = deliveredList.reduce(
+    (sum, o) => sum + o.totalAmount,
+    0,
+  );
+  const pendingRevenue = Math.max(0, totalRevenue - deliveredRevenue);
+  const averageOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+
+  const paymentMap = new Map<string, { count: number; revenue: number }>();
+  for (const order of orders) {
+    const key = order.paymentMethod || "Other";
+    const prev = paymentMap.get(key) ?? { count: 0, revenue: 0 };
+    paymentMap.set(key, {
+      count: prev.count + 1,
+      revenue: prev.revenue + order.totalAmount,
+    });
+  }
+
+  const paymentBreakdown = Array.from(paymentMap.entries())
+    .map(([paymentMethod, stats]) => ({
+      paymentMethod,
+      orderCount: stats.count,
+      revenue: Math.round(stats.revenue * 100) / 100,
+      averageOrderValue:
+        stats.count > 0
+          ? Math.round((stats.revenue / stats.count) * 100) / 100
+          : 0,
+      sharePercent:
+        totalRevenue > 0 ? Math.round((stats.revenue / totalRevenue) * 100) : 0,
+    }))
+    .sort((a, b) => b.revenue - a.revenue);
+
+  const statusBreakdown = ORDER_STATUS_ORDER.map((status) => {
+    const matching = orders.filter((o) => o.status === status);
+    const revenue = matching.reduce((sum, o) => sum + o.totalAmount, 0);
+    return {
+      status,
+      label: ORDER_STATUS_LABELS[status],
+      orderCount: matching.length,
+      revenue: Math.round(revenue * 100) / 100,
+      sharePercent:
+        totalOrders > 0 ? Math.round((matching.length / totalOrders) * 100) : 0,
+    };
+  });
+
+  const foodLookup = new Map(
+    db.foods.map((food) => [food.name.toLowerCase(), food]),
+  );
+  const dishMap = new Map<string, TopSellingDish>();
+
+  for (const order of orders) {
+    const parsedItems = parseOrderItems(order.itemsSummary);
+    const fallbackPerItem =
+      parsedItems.length > 0 ? order.totalAmount / parsedItems.length : 0;
+
+    for (const item of parsedItems) {
+      const matchedFood = foodLookup.get(item.name.toLowerCase());
+      const estimatedRevenue = matchedFood
+        ? matchedFood.price * item.quantity
+        : fallbackPerItem;
+      const key = matchedFood?.name ?? item.name;
+      const existing = dishMap.get(key);
+      if (existing) {
+        existing.unitsSold += item.quantity;
+        existing.estimatedRevenue += estimatedRevenue;
+      } else {
+        dishMap.set(key, {
+          name: key,
+          category: matchedFood?.category ?? "Menu Item",
+          unitsSold: item.quantity,
+          estimatedRevenue,
+        });
+      }
+    }
+  }
+
+  const topDishes = Array.from(dishMap.values())
+    .map((dish) => ({
+      ...dish,
+      estimatedRevenue: Math.round(dish.estimatedRevenue),
+    }))
+    .sort((a, b) => b.unitsSold - a.unitsSold || b.estimatedRevenue - a.estimatedRevenue);
+
+  return {
+    summary: {
+      totalRevenue: Math.round(totalRevenue * 100) / 100,
+      deliveredRevenue: Math.round(deliveredRevenue * 100) / 100,
+      pendingRevenue: Math.round(pendingRevenue * 100) / 100,
+      totalOrders,
+      deliveredOrders: deliveredList.length,
+      pendingOrders: totalOrders - deliveredList.length,
+      averageOrderValue: Math.round(averageOrderValue * 100) / 100,
+    },
+    paymentBreakdown,
+    statusBreakdown,
+    topDishes,
+    orders,
+  };
+}
+
+export function updateOrderStatus(
+  id: string,
+  status: OrderStatus,
+): AdminOrderSummary | null {
+  const db = readDb();
+  const index = db.orders.findIndex((o) => o.id === id);
+  if (index < 0) return null;
+  const updated: AdminOrderSummary = {
+    ...db.orders[index],
+    status,
+  };
+  db.orders[index] = updated;
+  writeDb(db);
+  return updated;
 }

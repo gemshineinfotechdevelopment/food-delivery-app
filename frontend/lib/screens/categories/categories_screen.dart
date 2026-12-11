@@ -7,6 +7,7 @@ import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../data/dummy_category_data.dart';
 import '../../data/dummy_food_data.dart';
+import '../../models/category_model.dart';
 import '../../providers/cart_provider.dart';
 import '../../widgets/cart/cart_item_card.dart';
 import '../../widgets/common/custom_empty_state.dart';
@@ -16,10 +17,12 @@ import '../../widgets/home/food_card.dart';
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({
     super.key,
+    this.initialFoodType,
     this.initialCategory,
     this.showBackButton = false,
   });
 
+  final FoodType? initialFoodType;
   final String? initialCategory;
   final bool showBackButton;
 
@@ -28,22 +31,37 @@ class CategoriesScreen extends StatefulWidget {
 }
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
+  FoodType? _selectedFoodType;
   late String _selectedCategory;
-  bool _vegOnly = false;
 
   @override
   void initState() {
     super.initState();
-    _selectedCategory = widget.initialCategory ?? 'All';
+    _selectedFoodType = widget.initialFoodType;
+    _selectedCategory = _resolveCategory(widget.initialCategory);
   }
 
   @override
   void didUpdateWidget(covariant CategoriesScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialCategory != null &&
+    if (widget.initialFoodType != oldWidget.initialFoodType ||
         widget.initialCategory != oldWidget.initialCategory) {
-      _selectedCategory = widget.initialCategory!;
+      _selectedFoodType = widget.initialFoodType;
+      _selectedCategory = _resolveCategory(widget.initialCategory);
     }
+  }
+
+  String _resolveCategory(String? candidate) {
+    if (candidate == null || candidate.trim().isEmpty || candidate == 'All') {
+      return 'All';
+    }
+    final matched = DummyCategoryData.findByNameOrId(candidate);
+    return matched?.name ?? 'All';
+  }
+
+  void _selectFoodType(FoodType? foodType) {
+    if (_selectedFoodType == foodType) return;
+    setState(() => _selectedFoodType = foodType);
   }
 
   void _selectCategory(String category) {
@@ -54,12 +72,16 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   @override
   Widget build(BuildContext context) {
     const categories = DummyCategoryData.categories;
-    final filteredFoods = DummyFoodData.filterByCategory(
+    final filteredFoods = DummyFoodData.filterFoods(
+      foodType: _selectedFoodType,
       category: _selectedCategory,
-      vegOnly: _vegOnly,
     );
 
     final canPop = widget.showBackButton || context.canPop();
+    final typeLabel = _selectedFoodType?.label ?? 'All';
+    final heading = _selectedCategory == 'All'
+        ? '$typeLabel Products (${filteredFoods.length})'
+        : '$_selectedCategory • $typeLabel (${filteredFoods.length})';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -73,80 +95,75 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               )
             : null,
         title: const Text('Menu Categories'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: FilterChip(
-              label: const Text('Veg Only'),
-              selected: _vegOnly,
-              onSelected: (value) => setState(() => _vegOnly = value),
-              selectedColor: AppColors.successSoft,
-              checkmarkColor: AppColors.success,
-              labelStyle: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: _vegOnly ? AppColors.success : AppColors.textDark,
-              ),
-              side: BorderSide(
-                color: _vegOnly ? AppColors.success : AppColors.border,
-              ),
-            ),
-          ),
-        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             color: AppColors.secondary,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: SizedBox(
-              height: 122,
-              child: ListView.separated(
-                scrollCacheExtent: const ScrollCacheExtent.pixels(0),
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.lg,
+            padding: const EdgeInsets.only(top: 10, bottom: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DietarySelectorBar(
+                  selectedFoodType: _selectedFoodType,
+                  onFoodTypeTap: _selectFoodType,
                 ),
-                itemCount: categories.length + 1,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  if (index == 0) {
-                    return AllCategoryCard(
-                      isSelected: _selectedCategory == 'All',
-                      onTap: () => _selectCategory('All'),
-                    );
-                  }
+                const SizedBox(height: 12),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Text('Categories', style: AppTextStyles.title),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 94,
+                  child: ListView.separated(
+                    scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.lg,
+                    ),
+                    itemCount: categories.length + 1,
+                    separatorBuilder: (_, _) => const SizedBox(width: 12),
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return AllCategoryCard(
+                          label: 'All Items',
+                          isSelected: _selectedCategory == 'All',
+                          onTap: () => _selectCategory('All'),
+                        );
+                      }
 
-                  final category = categories[index - 1];
-                  return CategoryCard(
-                    category: category,
-                    isSelected: _selectedCategory == category.name,
-                    onTap: () => _selectCategory(category.name),
-                  );
-                },
-              ),
+                      final category = categories[index - 1];
+                      return CategoryCard(
+                        category: category,
+                        isSelected: _selectedCategory == category.name,
+                        onTap: () => _selectCategory(category.name),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-            child: Text(
-              '$_selectedCategory Dishes (${filteredFoods.length})',
-              style: AppTextStyles.h2,
-            ),
+            child: Text(heading, style: AppTextStyles.h2),
           ),
           Expanded(
             child: filteredFoods.isEmpty
                 ? CustomEmptyState(
                     icon: Icons.no_meals_rounded,
-                    title: 'No dishes found',
+                    title: 'No $typeLabel items in $_selectedCategory',
                     subtitle:
-                        'Try switching off the Veg Only filter or pick another category.',
-                    actionLabel: 'Show All Dishes',
-                    onAction: () => setState(() {
-                      _selectedCategory = 'All';
-                      _vegOnly = false;
-                    }),
+                        'Switch between All, Veg, Non-Veg, or pick another category.',
+                    actionLabel: 'Show All Products',
+                    onAction: () {
+                      setState(() {
+                        _selectedFoodType = null;
+                        _selectedCategory = 'All';
+                      });
+                    },
                   )
                 : ListView.separated(
                     scrollCacheExtent: const ScrollCacheExtent.pixels(0),

@@ -26,12 +26,6 @@ interface OverviewResponse {
     totalCategories: number;
     activeCategories: number;
   };
-  categoryBreakdown: {
-    id: string;
-    name: string;
-    isActive: boolean;
-    foodCount: number;
-  }[];
   recentOrders: AdminOrderSummary[];
   recentFoods: AdminFoodItem[];
   settings: AdminSettings;
@@ -58,11 +52,6 @@ export default function DashboardPage() {
       active = false;
     };
   }, []);
-
-  const maxCategoryCount = Math.max(
-    1,
-    ...(data?.categoryBreakdown.map((c) => c.foodCount) ?? [1]),
-  );
 
   return (
     <AdminShell
@@ -131,9 +120,8 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="two-col-grid">
-        <section className="card">
-          <div className="card-header">
+      <section className="card" style={{ marginBottom: 22 }}>
+        <div className="card-header">
             <div>
               <h3 className="card-title">Recent Orders</h3>
               <p className="card-subtitle">Latest kitchen orders &amp; payment status</p>
@@ -199,56 +187,6 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <h3 className="card-title">Dishes by Category</h3>
-              <p className="card-subtitle">Menu distribution across categories</p>
-            </div>
-            <Link href="/categories" className="btn-outline">
-              Manage
-            </Link>
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            {(data?.categoryBreakdown ?? []).map((cat) => {
-              const pct = Math.round((cat.foodCount / maxCategoryCount) * 100);
-              return (
-                <div key={cat.id}>
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      fontSize: 13,
-                      fontWeight: 700,
-                      marginBottom: 6,
-                    }}
-                  >
-                    <span>
-                      {cat.name}{" "}
-                      {!cat.isActive && (
-                        <span className="badge-white" style={{ marginLeft: 6 }}>
-                          Hidden
-                        </span>
-                      )}
-                    </span>
-                    <span style={{ color: "var(--red-primary)" }}>
-                      {cat.foodCount} dish{cat.foodCount === 1 ? "" : "es"}
-                    </span>
-                  </div>
-                  <div className="progress-track">
-                    <div
-                      className="progress-fill"
-                      style={{ width: `${Math.max(8, pct)}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      </div>
-
       <section className="card">
         <div className="card-header">
           <div>
@@ -306,9 +244,21 @@ export default function DashboardPage() {
                     <span className="badge-red">{food.category}</span>
                   </td>
                   <td>
-                    <span className={food.isVeg ? "badge-white" : "badge-red"}>
-                      {food.isVeg ? "Veg" : "Non-Veg"}
-                    </span>
+                    {food.food_type === "veg" || food.isVeg ? (
+                      <span className="badge-veg">
+                        <span className="diet-symbol diet-symbol-veg">
+                          <span className="diet-dot diet-dot-veg" />
+                        </span>
+                        Veg
+                      </span>
+                    ) : (
+                      <span className="badge-nonveg">
+                        <span className="diet-symbol diet-symbol-nonveg">
+                          <span className="diet-dot diet-dot-nonveg" />
+                        </span>
+                        Non-Veg
+                      </span>
+                    )}
                   </td>
                   <td>{food.prepTime}</td>
                   <td>

@@ -4,12 +4,42 @@ import {
   createFood,
   deleteFood,
   listFoods,
+  parseFoodType,
+  resolveCategoryRef,
   updateFood,
+  type UpdateFoodPatch,
 } from "@/lib/admin-store";
 
-export async function GET() {
+const DEFAULT_FOOD_IMAGE =
+  "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80";
+
+export async function GET(request: NextRequest) {
   await connection();
-  return NextResponse.json({ foods: listFoods() });
+  const params = request.nextUrl.searchParams;
+  const rawFoodType = params.get("food_type") ?? params.get("foodType") ?? "";
+  const categoryId = params.get("category_id") ?? params.get("categoryId") ?? "";
+  const category = params.get("category") ?? "";
+  const search = params.get("search") ?? "";
+
+  let foodTypeFilter;
+  if (rawFoodType && rawFoodType.toLowerCase() !== "all") {
+    foodTypeFilter = parseFoodType(rawFoodType);
+    if (!foodTypeFilter) {
+      return NextResponse.json(
+        { error: 'Invalid food_type filter. Allowed values: "veg", "non-veg".' },
+        { status: 400 },
+      );
+    }
+  }
+
+  const foods = listFoods({
+    categoryId: categoryId || undefined,
+    category: category || undefined,
+    foodType: foodTypeFilter ?? undefined,
+    search: search || undefined,
+  });
+
+  return NextResponse.json({ foods });
 }
 
 export async function POST(request: NextRequest) {
@@ -18,17 +48,44 @@ export async function POST(request: NextRequest) {
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const description =
       typeof body.description === "string" ? body.description.trim() : "";
-    const category =
-      typeof body.category === "string" ? body.category.trim() : "";
+    const rawCategoryId =
+      typeof body.category_id === "string"
+        ? body.category_id
+        : typeof body.categoryId === "string"
+          ? body.categoryId
+          : undefined;
+    const rawCategoryName =
+      typeof body.category === "string" ? body.category : undefined;
     const price = Number(body.price);
     const originalPriceRaw =
-      body.originalPrice !== undefined && body.originalPrice !== ""
+      body.originalPrice !== undefined &&
+      body.originalPrice !== null &&
+      body.originalPrice !== ""
         ? Number(body.originalPrice)
         : undefined;
 
-    if (!name || !category || !Number.isFinite(price) || price <= 0) {
+    const foodType = parseFoodType(body.food_type ?? body.foodType);
+    if (!foodType) {
       return NextResponse.json(
-        { error: "Dish name, category, and a valid price are required." },
+        { error: 'food_type is required and must be "veg" or "non-veg".' },
+        { status: 400 },
+      );
+    }
+
+    const resolvedCategory = resolveCategoryRef({
+      categoryId: rawCategoryId,
+      category: rawCategoryName,
+    });
+    if (!resolvedCategory) {
+      return NextResponse.json(
+        { error: "A valid category_id or category is required." },
+        { status: 400 },
+      );
+    }
+
+    if (!name || !Number.isFinite(price) || price <= 0) {
+      return NextResponse.json(
+        { error: "Product name and a valid selling price are required." },
         { status: 400 },
       );
     }
@@ -44,12 +101,12 @@ export async function POST(request: NextRequest) {
         originalPriceRaw > price
           ? originalPriceRaw
           : undefined,
-      category,
-      isVeg: Boolean(body.isVeg),
+      category_id: resolvedCategory.id,
+      food_type: foodType,
       imageUrl:
         typeof body.imageUrl === "string" && body.imageUrl.trim()
           ? body.imageUrl.trim()
-          : "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80",
+          : DEFAULT_FOOD_IMAGE,
       prepTime:
         typeof body.prepTime === "string" && body.prepTime.trim()
           ? body.prepTime.trim()
@@ -74,7 +131,7 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    const id = typeof body.id === "string" ? body.id : "";
+    const id = typeof body.id === "string" ? body.id.trim() : "";
     if (!id) {
       return NextResponse.json(
         { error: "Food id is required." },
@@ -82,25 +139,111 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const updated = updateFood(id, {
-      ...(typeof body.isAvailable === "boolean"
-        ? { isAvailable: body.isAvailable }
-        : {}),
-      ...(typeof body.isPopular === "boolean"
-        ? { isPopular: body.isPopular }
-        : {}),
-      ...(typeof body.price === "number" && body.price > 0
-        ? { price: body.price }
-        : {}),
-      ...(typeof body.name === "string" ? { name: body.name.trim() } : {}),
-    });
+    const patch: UpdateFoodPatch = {};
 
+    if ("name" in body) {
+      const name = typeof body.name === "string" ? body.name.trim() : "";
+      if (!name) {
+        return NextResponse.json(
+          { error: "Product name cannot be empty." },
+          { status: 400 },
+        );
+      }
+      patch.name = name;
+    }
+
+    if ("description" in body && typeof body.description === "string") {
+      patch.description = body.description.trim();
+    }
+
+    if ("price" in body) {
+      const price = Number(body.price);
+      if (!Number.isFinite(price) || price <= 0) {
+        return NextResponse.json(
+          { error: "Price must be greater than zero." },
+          { status: 400 },
+        );
+      }
+      patch.price = price;
+    }
+
+    if ("originalPrice" in body) {
+      if (body.originalPrice === null || body.originalPrice === "") {
+        patch.originalPrice = null;
+      } else {
+        const mrp = Number(body.originalPrice);
+        if (Number.isFinite(mrp) && mrp > 0) {
+          patch.originalPrice = mrp;
+        }
+      }
+    }
+
+    if ("food_type" in body || "foodType" in body) {
+      const parsedFoodType = parseFoodType(body.food_type ?? body.foodType);
+      if (!parsedFoodType) {
+        return NextResponse.json(
+          { error: 'food_type must be "veg" or "non-veg".' },
+          { status: 400 },
+        );
+      }
+      patch.food_type = parsedFoodType;
+    }
+
+    if ("category_id" in body || "categoryId" in body || "category" in body) {
+      const resolvedCategory = resolveCategoryRef({
+        categoryId:
+          typeof body.category_id === "string"
+            ? body.category_id
+            : typeof body.categoryId === "string"
+              ? body.categoryId
+              : undefined,
+        category: typeof body.category === "string" ? body.category : undefined,
+      });
+      if (!resolvedCategory) {
+        return NextResponse.json(
+          { error: "Selected category does not exist." },
+          { status: 400 },
+        );
+      }
+      patch.category_id = resolvedCategory.id;
+    }
+
+    if ("imageUrl" in body && typeof body.imageUrl === "string") {
+      patch.imageUrl = body.imageUrl.trim() || DEFAULT_FOOD_IMAGE;
+    }
+
+    if ("prepTime" in body && typeof body.prepTime === "string") {
+      patch.prepTime = body.prepTime.trim() || "20 mins";
+    }
+
+    if ("badge" in body) {
+      patch.badge =
+        typeof body.badge === "string" && body.badge.trim()
+          ? body.badge.trim()
+          : null;
+    }
+
+    if (typeof body.isAvailable === "boolean") {
+      patch.isAvailable = body.isAvailable;
+    }
+    if (typeof body.isPopular === "boolean") {
+      patch.isPopular = body.isPopular;
+    }
+    if (typeof body.isBestSeller === "boolean") {
+      patch.isBestSeller = body.isBestSeller;
+    }
+    if (typeof body.isRecommended === "boolean") {
+      patch.isRecommended = body.isRecommended;
+    }
+
+    const updated = updateFood(id, patch);
     if (!updated) {
       return NextResponse.json(
         { error: "Food item not found." },
         { status: 404 },
       );
     }
+
     return NextResponse.json({ food: updated });
   } catch {
     return NextResponse.json(
@@ -109,6 +252,8 @@ export async function PATCH(request: NextRequest) {
     );
   }
 }
+
+export const PUT = PATCH;
 
 export async function DELETE(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") ?? "";

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/dummy_food_data.dart';
+import '../../models/category_model.dart';
 import '../../models/food_model.dart';
 import '../../models/order_model.dart';
 import '../../providers/cart_provider.dart';
@@ -77,7 +78,12 @@ class AppRoutes {
           path: '/categories',
           builder: (context, state) {
             final category = state.uri.queryParameters['category'];
+            final foodType = FoodType.fromQuery(
+              state.uri.queryParameters['food_type'] ??
+                  state.uri.queryParameters['diet'],
+            );
             return CategoriesScreen(
+              initialFoodType: foodType,
               initialCategory: category,
               showBackButton: true,
             );

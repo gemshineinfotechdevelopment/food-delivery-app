@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_colors.dart';
+import '../models/category_model.dart';
 import '../models/food_model.dart';
 
 class RestaurantProfile {
@@ -47,20 +48,20 @@ class DummyFoodData {
       'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=900&q=80';
 
   static const List<String> recentSearches = [
-    'Hyderabadi Biryani',
-    'Masala Dosa',
-    'Paneer Bowl',
-    'Mango Lassi',
+    'Chicken Biryani',
+    'Veg Biryani',
+    'Dosa',
+    'Egg Fried Rice',
   ];
 
   static const List<String> searchSuggestions = [
     'Biryani',
+    'Idly',
+    'Dosa',
+    'Egg Fried Rice',
     'Butter Chicken',
     'Paneer',
-    'Dosa',
-    'Fries',
     'Lava Cake',
-    'Cold Brew',
   ];
 
   static const List<CouponModel> coupons = [
@@ -99,21 +100,126 @@ class DummyFoodData {
   static const List<FoodModel> foods = [
     FoodModel(
       id: 'f1',
-      name: 'Hyderabadi Dum Biryani',
+      name: 'Chicken Biryani',
       description:
           'Long-grain saffron basmati rice slow-cooked on dum with spiced chicken, caramelized onions, and cooling mint raita.',
       price: 329,
       originalPrice: 379,
       rating: 4.9,
       ratingCount: 1420,
+      categoryId: 'biryani',
       category: 'Biryani',
-      isVeg: false,
+      foodType: FoodType.nonVeg,
       imageUrl:
           'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=800&q=80',
       prepTime: '25 mins',
       isPopular: true,
       isBestSeller: true,
       badge: 'Bestseller',
+    ),
+    FoodModel(
+      id: 'f22',
+      name: 'Veg Biryani',
+      description:
+          'Aromatic basmati rice layered with spiced seasonal vegetables, paneer cubes, saffron, and cooling mint raita.',
+      price: 249,
+      originalPrice: 289,
+      rating: 4.8,
+      ratingCount: 910,
+      categoryId: 'biryani',
+      category: 'Biryani',
+      foodType: FoodType.veg,
+      imageUrl:
+          'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
+      prepTime: '22 mins',
+      isPopular: true,
+      isRecommended: true,
+      badge: 'Pure Veg',
+    ),
+    FoodModel(
+      id: 'f18',
+      name: 'Mutton Biryani',
+      description:
+          'Awadhi-style fragrant dum biryani with melt-in-mouth spiced mutton, kewra essence, and caramelized birista.',
+      price: 389,
+      originalPrice: 439,
+      rating: 4.9,
+      ratingCount: 690,
+      categoryId: 'biryani',
+      category: 'Biryani',
+      foodType: FoodType.nonVeg,
+      imageUrl:
+          'https://images.unsplash.com/photo-1633945274405-b6c8069047b0?auto=format&fit=crop&w=800&q=80',
+      prepTime: '28 mins',
+      isBestSeller: true,
+      badge: 'Chef Special',
+    ),
+    FoodModel(
+      id: 'f13',
+      name: 'Egg Fried Rice',
+      description:
+          'Fragrant basmati rice wok-tossed on high flame with farm-fresh eggs, spring onions, garlic, and soy-pepper glaze.',
+      price: 209,
+      originalPrice: 239,
+      rating: 4.8,
+      ratingCount: 980,
+      categoryId: 'rice',
+      category: 'Rice',
+      foodType: FoodType.nonVeg,
+      imageUrl:
+          'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=800&q=80',
+      prepTime: '15 mins',
+      isPopular: true,
+      badge: 'Wok Hit',
+    ),
+    FoodModel(
+      id: 'f19',
+      name: 'Vegetable Zafrani Pulao',
+      description:
+          'Aromatic basmati rice simmered with saffron, garden peas, carrots, roasted cashews, and mint raita.',
+      price: 219,
+      rating: 4.8,
+      ratingCount: 540,
+      categoryId: 'rice',
+      category: 'Rice',
+      foodType: FoodType.veg,
+      imageUrl:
+          'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=80',
+      prepTime: '18 mins',
+    ),
+    FoodModel(
+      id: 'f15',
+      name: 'Idly',
+      description:
+          'Steamed fluffy rice cakes served warm with hot drumstick sambar and three signature freshly ground chutneys.',
+      price: 99,
+      rating: 4.8,
+      ratingCount: 910,
+      categoryId: 'south_indian',
+      category: 'South Indian',
+      foodType: FoodType.veg,
+      imageUrl:
+          'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=800&q=80',
+      prepTime: '12 mins',
+      isPopular: true,
+    ),
+    FoodModel(
+      id: 'f3',
+      name: 'Dosa',
+      description:
+          'Golden fermented rice-lentil crepe roasted with pure ghee, stuffed with spiced potato masala, coconut chutney, and sambar.',
+      price: 149,
+      rating: 4.7,
+      ratingCount: 1120,
+      categoryId: 'south_indian',
+      category: 'South Indian',
+      foodType: FoodType.veg,
+      imageUrl:
+          'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=800&q=80',
+      prepTime: '15 mins',
+      isPopular: true,
+      isBestSeller: true,
+      badge: 'Morning Hit',
     ),
     FoodModel(
       id: 'f2',
@@ -124,31 +230,15 @@ class DummyFoodData {
       originalPrice: 310,
       rating: 4.8,
       ratingCount: 890,
+      categoryId: 'north_indian',
       category: 'North Indian',
-      isVeg: true,
+      foodType: FoodType.veg,
       imageUrl:
           'https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=800&q=80',
       prepTime: '20 mins',
       isPopular: true,
       isRecommended: true,
       badge: 'Chef Special',
-    ),
-    FoodModel(
-      id: 'f3',
-      name: 'Crispy Ghee Masala Dosa',
-      description:
-          'Golden fermented rice-lentil crepe roasted with pure ghee, stuffed with spiced potato masala, coconut chutney, and sambar.',
-      price: 149,
-      rating: 4.7,
-      ratingCount: 1120,
-      category: 'South Indian',
-      isVeg: true,
-      imageUrl:
-          'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=800&q=80',
-      prepTime: '15 mins',
-      isPopular: true,
-      isBestSeller: true,
-      badge: 'Morning Hit',
     ),
     FoodModel(
       id: 'f4',
@@ -159,8 +249,9 @@ class DummyFoodData {
       originalPrice: 399,
       rating: 4.9,
       ratingCount: 1680,
-      category: 'North Indian',
-      isVeg: false,
+      categoryId: 'chicken',
+      category: 'Chicken',
+      foodType: FoodType.nonVeg,
       imageUrl:
           'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=800&q=80',
       prepTime: '25 mins',
@@ -169,18 +260,35 @@ class DummyFoodData {
       badge: 'Must Try',
     ),
     FoodModel(
-      id: 'f5',
-      name: 'Avocado Poached Egg Toast',
+      id: 'f16',
+      name: 'Chettinad Chicken & Parotta',
       description:
-          'Artisanal toasted sourdough layered with smashed Hass avocado, chili oil, soft poached egg, and toasted sesame.',
-      price: 219,
-      rating: 4.6,
+          'Aromatic stone-ground black pepper Chettinad chicken curry served with two flaky layered Malabar parottas.',
+      price: 299,
+      originalPrice: 339,
+      rating: 4.9,
+      ratingCount: 720,
+      categoryId: 'chicken',
+      category: 'Chicken',
+      foodType: FoodType.nonVeg,
+      imageUrl:
+          'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80',
+      prepTime: '22 mins',
+    ),
+    FoodModel(
+      id: 'f5',
+      name: 'Egg Pepper Masala Roast',
+      description:
+          'Slow-roasted caramelized onion and crushed black pepper masala tossed with golden seared boiled eggs and curry leaves.',
+      price: 199,
+      rating: 4.7,
       ratingCount: 410,
-      category: 'Snacks',
-      isVeg: false,
+      categoryId: 'north_indian',
+      category: 'North Indian',
+      foodType: FoodType.nonVeg,
       imageUrl:
           'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=800&q=80',
-      prepTime: '12 mins',
+      prepTime: '14 mins',
       isRecommended: true,
     ),
     FoodModel(
@@ -192,10 +300,11 @@ class DummyFoodData {
       originalPrice: 330,
       rating: 4.8,
       ratingCount: 770,
+      categoryId: 'north_indian',
       category: 'North Indian',
-      isVeg: true,
+      foodType: FoodType.veg,
       imageUrl:
-          'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
+          'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80',
       prepTime: '22 mins',
       isPopular: true,
       isBestSeller: true,
@@ -209,13 +318,13 @@ class DummyFoodData {
       price: 159,
       rating: 4.7,
       ratingCount: 740,
+      categoryId: 'snacks',
       category: 'Snacks',
-      isVeg: true,
+      foodType: FoodType.veg,
       imageUrl:
           'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=800&q=80',
       prepTime: '10 mins',
       isBestSeller: true,
-      isRecommended: true,
     ),
     FoodModel(
       id: 'f8',
@@ -225,12 +334,44 @@ class DummyFoodData {
       price: 119,
       rating: 4.8,
       ratingCount: 950,
+      categoryId: 'snacks',
       category: 'Snacks',
-      isVeg: true,
+      foodType: FoodType.veg,
       imageUrl:
           'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=800&q=80',
       prepTime: '12 mins',
       isPopular: true,
+    ),
+    FoodModel(
+      id: 'f23',
+      name: 'Mutton Rogan Josh & Naan',
+      description:
+          'Tender slow-braised Kashmiri mutton curry simmered in aromatic whole spices, served with two butter naans.',
+      price: 399,
+      originalPrice: 449,
+      rating: 4.9,
+      ratingCount: 530,
+      categoryId: 'mutton',
+      category: 'Mutton',
+      foodType: FoodType.nonVeg,
+      imageUrl:
+          'https://images.unsplash.com/photo-1545247181-516773cae754?auto=format&fit=crop&w=800&q=80',
+      prepTime: '28 mins',
+    ),
+    FoodModel(
+      id: 'f20',
+      name: 'Malabar Fish Curry & Rice',
+      description:
+          'Fresh seer fish simmered in roasted coconut, curry leaf, and tamarind gravy served with steamed matta rice.',
+      price: 339,
+      rating: 4.8,
+      ratingCount: 460,
+      categoryId: 'fish',
+      category: 'Fish',
+      foodType: FoodType.nonVeg,
+      imageUrl:
+          'https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&w=800&q=80',
+      prepTime: '24 mins',
     ),
     FoodModel(
       id: 'f9',
@@ -240,13 +381,13 @@ class DummyFoodData {
       price: 129,
       rating: 4.9,
       ratingCount: 620,
+      categoryId: 'beverages',
       category: 'Beverages',
-      isVeg: true,
+      foodType: FoodType.veg,
       imageUrl:
           'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=800&q=80',
       prepTime: '8 mins',
       isBestSeller: true,
-      isRecommended: true,
       portionOptions: [
         FoodCustomizationOption(id: '300ml', label: '300 ml', extraPrice: 0),
         FoodCustomizationOption(id: '500ml', label: '500 ml', extraPrice: 50),
@@ -267,8 +408,9 @@ class DummyFoodData {
       price: 169,
       rating: 4.7,
       ratingCount: 530,
+      categoryId: 'beverages',
       category: 'Beverages',
-      isVeg: true,
+      foodType: FoodType.veg,
       imageUrl:
           'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=800&q=80',
       prepTime: '5 mins',
@@ -294,8 +436,9 @@ class DummyFoodData {
       originalPrice: 209,
       rating: 4.9,
       ratingCount: 1090,
+      categoryId: 'desserts',
       category: 'Desserts',
-      isVeg: true,
+      foodType: FoodType.veg,
       imageUrl:
           'https://images.unsplash.com/photo-1624353365286-3f8d62daad51?auto=format&fit=crop&w=800&q=80',
       prepTime: '12 mins',
@@ -322,8 +465,9 @@ class DummyFoodData {
       price: 99,
       rating: 4.8,
       ratingCount: 840,
+      categoryId: 'desserts',
       category: 'Desserts',
-      isVeg: true,
+      foodType: FoodType.veg,
       imageUrl:
           'https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=800&q=80',
       prepTime: '8 mins',
@@ -339,96 +483,6 @@ class DummyFoodData {
           extraPrice: 40,
         ),
       ],
-    ),
-    FoodModel(
-      id: 'f13',
-      name: 'Classic Chicken Fried Rice',
-      description:
-          'Fragrant basmati rice wok-tossed on high flame with tender chicken strips, spring onions, egg, and soy-pepper glaze.',
-      price: 229,
-      originalPrice: 259,
-      rating: 4.8,
-      ratingCount: 980,
-      category: 'Chicken Fried Rice',
-      isVeg: false,
-      imageUrl:
-          'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=800&q=80',
-      prepTime: '15 mins',
-      isPopular: true,
-      badge: 'Wok Hit',
-    ),
-    FoodModel(
-      id: 'f14',
-      name: 'Schezwan Chicken Fried Rice',
-      description:
-          'Fiery Sichuan-style chicken fried rice with roasted garlic, crunchy bell peppers, and smoky chili oil.',
-      price: 249,
-      rating: 4.7,
-      ratingCount: 640,
-      category: 'Chicken Fried Rice',
-      isVeg: false,
-      imageUrl:
-          'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=80',
-      prepTime: '18 mins',
-      isBestSeller: true,
-    ),
-    FoodModel(
-      id: 'f15',
-      name: 'Idli Sambar & Medu Vada',
-      description:
-          'Steamed fluffy rice cakes paired with crispy golden medu vada, hot drumstick sambar, and three signature chutneys.',
-      price: 119,
-      rating: 4.8,
-      ratingCount: 910,
-      category: 'South Indian',
-      isVeg: true,
-      imageUrl:
-          'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=800&q=80',
-      prepTime: '12 mins',
-    ),
-    FoodModel(
-      id: 'f16',
-      name: 'Chettinad Chicken & Parotta',
-      description:
-          'Aromatic stone-ground black pepper Chettinad chicken curry served with two flaky layered Malabar parottas.',
-      price: 299,
-      originalPrice: 339,
-      rating: 4.9,
-      ratingCount: 720,
-      category: 'South Indian',
-      isVeg: false,
-      imageUrl:
-          'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80',
-      prepTime: '22 mins',
-    ),
-    FoodModel(
-      id: 'f17',
-      name: 'Dal Makhani & Tandoori Roti',
-      description:
-          '24-hour slow-simmered black lentils finished with white butter and cream, served with two crisp tandoori rotis.',
-      price: 239,
-      rating: 4.8,
-      ratingCount: 830,
-      category: 'North Indian',
-      isVeg: true,
-      imageUrl:
-          'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80',
-      prepTime: '20 mins',
-    ),
-    FoodModel(
-      id: 'f18',
-      name: 'Lucknowi Mutton Dum Biryani',
-      description:
-          'Awadhi-style fragrant biryani with melt-in-mouth spiced mutton, kewra essence, and caramelized birista.',
-      price: 389,
-      originalPrice: 439,
-      rating: 4.9,
-      ratingCount: 690,
-      category: 'Biryani',
-      isVeg: false,
-      imageUrl:
-          'https://images.unsplash.com/photo-1633945274405-b6c8069047b0?auto=format&fit=crop&w=800&q=80',
-      prepTime: '28 mins',
     ),
   ];
 
@@ -450,27 +504,46 @@ class DummyFoodData {
 
   static FoodModel? findById(String id) => _foodById[id];
 
-  static List<FoodModel> filterByCategory({
-    required String category,
-    bool vegOnly = false,
+  static List<FoodModel> filterFoods({
+    FoodType? foodType,
+    String category = 'All',
+    String query = '',
   }) {
+    final normalizedCategory = category.trim().toLowerCase();
+    final normalizedQuery = query.trim().toLowerCase();
+
     return foods.where((food) {
-      if (category != 'All' && food.category != category) return false;
-      if (vegOnly && !food.isVeg) return false;
+      if (foodType != null && food.foodType != foodType) return false;
+      if (normalizedCategory.isNotEmpty && normalizedCategory != 'all') {
+        final matchesCategory =
+            food.category.toLowerCase() == normalizedCategory ||
+            food.categoryId.toLowerCase() == normalizedCategory;
+        if (!matchesCategory) return false;
+      }
+      if (normalizedQuery.isNotEmpty) {
+        final matchesQuery =
+            food.name.toLowerCase().contains(normalizedQuery) ||
+            food.description.toLowerCase().contains(normalizedQuery) ||
+            food.category.toLowerCase().contains(normalizedQuery);
+        if (!matchesQuery) return false;
+      }
       return true;
     }).toList();
   }
 
-  static List<FoodModel> searchFoods(String query) {
-    final normalized = query.trim().toLowerCase();
+  static List<FoodModel> filterByCategory({
+    required String category,
+    bool vegOnly = false,
+  }) {
+    return filterFoods(
+      foodType: vegOnly ? FoodType.veg : null,
+      category: category,
+    );
+  }
+
+  static List<FoodModel> searchFoods(String query, {FoodType? foodType}) {
+    final normalized = query.trim();
     if (normalized.isEmpty) return const [];
-    return foods
-        .where(
-          (food) =>
-              food.name.toLowerCase().contains(normalized) ||
-              food.description.toLowerCase().contains(normalized) ||
-              food.category.toLowerCase().contains(normalized),
-        )
-        .toList();
+    return filterFoods(foodType: foodType, query: normalized);
   }
 }

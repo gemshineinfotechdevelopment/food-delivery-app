@@ -546,6 +546,110 @@ textarea {
   border: 1px solid var(--border-light);
 }
 
+.badge-veg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #ecfdf3;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.badge-nonveg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+.diet-symbol {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.diet-symbol-veg {
+  border: 1.5px solid #16a34a;
+}
+
+.diet-symbol-nonveg {
+  border: 1.5px solid #dc2626;
+}
+
+.diet-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+}
+
+.diet-dot-veg {
+  background: #16a34a;
+}
+
+.diet-dot-nonveg {
+  background: #dc2626;
+}
+
+.food-type-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.food-type-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #e5d5d5;
+  background: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.food-type-option input[type="radio"] {
+  accent-color: #dc2626;
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.food-type-option-veg input[type="radio"] {
+  accent-color: #16a34a;
+}
+
+.food-type-option-veg-active {
+  border-color: #16a34a;
+  background: #ecfdf3;
+  color: #15803d;
+}
+
+.food-type-option-nonveg-active {
+  border-color: #dc2626;
+  background: #fef2f2;
+  color: #dc2626;
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;

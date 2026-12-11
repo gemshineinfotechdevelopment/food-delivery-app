@@ -11,6 +11,8 @@ import {
   FoodIcon,
   MenuIcon,
   PlusIcon,
+  ReportIcon,
+  SalesReportIcon,
   SettingsIcon,
 } from "./Icons";
 
@@ -25,6 +27,8 @@ const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: DashboardIcon },
   { href: "/categories", label: "Categories", icon: CategoriesIcon },
   { href: "/products", label: "Product", icon: FoodIcon },
+  { href: "/sales", label: "Sales", icon: SalesReportIcon },
+  { href: "/report", label: "Report", icon: ReportIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 

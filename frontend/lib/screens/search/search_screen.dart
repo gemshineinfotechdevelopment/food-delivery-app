@@ -6,10 +6,12 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../data/dummy_food_data.dart';
+import '../../models/category_model.dart';
 import '../../providers/cart_provider.dart';
 import '../../widgets/cart/cart_item_card.dart';
 import '../../widgets/common/custom_empty_state.dart';
 import '../../widgets/common/custom_search_bar.dart';
+import '../../widgets/home/category_card.dart';
 import '../../widgets/home/food_card.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -29,6 +31,7 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _controller = TextEditingController();
   String _query = '';
+  FoodType? _selectedFoodType;
 
   @override
   void dispose() {
@@ -50,7 +53,10 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final trimmed = _query.trim();
-    final results = DummyFoodData.searchFoods(trimmed);
+    final results = DummyFoodData.searchFoods(
+      trimmed,
+      foodType: _selectedFoodType,
+    );
 
     final canPop = widget.showBackButton || context.canPop();
 
@@ -72,25 +78,39 @@ class _SearchScreenState extends State<SearchScreen> {
         children: [
           Container(
             color: AppColors.secondary,
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-            child: SearchBarWidget(
-              controller: _controller,
-              showFilter: false,
-              autofocus: widget.autofocus,
-              hintText: 'Search biryani, dosa, lassi...',
-              onChanged: (value) {
-                if (_query != value) {
-                  setState(() => _query = value);
-                }
-              },
-              onSubmitted: (value) =>
-                  context.read<CartProvider>().addRecentSearch(value),
-              onClear: () {
-                _controller.clear();
-                if (_query.isNotEmpty) {
-                  setState(() => _query = '');
-                }
-              },
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Column(
+              children: [
+                SearchBarWidget(
+                  controller: _controller,
+                  showFilter: false,
+                  autofocus: widget.autofocus,
+                  hintText: 'Search biryani, dosa, egg fried rice...',
+                  onChanged: (value) {
+                    if (_query != value) {
+                      setState(() => _query = value);
+                    }
+                  },
+                  onSubmitted: (value) =>
+                      context.read<CartProvider>().addRecentSearch(value),
+                  onClear: () {
+                    _controller.clear();
+                    if (_query.isNotEmpty) {
+                      setState(() => _query = '');
+                    }
+                  },
+                ),
+                const SizedBox(height: 10),
+                DietarySelectorBar(
+                  padding: EdgeInsets.zero,
+                  selectedFoodType: _selectedFoodType,
+                  onFoodTypeTap: (foodType) {
+                    if (_selectedFoodType != foodType) {
+                      setState(() => _selectedFoodType = foodType);
+                    }
+                  },
+                ),
+              ],
             ),
           ),
           Expanded(
