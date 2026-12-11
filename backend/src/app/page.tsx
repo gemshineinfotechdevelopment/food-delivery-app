@@ -149,8 +149,8 @@ export default function DashboardPage() {
                       <strong>{order.id}</strong>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 700 }}>{order.customerName}</div>
-                      <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                      <div className="table-cell-title">{order.customerName}</div>
+                      <div className="table-cell-sub">
                         {order.customerPhone}
                       </div>
                     </td>
@@ -224,11 +224,10 @@ export default function DashboardPage() {
                         className="thumb-img"
                       />
                       <div>
-                        <div style={{ fontWeight: 700 }}>{food.name}</div>
+                        <div className="table-cell-title">{food.name}</div>
                         <div
+                          className="table-cell-sub"
                           style={{
-                            fontSize: 12,
-                            color: "var(--text-muted)",
                             maxWidth: 280,
                             overflow: "hidden",
                             textOverflow: "ellipsis",

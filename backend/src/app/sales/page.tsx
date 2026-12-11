@@ -303,8 +303,8 @@ export default function SalesPage() {
                     <strong>{order.id}</strong>
                   </td>
                   <td>
-                    <div style={{ fontWeight: 700 }}>{order.customerName}</div>
-                    <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                    <div className="table-cell-title">{order.customerName}</div>
+                    <div className="table-cell-sub">
                       {order.customerPhone}
                     </div>
                   </td>

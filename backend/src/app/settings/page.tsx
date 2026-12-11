@@ -295,10 +295,10 @@ export default function SettingsPage() {
               }}
             >
               <div>
-                <div style={{ fontSize: 13.5, fontWeight: 700 }}>
+                <div className="form-toggle-title">
                   Accepting Customer Orders
                 </div>
-                <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                <div className="form-toggle-subtitle">
                   Turn off temporarily during peak kitchen rushes
                 </div>
               </div>
@@ -330,10 +330,10 @@ export default function SettingsPage() {
               }}
             >
               <div>
-                <div style={{ fontSize: 13.5, fontWeight: 700 }}>
+                <div className="form-toggle-title">
                   Auto-Confirm Incoming Orders
                 </div>
-                <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                <div className="form-toggle-subtitle">
                   Automatically move placed orders straight to confirmed status
                 </div>
               </div>
@@ -365,10 +365,10 @@ export default function SettingsPage() {
               }}
             >
               <div>
-                <div style={{ fontSize: 13.5, fontWeight: 700 }}>
+                <div className="form-toggle-title">
                   Show Paused / Out-of-Stock Dishes
                 </div>
-                <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                <div className="form-toggle-subtitle">
                   Keep paused items visible as unavailable on customer screens
                 </div>
               </div>

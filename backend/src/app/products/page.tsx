@@ -458,16 +458,7 @@ export default function ProductPage() {
             }}
           >
             <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
-              <label
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
-              >
+              <label className="form-check-label">
                 <input
                   type="checkbox"
                   checked={isPopular}
@@ -475,16 +466,7 @@ export default function ProductPage() {
                 />
                 Popular Product
               </label>
-              <label
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
-              >
+              <label className="form-check-label">
                 <input
                   type="checkbox"
                   checked={isBestSeller}
@@ -492,16 +474,7 @@ export default function ProductPage() {
                 />
                 Best Seller
               </label>
-              <label
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
-              >
+              <label className="form-check-label">
                 <input
                   type="checkbox"
                   checked={isRecommended}
@@ -595,7 +568,7 @@ export default function ProductPage() {
                         className="thumb-img"
                       />
                       <div>
-                        <div style={{ fontWeight: 700 }}>
+                        <div className="table-cell-title">
                           {product.name}{" "}
                           {product.badge && (
                             <span
@@ -607,9 +580,8 @@ export default function ProductPage() {
                           )}
                         </div>
                         <div
+                          className="table-cell-sub"
                           style={{
-                            fontSize: 12,
-                            color: "var(--text-muted)",
                             maxWidth: 320,
                             overflow: "hidden",
                             textOverflow: "ellipsis",

@@ -252,10 +252,10 @@ export default function CategoriesPage() {
               }}
             >
               <div>
-                <div style={{ fontSize: 13, fontWeight: 700 }}>
+                <div className="form-toggle-title">
                   Visible on Menu
                 </div>
-                <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                <div className="form-toggle-subtitle">
                   Show this category to customers
                 </div>
               </div>
@@ -312,8 +312,8 @@ export default function CategoriesPage() {
                           className="thumb-img"
                         />
                         <div>
-                          <div style={{ fontWeight: 700 }}>{category.name}</div>
-                          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                          <div className="table-cell-title">{category.name}</div>
+                          <div className="table-cell-sub">
                             {category.subtitle}
                           </div>
                         </div>
