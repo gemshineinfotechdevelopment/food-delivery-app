@@ -27,7 +27,6 @@ class AppRoutes {
   static GoRouter createRouter(CartProvider cartProvider) {
     return GoRouter(
       navigatorKey: _rootNavigatorKey,
-      initialLocation: cartProvider.isLoggedIn ? '/' : '/login',
       refreshListenable: cartProvider,
       redirect: (context, state) {
         final isLoggingIn = state.matchedLocation == '/login';

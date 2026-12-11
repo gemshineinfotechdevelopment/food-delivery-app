@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const corsOrigin = process.env.CORS_ORIGIN ?? "*";
@@ -5,6 +6,9 @@ const corsOrigin = process.env.CORS_ORIGIN ?? "*";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  turbopack: {
+    root: path.resolve(__dirname),
+  },
   async headers() {
     return [
       {

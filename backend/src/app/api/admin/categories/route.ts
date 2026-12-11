@@ -1,0 +1,97 @@
+import { connection, NextRequest, NextResponse } from "next/server";
+
+import {
+  createCategory,
+  deleteCategory,
+  listCategories,
+  updateCategory,
+} from "@/lib/admin-store";
+
+export async function GET() {
+  await connection();
+  return NextResponse.json({ categories: listCategories() });
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const subtitle =
+      typeof body.subtitle === "string" ? body.subtitle.trim() : "";
+    const imageUrl =
+      typeof body.imageUrl === "string" ? body.imageUrl.trim() : "";
+    const isActive =
+      typeof body.isActive === "boolean" ? body.isActive : true;
+
+    if (!name) {
+      return NextResponse.json(
+        { error: "Category name is required." },
+        { status: 400 },
+      );
+    }
+
+    const created = createCategory({
+      name,
+      subtitle: subtitle || "Freshly curated dishes",
+      imageUrl:
+        imageUrl ||
+        "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=400&q=80",
+      isActive,
+    });
+
+    return NextResponse.json({ category: created }, { status: 201 });
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid request payload." },
+      { status: 400 },
+    );
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    const id = typeof body.id === "string" ? body.id : "";
+    if (!id) {
+      return NextResponse.json(
+        { error: "Category id is required." },
+        { status: 400 },
+      );
+    }
+
+    const updated = updateCategory(id, {
+      ...(typeof body.name === "string" ? { name: body.name } : {}),
+      ...(typeof body.subtitle === "string" ? { subtitle: body.subtitle } : {}),
+      ...(typeof body.imageUrl === "string" ? { imageUrl: body.imageUrl } : {}),
+      ...(typeof body.isActive === "boolean" ? { isActive: body.isActive } : {}),
+    });
+
+    if (!updated) {
+      return NextResponse.json(
+        { error: "Category not found." },
+        { status: 404 },
+      );
+    }
+    return NextResponse.json({ category: updated });
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid request payload." },
+      { status: 400 },
+    );
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const id = request.nextUrl.searchParams.get("id") ?? "";
+  if (!id) {
+    return NextResponse.json(
+      { error: "Category id is required." },
+      { status: 400 },
+    );
+  }
+  const removed = deleteCategory(id);
+  if (!removed) {
+    return NextResponse.json({ error: "Category not found." }, { status: 404 });
+  }
+  return NextResponse.json({ deleted: true });
+}

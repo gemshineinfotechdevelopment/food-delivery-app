@@ -6,13 +6,16 @@ import 'core/routes/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'data/dummy_food_data.dart';
 import 'providers/cart_provider.dart';
+import 'services/session_store.dart';
 
 void main() {
   runApp(const FoodDeliveryApp());
 }
 
 class FoodDeliveryApp extends StatefulWidget {
-  const FoodDeliveryApp({super.key});
+  const FoodDeliveryApp({super.key, this.sessionStore});
+
+  final SessionStore? sessionStore;
 
   @override
   State<FoodDeliveryApp> createState() => _FoodDeliveryAppState();
@@ -25,7 +28,7 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp> {
   @override
   void initState() {
     super.initState();
-    _cartProvider = CartProvider();
+    _cartProvider = CartProvider(sessionStore: widget.sessionStore);
     _router = AppRoutes.createRouter(_cartProvider);
   }
 

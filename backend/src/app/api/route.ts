@@ -4,6 +4,6 @@ export async function GET() {
   return NextResponse.json({
     status: "ok",
     service: "food-delivery-backend",
-    message: "Food Delivery Next.js API is running",
+    message: "SpiceCraft Kitchen Admin & API server is running",
   });
 }

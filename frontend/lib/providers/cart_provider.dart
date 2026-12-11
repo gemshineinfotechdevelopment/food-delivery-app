@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/dummy_food_data.dart';
@@ -7,13 +9,24 @@ import '../models/cart_item_model.dart';
 import '../models/food_model.dart';
 import '../models/order_model.dart';
 import '../services/cart_service.dart';
+import '../services/session_store.dart';
 
 /// Central Provider managing cart state, coupons, addresses, searches, and orders.
 class CartProvider extends ChangeNotifier {
-  CartProvider({CartService? cartService})
-      : _cartService = cartService ?? const CartService();
+  CartProvider({
+    CartService? cartService,
+    SessionStore? sessionStore,
+  })  : _cartService = cartService ?? const CartService(),
+        _sessionStore = sessionStore ?? createSessionStore() {
+    _restoreFromCache();
+  }
+
+  static const String _sessionCookieName = 'sc_session';
+  static const String _phoneCookieName = 'sc_phone';
+  static const String _cacheKey = 'sc_app_cache_v1';
 
   final CartService _cartService;
+  final SessionStore _sessionStore;
 
   final List<CartItemModel> _items = [];
   final List<OrderModel> _orders = List.of(DummyOrderData.initialOrders);
@@ -108,7 +121,7 @@ class CartProvider extends ChangeNotifier {
         ),
       );
     }
-    notifyListeners();
+    _persistAndNotify();
   }
 
   void incrementItem(String key) {
@@ -117,7 +130,7 @@ class CartProvider extends ChangeNotifier {
       _items[index] = _items[index].copyWith(
         quantity: _items[index].quantity + 1,
       );
-      notifyListeners();
+      _persistAndNotify();
     }
   }
 
@@ -131,7 +144,7 @@ class CartProvider extends ChangeNotifier {
         _items[index] = _items[index].copyWith(quantity: current - 1);
       }
       _validateCouponAfterCartChange();
-      notifyListeners();
+      _persistAndNotify();
     }
   }
 
@@ -158,14 +171,14 @@ class CartProvider extends ChangeNotifier {
   void removeItem(String key) {
     _items.removeWhere((item) => item.key == key);
     _validateCouponAfterCartChange();
-    notifyListeners();
+    _persistAndNotify();
   }
 
   void clearCart() {
     if (_items.isEmpty && _appliedCoupon == null) return;
     _items.clear();
     _appliedCoupon = null;
-    notifyListeners();
+    _persistAndNotify();
   }
 
   void _validateCouponAfterCartChange() {
@@ -184,14 +197,14 @@ class CartProvider extends ChangeNotifier {
       return 'Add ₹${(coupon.minOrder - subtotal).ceil()} more to use ${coupon.code}.';
     }
     _appliedCoupon = coupon;
-    notifyListeners();
+    _persistAndNotify();
     return null;
   }
 
   void removeCoupon() {
     if (_appliedCoupon == null) return;
     _appliedCoupon = null;
-    notifyListeners();
+    _persistAndNotify();
   }
 
   void addRecentSearch(String query) {
@@ -204,18 +217,18 @@ class CartProvider extends ChangeNotifier {
     if (_recentSearches.length > 6) {
       _recentSearches.removeLast();
     }
-    notifyListeners();
+    _persistAndNotify();
   }
 
   void removeRecentSearch(String query) {
     _recentSearches.remove(query);
-    notifyListeners();
+    _persistAndNotify();
   }
 
   void selectAddress(String addressId) {
     if (_selectedAddressId == addressId) return;
     _selectedAddressId = addressId;
-    notifyListeners();
+    _persistAndNotify();
   }
 
   void addOrUpdateAddress(AddressModel address) {
@@ -226,7 +239,7 @@ class CartProvider extends ChangeNotifier {
       _addresses.insert(0, address);
     }
     _selectedAddressId = address.id;
-    notifyListeners();
+    _persistAndNotify();
   }
 
   void updateProfile({
@@ -237,22 +250,25 @@ class CartProvider extends ChangeNotifier {
     _customerName = name.trim();
     _customerPhone = phone.trim();
     _customerEmail = email.trim();
-    notifyListeners();
+    _persistAndNotify();
   }
 
-  /// Logs the user in with a validated 10-digit mobile number.
+  /// Logs the user in with a validated 10-digit mobile number and persists session.
   bool loginWithPhone(String rawPhone) {
     final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
     if (digits.length != 10) return false;
     _customerPhone = '+91 ${digits.substring(0, 5)} ${digits.substring(5)}';
     _isLoggedIn = true;
-    notifyListeners();
+    _persistAndNotify();
     return true;
   }
 
   void logout() {
     if (!_isLoggedIn) return;
     _isLoggedIn = false;
+    _sessionStore.deleteCookie(_sessionCookieName);
+    _sessionStore.deleteCookie(_phoneCookieName);
+    _sessionStore.remove(_cacheKey);
     notifyListeners();
   }
 
@@ -300,7 +316,280 @@ class CartProvider extends ChangeNotifier {
     _orders.insert(0, order);
     _items.clear();
     _appliedCoupon = null;
-    notifyListeners();
+    _persistAndNotify();
     return order;
+  }
+
+  void _persistAndNotify() {
+    _persistSessionAndCache();
+    notifyListeners();
+  }
+
+  void _persistSessionAndCache() {
+    if (!_isLoggedIn) {
+      _sessionStore.deleteCookie(_sessionCookieName);
+      _sessionStore.deleteCookie(_phoneCookieName);
+      _sessionStore.remove(_cacheKey);
+      return;
+    }
+
+    _sessionStore.writeCookie(_sessionCookieName, '1');
+    _sessionStore.writeCookie(_phoneCookieName, _customerPhone);
+
+    final payload = <String, dynamic>{
+      'isLoggedIn': _isLoggedIn,
+      'customerName': _customerName,
+      'customerPhone': _customerPhone,
+      'customerEmail': _customerEmail,
+      'selectedAddressId': _selectedAddressId,
+      'recentSearches': _recentSearches,
+      'appliedCouponCode': _appliedCoupon?.code,
+      'addresses': [
+        for (final addr in _addresses)
+          {
+            'id': addr.id,
+            'label': addr.label,
+            'fullAddress': addr.fullAddress,
+            'landmark': addr.landmark,
+            'isDefault': addr.isDefault,
+          },
+      ],
+      'cartItems': [
+        for (final item in _items)
+          {
+            'foodId': item.food.id,
+            'quantity': item.quantity,
+            'selectedPortion': item.selectedPortion,
+            'portionExtraPrice': item.portionExtraPrice,
+            'selectedAddOns': item.selectedAddOns,
+            'addOnsExtraPrice': item.addOnsExtraPrice,
+          },
+      ],
+      'orders': [
+        for (final order in _orders)
+          {
+            'id': order.id,
+            'subtotal': order.subtotal,
+            'deliveryCharge': order.deliveryCharge,
+            'tax': order.tax,
+            'discount': order.discount,
+            'totalAmount': order.totalAmount,
+            'orderDate': order.orderDate,
+            'estimatedDeliveryTime': order.estimatedDeliveryTime,
+            'status': order.status.name,
+            'deliveryAddress': order.deliveryAddress,
+            'paymentMethod': order.paymentMethod,
+            'customerName': order.customerName,
+            'customerPhone': order.customerPhone,
+            'items': [
+              for (final summary in order.items)
+                {
+                  'name': summary.name,
+                  'quantity': summary.quantity,
+                  'price': summary.price,
+                  'isVeg': summary.isVeg,
+                  'customization': summary.customization,
+                },
+            ],
+          },
+      ],
+    };
+
+    _sessionStore.write(_cacheKey, jsonEncode(payload));
+  }
+
+  void _restoreFromCache() {
+    final sessionCookie = _sessionStore.readCookie(_sessionCookieName);
+    final phoneCookie = _sessionStore.readCookie(_phoneCookieName);
+    final rawCache = _sessionStore.read(_cacheKey);
+
+    if (rawCache != null && rawCache.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawCache);
+        if (decoded is Map<String, dynamic>) {
+          final cachedLogin = decoded['isLoggedIn'] == true;
+          _isLoggedIn = cachedLogin || sessionCookie == '1';
+
+          final cachedName = decoded['customerName'];
+          if (cachedName is String && cachedName.isNotEmpty) {
+            _customerName = cachedName;
+          }
+
+          final cachedPhone = decoded['customerPhone'];
+          if (cachedPhone is String && cachedPhone.isNotEmpty) {
+            _customerPhone = cachedPhone;
+          } else if (phoneCookie != null && phoneCookie.isNotEmpty) {
+            _customerPhone = phoneCookie;
+          }
+
+          final cachedEmail = decoded['customerEmail'];
+          if (cachedEmail is String && cachedEmail.isNotEmpty) {
+            _customerEmail = cachedEmail;
+          }
+
+          final cachedAddresses = decoded['addresses'];
+          if (cachedAddresses is List && cachedAddresses.isNotEmpty) {
+            final parsed = <AddressModel>[];
+            for (final entry in cachedAddresses) {
+              if (entry is Map) {
+                final id = entry['id'];
+                final label = entry['label'];
+                final fullAddress = entry['fullAddress'];
+                final landmark = entry['landmark'];
+                if (id is String && label is String && fullAddress is String) {
+                  parsed.add(
+                    AddressModel(
+                      id: id,
+                      label: label,
+                      fullAddress: fullAddress,
+                      landmark: landmark is String ? landmark : '',
+                      isDefault: entry['isDefault'] == true,
+                    ),
+                  );
+                }
+              }
+            }
+            if (parsed.isNotEmpty) {
+              _addresses
+                ..clear()
+                ..addAll(parsed);
+            }
+          }
+
+          final cachedAddrId = decoded['selectedAddressId'];
+          if (cachedAddrId is String && cachedAddrId.isNotEmpty) {
+            _selectedAddressId = cachedAddrId;
+          }
+
+          final cachedSearches = decoded['recentSearches'];
+          if (cachedSearches is List) {
+            _recentSearches
+              ..clear()
+              ..addAll(cachedSearches.whereType<String>());
+          }
+
+          final cachedItems = decoded['cartItems'];
+          if (cachedItems is List) {
+            _items.clear();
+            for (final entry in cachedItems) {
+              if (entry is! Map) continue;
+              final foodId = entry['foodId'];
+              final quantity = entry['quantity'];
+              if (foodId is! String || quantity is! int || quantity <= 0) {
+                continue;
+              }
+              final food = DummyFoodData.findById(foodId);
+              if (food == null) continue;
+              final portion = entry['selectedPortion'] is String
+                  ? entry['selectedPortion'] as String
+                  : 'Regular';
+              final portionExtra = entry['portionExtraPrice'] is num
+                  ? (entry['portionExtraPrice'] as num).toDouble()
+                  : 0.0;
+              final addOns = entry['selectedAddOns'] is List
+                  ? (entry['selectedAddOns'] as List)
+                      .whereType<String>()
+                      .toList()
+                  : const <String>[];
+              final addOnsExtra = entry['addOnsExtraPrice'] is num
+                  ? (entry['addOnsExtraPrice'] as num).toDouble()
+                  : 0.0;
+              final key = _buildCartKey(food.id, portion, addOns);
+              _items.add(
+                CartItemModel(
+                  key: key,
+                  food: food,
+                  quantity: quantity,
+                  selectedPortion: portion,
+                  portionExtraPrice: portionExtra,
+                  selectedAddOns: addOns,
+                  addOnsExtraPrice: addOnsExtra,
+                ),
+              );
+            }
+          }
+
+          final couponCode = decoded['appliedCouponCode'];
+          if (couponCode is String && couponCode.isNotEmpty) {
+            _appliedCoupon = _cartService.findCouponByCode(couponCode);
+            _validateCouponAfterCartChange();
+          }
+
+          final cachedOrders = decoded['orders'];
+          if (cachedOrders is List && cachedOrders.isNotEmpty) {
+            final parsedOrders = <OrderModel>[];
+            for (final entry in cachedOrders) {
+              if (entry is! Map) continue;
+              final id = entry['id'];
+              final statusName = entry['status'];
+              if (id is! String || statusName is! String) continue;
+              final status = OrderStatus.values.firstWhere(
+                (s) => s.name == statusName,
+                orElse: () => OrderStatus.confirmed,
+              );
+              final rawItems = entry['items'];
+              final items = <OrderItemSummary>[];
+              if (rawItems is List) {
+                for (final rawItem in rawItems) {
+                  if (rawItem is! Map) continue;
+                  final name = rawItem['name'];
+                  final qty = rawItem['quantity'];
+                  final price = rawItem['price'];
+                  if (name is String && qty is int && price is num) {
+                    items.add(
+                      OrderItemSummary(
+                        name: name,
+                        quantity: qty,
+                        price: price.toDouble(),
+                        isVeg: rawItem['isVeg'] == true,
+                        customization: rawItem['customization'] is String
+                            ? rawItem['customization'] as String
+                            : null,
+                      ),
+                    );
+                  }
+                }
+              }
+              parsedOrders.add(
+                OrderModel(
+                  id: id,
+                  items: items,
+                  subtotal: (entry['subtotal'] as num?)?.toDouble() ?? 0,
+                  deliveryCharge:
+                      (entry['deliveryCharge'] as num?)?.toDouble() ?? 0,
+                  tax: (entry['tax'] as num?)?.toDouble() ?? 0,
+                  discount: (entry['discount'] as num?)?.toDouble() ?? 0,
+                  totalAmount: (entry['totalAmount'] as num?)?.toDouble() ?? 0,
+                  orderDate: entry['orderDate'] as String? ?? '',
+                  estimatedDeliveryTime:
+                      entry['estimatedDeliveryTime'] as String? ?? '',
+                  status: status,
+                  deliveryAddress: entry['deliveryAddress'] as String? ?? '',
+                  paymentMethod: entry['paymentMethod'] as String? ?? '',
+                  customerName:
+                      entry['customerName'] as String? ?? _customerName,
+                  customerPhone:
+                      entry['customerPhone'] as String? ?? _customerPhone,
+                ),
+              );
+            }
+            if (parsedOrders.isNotEmpty) {
+              _orders
+                ..clear()
+                ..addAll(parsedOrders);
+            }
+          }
+          return;
+        }
+      } catch (_) {}
+    }
+
+    if (sessionCookie == '1' &&
+        phoneCookie != null &&
+        phoneCookie.isNotEmpty) {
+      _isLoggedIn = true;
+      _customerPhone = phoneCookie;
+      _persistSessionAndCache();
+    }
   }
 }
