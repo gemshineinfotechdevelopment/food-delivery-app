@@ -3,15 +3,24 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { AdminShell } from "@/components/AdminShell";
-import { PlusIcon } from "@/components/Icons";
-import type { AdminCategory, AdminFoodItem, FoodType } from "@/lib/admin-types";
+import { ArrowLeftIcon, PlusIcon } from "@/components/Icons";
+import type {
+  AdminCategory,
+  AdminFoodItem,
+  AdminMealTime,
+  FoodType,
+} from "@/lib/admin-types";
 
 function FoodTypeBadge({ foodType }: { foodType: FoodType }) {
   const isVeg = foodType === "veg";
   return (
     <span className={isVeg ? "badge-veg" : "badge-nonveg"}>
-      <span className={`diet-symbol ${isVeg ? "diet-symbol-veg" : "diet-symbol-nonveg"}`}>
-        <span className={`diet-dot ${isVeg ? "diet-dot-veg" : "diet-dot-nonveg"}`} />
+      <span
+        className={`diet-symbol ${isVeg ? "diet-symbol-veg" : "diet-symbol-nonveg"}`}
+      >
+        <span
+          className={`diet-dot ${isVeg ? "diet-dot-veg" : "diet-dot-nonveg"}`}
+        />
       </span>
       {isVeg ? "Veg" : "Non-Veg"}
     </span>
@@ -21,36 +30,41 @@ function FoodTypeBadge({ foodType }: { foodType: FoodType }) {
 export default function ProductPage() {
   const [products, setProducts] = useState<AdminFoodItem[]>([]);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
+  const [mealTimes, setMealTimes] = useState<AdminMealTime[]>([]);
 
   // Filters
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [dietFilter, setDietFilter] = useState<"all" | FoodType>("all");
+  const [mealTimeFilter, setMealTimeFilter] = useState("All");
 
-  // Add / Edit Product form state
+  // Inline form state (no popup modal)
+  const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [foodType, setFoodType] = useState<FoodType | "">("");
+  const [selectedMealTimeIds, setSelectedMealTimeIds] = useState<string[]>([]);
   const [price, setPrice] = useState("");
-  const [originalPrice, setOriginalPrice] = useState("");
-  const [prepTime, setPrepTime] = useState("20 mins");
-  const [badge, setBadge] = useState("");
   const [imageUrl, setImageUrl] = useState("");
-  const [description, setDescription] = useState("");
   const [isPopular, setIsPopular] = useState(true);
   const [isBestSeller, setIsBestSeller] = useState(false);
   const [isRecommended, setIsRecommended] = useState(true);
 
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
-  const loadCategories = useCallback(async () => {
-    const catsRes = await fetch("/api/admin/categories");
+  const loadCategoriesAndMealTimes = useCallback(async () => {
+    const [catsRes, mealRes] = await Promise.all([
+      fetch("/api/admin/categories"),
+      fetch("/api/admin/meal-times"),
+    ]);
     const catsJson = (await catsRes.json()) as { categories: AdminCategory[] };
+    const mealJson = (await mealRes.json()) as { mealTimes: AdminMealTime[] };
     const loadedCats = catsJson.categories ?? [];
     setCategories(loadedCats);
+    setMealTimes(mealJson.mealTimes ?? []);
     setCategoryId((prev) => {
       if (loadedCats.length === 0) return "";
       if (prev && loadedCats.some((c) => c.id === prev)) return prev;
@@ -66,6 +80,9 @@ export default function ProductPage() {
     if (dietFilter !== "all") {
       params.set("food_type", dietFilter);
     }
+    if (mealTimeFilter !== "All") {
+      params.set("meal_time_id", mealTimeFilter);
+    }
     if (search.trim()) {
       params.set("search", search.trim());
     }
@@ -73,32 +90,49 @@ export default function ProductPage() {
     const foodsRes = await fetch(`/api/admin/foods${qs ? `?${qs}` : ""}`);
     const foodsJson = (await foodsRes.json()) as { foods: AdminFoodItem[] };
     setProducts(foodsJson.foods ?? []);
-  }, [categoryFilter, dietFilter, search]);
+  }, [categoryFilter, dietFilter, mealTimeFilter, search]);
 
   useEffect(() => {
-    void loadCategories();
-  }, [loadCategories]);
+    void loadCategoriesAndMealTimes();
+  }, [loadCategoriesAndMealTimes]);
 
   useEffect(() => {
     void loadProducts();
   }, [loadProducts]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("add") === "1") {
+      setEditingId(null);
+      setShowForm(true);
+    }
+  }, []);
+
   function resetForm() {
     setEditingId(null);
     setName("");
     setFoodType("");
+    setSelectedMealTimeIds([]);
     setPrice("");
-    setOriginalPrice("");
-    setPrepTime("20 mins");
-    setBadge("");
     setImageUrl("");
-    setDescription("");
     setIsPopular(true);
     setIsBestSeller(false);
     setIsRecommended(true);
+    setFormError(null);
     if (categories.length > 0) {
       setCategoryId(categories[0].id);
     }
+  }
+
+  function closeForm() {
+    setShowForm(false);
+    resetForm();
+  }
+
+  function openAddForm() {
+    resetForm();
+    setNotice(null);
+    setShowForm(true);
   }
 
   function startEdit(product: AdminFoodItem) {
@@ -106,42 +140,48 @@ export default function ProductPage() {
     setName(product.name);
     setCategoryId(product.category_id);
     setFoodType(product.food_type);
+    setSelectedMealTimeIds(product.mealTimeIds ?? []);
     setPrice(String(product.price));
-    setOriginalPrice(
-      product.originalPrice !== undefined ? String(product.originalPrice) : "",
-    );
-    setPrepTime(product.prepTime);
-    setBadge(product.badge ?? "");
     setImageUrl(product.imageUrl);
-    setDescription(product.description);
     setIsPopular(product.isPopular);
     setIsBestSeller(product.isBestSeller);
     setIsRecommended(product.isRecommended);
     setNotice(null);
-    setError(null);
-    document
-      .getElementById("add-product")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setFormError(null);
+    setShowForm(true);
+  }
+
+  function toggleMealTime(mealTimeId: string) {
+    setSelectedMealTimeIds((prev) =>
+      prev.includes(mealTimeId)
+        ? prev.filter((id) => id !== mealTimeId)
+        : [...prev, mealTimeId],
+    );
   }
 
   async function handleSaveProduct(e: FormEvent) {
     e.preventDefault();
-    setError(null);
+    setFormError(null);
     setNotice(null);
 
     const parsedPrice = Number(price);
     if (!name.trim() || !Number.isFinite(parsedPrice) || parsedPrice <= 0) {
-      setError("Please enter a valid product name and price.");
+      setFormError("Please enter a valid product name and price.");
       return;
     }
 
     if (!categoryId) {
-      setError("Please select a category.");
+      setFormError("Please select a category.");
       return;
     }
 
     if (foodType !== "veg" && foodType !== "non-veg") {
-      setError("Food Type is required. Please choose Veg or Non-Veg.");
+      setFormError("Food Type is required. Please choose Veg or Non-Veg.");
+      return;
+    }
+
+    if (selectedMealTimeIds.length === 0) {
+      setFormError("Meal Time is required. Please select at least one meal time.");
       return;
     }
 
@@ -152,12 +192,9 @@ export default function ProductPage() {
         name,
         category_id: categoryId,
         food_type: foodType,
+        mealTimeIds: selectedMealTimeIds,
         price: parsedPrice,
-        originalPrice: originalPrice ? Number(originalPrice) : null,
-        prepTime,
-        badge,
         imageUrl,
-        description,
         isAvailable: true,
         isPopular,
         isBestSeller,
@@ -175,7 +212,7 @@ export default function ProductPage() {
       };
 
       if (!res.ok) {
-        setError(json.error ?? "Unable to save product.");
+        setFormError(json.error ?? "Unable to save product.");
       } else {
         const categoryName =
           categories.find((c) => c.id === categoryId)?.name ?? "menu";
@@ -184,11 +221,11 @@ export default function ProductPage() {
             ? `Updated "${json.food?.name ?? name}" (${foodType === "veg" ? "Veg" : "Non-Veg"}).`
             : `Added "${json.food?.name ?? name}" to ${categoryName} (${foodType === "veg" ? "Veg" : "Non-Veg"})!`,
         );
-        resetForm();
+        closeForm();
         await loadProducts();
       }
     } catch {
-      setError("Network error while saving product.");
+      setFormError("Network error while saving product.");
     } finally {
       setSubmitting(false);
     }
@@ -210,7 +247,7 @@ export default function ProductPage() {
     );
     if (res.ok) {
       if (editingId === product.id) {
-        resetForm();
+        closeForm();
       }
       setNotice(`Removed "${product.name}" from products.`);
       await loadProducts();
@@ -220,18 +257,25 @@ export default function ProductPage() {
   return (
     <AdminShell
       title="Product"
-      subtitle="Add or edit products with category and Veg / Non-Veg food type"
+      subtitle={
+        showForm || editingId
+          ? editingId
+            ? "Update product category, food type, and pricing"
+            : "Fill in the product details to publish directly to the menu"
+          : "View all menu products or click Add Product to publish a new dish"
+      }
       action={
-        <a
-          href="#add-product"
-          className="btn-primary"
-          onClick={() => {
-            if (editingId) resetForm();
-          }}
-        >
-          <PlusIcon />
-          <span>New Product</span>
-        </a>
+        showForm || editingId ? (
+          <button type="button" className="btn-outline" onClick={closeForm}>
+            <ArrowLeftIcon />
+            <span>Back to Products</span>
+          </button>
+        ) : (
+          <button type="button" className="btn-primary" onClick={openAddForm}>
+            <PlusIcon />
+            <span>Add Product</span>
+          </button>
+        )
       }
     >
       {notice && (
@@ -247,217 +291,209 @@ export default function ProductPage() {
         </div>
       )}
 
-      {error && (
-        <div className="alert-banner">
-          <span>{error}</span>
-          <button
-            type="button"
-            className="btn-danger-ghost"
-            onClick={() => setError(null)}
-          >
-            Close
-          </button>
-        </div>
-      )}
-
-      {/* Add / Edit Product Form */}
-      <section id="add-product" className="card" style={{ marginBottom: 22 }}>
-        <div className="card-header">
-          <div>
-            <h3 className="card-title">
-              {editingId ? "Edit Product" : "Add New Product"}
-            </h3>
-            <p className="card-subtitle">
-              {editingId
-                ? "Update product category, Veg / Non-Veg type, pricing, and details"
-                : "Assign an independent category and choose Veg or Non-Veg at the product level"}
-            </p>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {editingId && (
-              <button type="button" className="btn-outline" onClick={resetForm}>
-                Cancel Edit
-              </button>
-            )}
-            <span className="badge-red">{products.length} Shown</span>
-          </div>
-        </div>
-
-        <form onSubmit={handleSaveProduct}>
-          <div className="form-grid">
-            <div className="form-field">
-              <label className="form-label" htmlFor="product-name">
-                Product Name *
-              </label>
-              <input
-                id="product-name"
-                className="input"
-                placeholder="e.g. Chicken Biryani, Veg Biryani, Idly"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
+      {showForm || editingId ? (
+        <section className="card">
+          <div className="card-header">
+            <div>
+              <h3 className="card-title">
+                {editingId ? "Edit Product" : "Add New Product"}
+              </h3>
+              <p className="card-subtitle">
+                {editingId
+                  ? "Update product category, food type, and pricing"
+                  : "Fill in the product details to publish directly to the menu"}
+              </p>
             </div>
+            <button type="button" className="btn-outline" onClick={closeForm}>
+              Cancel
+            </button>
+          </div>
 
-            <div className="form-field">
-              <label className="form-label" htmlFor="product-category">
-                Category *
-              </label>
-              <select
-                id="product-category"
-                className="select"
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                required
+          {formError && (
+            <div className="alert-banner">
+              <span>{formError}</span>
+              <button
+                type="button"
+                className="btn-danger-ghost"
+                onClick={() => setFormError(null)}
               >
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
+                Close
+              </button>
             </div>
+          )}
 
-            <div className="form-field form-field-full">
-              <span className="form-label">Food Type *</span>
-              <div className="food-type-group" role="radiogroup" aria-label="Food Type">
-                <label
-                  className={`food-type-option food-type-option-veg ${
-                    foodType === "veg" ? "food-type-option-veg-active" : ""
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="food_type"
-                    value="veg"
-                    checked={foodType === "veg"}
-                    onChange={() => setFoodType("veg")}
-                    required
-                  />
-                  <span className="diet-symbol diet-symbol-veg">
-                    <span className="diet-dot diet-dot-veg" />
-                  </span>
-                  <span>Veg</span>
+          <form onSubmit={handleSaveProduct}>
+            <div className="form-grid">
+              <div className="form-field form-field-full">
+                <label className="form-label" htmlFor="product-name">
+                  Product Name *
                 </label>
+                <input
+                  id="product-name"
+                  className="input"
+                  placeholder="e.g. Chicken Biryani, Veg Biryani, Idly"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+              </div>
 
-                <label
-                  className={`food-type-option ${
-                    foodType === "non-veg" ? "food-type-option-nonveg-active" : ""
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="food_type"
-                    value="non-veg"
-                    checked={foodType === "non-veg"}
-                    onChange={() => setFoodType("non-veg")}
-                    required
-                  />
-                  <span className="diet-symbol diet-symbol-nonveg">
-                    <span className="diet-dot diet-dot-nonveg" />
-                  </span>
-                  <span>Non-Veg</span>
+              <div className="form-field">
+                <label className="form-label" htmlFor="product-category">
+                  Category *
                 </label>
+                <select
+                  id="product-category"
+                  className="select"
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  required
+                >
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-field">
+                <label className="form-label" htmlFor="product-food-type">
+                  Food Type *
+                </label>
+                <select
+                  id="product-food-type"
+                  className="select"
+                  value={foodType}
+                  onChange={(e) => setFoodType(e.target.value as FoodType | "")}
+                  required
+                >
+                  <option value="" disabled>
+                    Select food type
+                  </option>
+                  <option value="veg">Veg</option>
+                  <option value="non-veg">Non-Veg</option>
+                </select>
+              </div>
+
+              <div className="form-field form-field-full">
+                <span className="form-label">
+                  Meal Time *{" "}
+                  <span
+                    style={{
+                      fontWeight: 500,
+                      color: "var(--text-muted)",
+                      fontSize: 12,
+                    }}
+                  >
+                    (Select one or more)
+                  </span>
+                </span>
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: 10,
+                    marginTop: 2,
+                  }}
+                >
+                  {mealTimes
+                    .filter(
+                      (mt) => mt.isActive || selectedMealTimeIds.includes(mt.id),
+                    )
+                    .map((mt) => {
+                      const checked = selectedMealTimeIds.includes(mt.id);
+                      return (
+                        <label
+                          key={mt.id}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 8,
+                            padding: "9px 14px",
+                            borderRadius: 10,
+                            border: checked
+                              ? "1.5px solid var(--red-primary)"
+                              : "1.5px solid #e5d5d5",
+                            background: checked
+                              ? "var(--bg-red-soft)"
+                              : "#ffffff",
+                            color: checked
+                              ? "var(--red-primary)"
+                              : "var(--text-dark)",
+                            fontSize: 13.5,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            transition: "all 0.15s ease",
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleMealTime(mt.id)}
+                            style={{ accentColor: "#dc2626", cursor: "pointer" }}
+                          />
+                          <span>
+                            {mt.name}
+                            {!mt.isActive ? " (Disabled)" : ""}
+                          </span>
+                        </label>
+                      );
+                    })}
+                </div>
+                {mealTimes.filter((mt) => mt.isActive).length === 0 && (
+                  <p
+                    style={{
+                      margin: "4px 0 0",
+                      fontSize: 12,
+                      color: "var(--red-primary)",
+                    }}
+                  >
+                    No active meal times found. Enable one in Meal Times first.
+                  </p>
+                )}
+              </div>
+
+              <div className="form-field form-field-full">
+                <label className="form-label" htmlFor="product-price">
+                  Price (₹) *
+                </label>
+                <input
+                  id="product-price"
+                  type="number"
+                  min="1"
+                  className="input"
+                  placeholder="299"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="form-field form-field-full">
+                <label className="form-label" htmlFor="product-image">
+                  Product Image URL
+                </label>
+                <input
+                  id="product-image"
+                  className="input"
+                  placeholder="https://images.unsplash.com/..."
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                />
               </div>
             </div>
 
-            <div className="form-field">
-              <label className="form-label" htmlFor="product-price">
-                Selling Price (₹) *
-              </label>
-              <input
-                id="product-price"
-                type="number"
-                min="1"
-                className="input"
-                placeholder="299"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="form-field">
-              <label className="form-label" htmlFor="product-mrp">
-                Original Price / MRP (₹, optional)
-              </label>
-              <input
-                id="product-mrp"
-                type="number"
-                min="1"
-                className="input"
-                placeholder="349"
-                value={originalPrice}
-                onChange={(e) => setOriginalPrice(e.target.value)}
-              />
-            </div>
-
-            <div className="form-field">
-              <label className="form-label" htmlFor="product-prep">
-                Preparation Time
-              </label>
-              <input
-                id="product-prep"
-                className="input"
-                placeholder="20 mins"
-                value={prepTime}
-                onChange={(e) => setPrepTime(e.target.value)}
-              />
-            </div>
-
-            <div className="form-field">
-              <label className="form-label" htmlFor="product-badge">
-                Badge Label (optional)
-              </label>
-              <input
-                id="product-badge"
-                className="input"
-                placeholder="Bestseller, Chef Special"
-                value={badge}
-                onChange={(e) => setBadge(e.target.value)}
-              />
-            </div>
-
-            <div className="form-field form-field-full">
-              <label className="form-label" htmlFor="product-image">
-                Product Image URL
-              </label>
-              <input
-                id="product-image"
-                className="input"
-                placeholder="https://images.unsplash.com/..."
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-              />
-            </div>
-
-            <div className="form-field form-field-full">
-              <label className="form-label" htmlFor="product-desc">
-                Description
-              </label>
-              <textarea
-                id="product-desc"
-                className="textarea"
-                placeholder="Describe ingredients, spice level, and accompaniments..."
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 14,
-              marginTop: 16,
-              paddingTop: 16,
-              borderTop: "1px solid var(--border-light)",
-            }}
-          >
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 14,
+                marginTop: 14,
+                paddingTop: 14,
+                borderTop: "1px solid var(--border-light)",
+              }}
+            >
               <label
                 style={{
                   display: "inline-flex",
@@ -511,22 +547,36 @@ export default function ProductPage() {
               </label>
             </div>
 
-            <button type="submit" className="btn-primary" disabled={submitting}>
-              <PlusIcon />
-              <span>
-                {submitting
-                  ? "Saving..."
-                  : editingId
-                    ? "Update Product"
-                    : "Add Product"}
-              </span>
-            </button>
-          </div>
-        </form>
-      </section>
-
-      {/* Products List */}
-      <section className="card">
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: 10,
+                marginTop: 18,
+              }}
+            >
+              <button type="button" className="btn-outline" onClick={closeForm}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={submitting}
+              >
+                <PlusIcon />
+                <span>
+                  {submitting
+                    ? "Saving..."
+                    : editingId
+                      ? "Update Product"
+                      : "Add Product"}
+                </span>
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : (
+        <section className="card">
         <div className="toolbar">
           <div>
             <h3 className="card-title">Products ({products.length})</h3>
@@ -568,6 +618,19 @@ export default function ProductPage() {
               <option value="veg">Veg Only</option>
               <option value="non-veg">Non-Veg Only</option>
             </select>
+            <select
+              className="select"
+              style={{ maxWidth: 165 }}
+              value={mealTimeFilter}
+              onChange={(e) => setMealTimeFilter(e.target.value)}
+            >
+              <option value="All">All Meal Times</option>
+              {mealTimes.map((mt) => (
+                <option key={mt.id} value={mt.id}>
+                  {mt.name}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
@@ -577,6 +640,7 @@ export default function ProductPage() {
               <tr>
                 <th>Product</th>
                 <th>Category</th>
+                <th>Meal Time</th>
                 <th>Food Type</th>
                 <th>Price</th>
                 <th>Status</th>
@@ -623,6 +687,15 @@ export default function ProductPage() {
                   </td>
                   <td>
                     <span className="badge-red">{product.category}</span>
+                  </td>
+                  <td>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                      {(product.mealTimes ?? []).map((mt) => (
+                        <span key={mt} className="badge-white">
+                          {mt}
+                        </span>
+                      ))}
+                    </div>
                   </td>
                   <td>
                     <FoodTypeBadge foodType={product.food_type} />
@@ -677,7 +750,7 @@ export default function ProductPage() {
               {products.length === 0 && (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     style={{ textAlign: "center", color: "var(--text-muted)" }}
                   >
                     No products match your current filter.
@@ -688,6 +761,7 @@ export default function ProductPage() {
           </table>
         </div>
       </section>
+      )}
     </AdminShell>
   );
 }

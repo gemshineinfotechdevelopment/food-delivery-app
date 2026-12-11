@@ -6,6 +6,7 @@ import {
   listFoods,
   parseFoodType,
   resolveCategoryRef,
+  resolveMealTimeRefs,
   updateFood,
   type UpdateFoodPatch,
 } from "@/lib/admin-store";
@@ -19,6 +20,9 @@ export async function GET(request: NextRequest) {
   const rawFoodType = params.get("food_type") ?? params.get("foodType") ?? "";
   const categoryId = params.get("category_id") ?? params.get("categoryId") ?? "";
   const category = params.get("category") ?? "";
+  const mealTimeId =
+    params.get("meal_time_id") ?? params.get("mealTimeId") ?? "";
+  const mealTime = params.get("meal_time") ?? params.get("mealTime") ?? "";
   const search = params.get("search") ?? "";
 
   let foodTypeFilter;
@@ -36,6 +40,8 @@ export async function GET(request: NextRequest) {
     categoryId: categoryId || undefined,
     category: category || undefined,
     foodType: foodTypeFilter ?? undefined,
+    mealTimeId: mealTimeId || undefined,
+    mealTime: mealTime || undefined,
     search: search || undefined,
   });
 
@@ -83,6 +89,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const resolvedMealTimes = resolveMealTimeRefs({
+      mealTimeIds: Array.isArray(body.mealTimeIds)
+        ? body.mealTimeIds
+        : Array.isArray(body.meal_time_ids)
+          ? body.meal_time_ids
+          : undefined,
+      mealTimes: Array.isArray(body.mealTimes) ? body.mealTimes : undefined,
+    });
+    if (resolvedMealTimes.length === 0) {
+      return NextResponse.json(
+        { error: "Please select at least one valid meal time." },
+        { status: 400 },
+      );
+    }
+
     if (!name || !Number.isFinite(price) || price <= 0) {
       return NextResponse.json(
         { error: "Product name and a valid selling price are required." },
@@ -103,6 +124,7 @@ export async function POST(request: NextRequest) {
           : undefined,
       category_id: resolvedCategory.id,
       food_type: foodType,
+      mealTimeIds: resolvedMealTimes.map((mt) => mt.id),
       imageUrl:
         typeof body.imageUrl === "string" && body.imageUrl.trim()
           ? body.imageUrl.trim()
@@ -206,6 +228,28 @@ export async function PATCH(request: NextRequest) {
         );
       }
       patch.category_id = resolvedCategory.id;
+    }
+
+    if (
+      "mealTimeIds" in body ||
+      "meal_time_ids" in body ||
+      "mealTimes" in body
+    ) {
+      const resolvedMealTimes = resolveMealTimeRefs({
+        mealTimeIds: Array.isArray(body.mealTimeIds)
+          ? body.mealTimeIds
+          : Array.isArray(body.meal_time_ids)
+            ? body.meal_time_ids
+            : undefined,
+        mealTimes: Array.isArray(body.mealTimes) ? body.mealTimes : undefined,
+      });
+      if (resolvedMealTimes.length === 0) {
+        return NextResponse.json(
+          { error: "Please select at least one valid meal time." },
+          { status: 400 },
+        );
+      }
+      patch.mealTimeIds = resolvedMealTimes.map((mt) => mt.id);
     }
 
     if ("imageUrl" in body && typeof body.imageUrl === "string") {

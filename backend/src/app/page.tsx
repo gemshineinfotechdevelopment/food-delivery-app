@@ -126,9 +126,14 @@ export default function DashboardPage() {
               <h3 className="card-title">Recent Orders</h3>
               <p className="card-subtitle">Latest kitchen orders &amp; payment status</p>
             </div>
-            <span className="badge-red">
-              {data?.recentOrders.length ?? 0} Orders
-            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span className="badge-red">
+                {data?.recentOrders.length ?? 0} Orders
+              </span>
+              <Link href="/orders" className="btn-outline">
+                View All
+              </Link>
+            </div>
           </div>
 
           <div className="table-wrap">

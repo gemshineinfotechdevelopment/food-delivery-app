@@ -9,6 +9,13 @@ export interface AdminCategory {
   createdAt: string;
 }
 
+export interface AdminMealTime {
+  id: string;
+  name: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
 export interface AdminFoodItem {
   id: string;
   name: string;
@@ -20,6 +27,8 @@ export interface AdminFoodItem {
   category: string;
   food_type: FoodType;
   isVeg: boolean;
+  mealTimeIds: string[];
+  mealTimes: string[];
   imageUrl: string;
   prepTime: string;
   badge?: string;
@@ -104,6 +113,7 @@ export interface AdminSettings {
 
 export interface AdminDatabase {
   categories: AdminCategory[];
+  mealTimes: AdminMealTime[];
   foods: AdminFoodItem[];
   orders: AdminOrderSummary[];
   settings: AdminSettings;

@@ -3,6 +3,7 @@ import { connection, NextRequest, NextResponse } from "next/server";
 import {
   listCategories,
   listFoods,
+  listMealTimes,
   parseFoodType,
 } from "@/lib/admin-store";
 
@@ -12,6 +13,9 @@ export async function GET(request: NextRequest) {
   const rawFoodType = params.get("food_type") ?? params.get("foodType") ?? "";
   const categoryId = params.get("category_id") ?? params.get("categoryId") ?? "";
   const category = params.get("category") ?? "";
+  const mealTimeId =
+    params.get("meal_time_id") ?? params.get("mealTimeId") ?? "";
+  const mealTime = params.get("meal_time") ?? params.get("mealTime") ?? "";
   const search = params.get("search") ?? "";
   const includeUnavailable = params.get("include_unavailable") === "true";
 
@@ -30,14 +34,18 @@ export async function GET(request: NextRequest) {
     categoryId: categoryId || undefined,
     category: category || undefined,
     foodType: foodTypeFilter ?? undefined,
+    mealTimeId: mealTimeId || undefined,
+    mealTime: mealTime || undefined,
     availableOnly: !includeUnavailable,
     search: search || undefined,
   });
 
   const categories = listCategories().filter((c) => c.isActive);
+  const mealTimes = listMealTimes().filter((mt) => mt.isActive);
 
   return NextResponse.json({
     products,
     categories,
+    mealTimes,
   });
 }
