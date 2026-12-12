@@ -1,5 +1,7 @@
 export type FoodType = "veg" | "non-veg";
 
+export type MealManualOverride = "auto" | "enabled" | "disabled";
+
 export interface AdminCategory {
   id: string;
   name: string;
@@ -17,7 +19,39 @@ export interface AdminMealTime {
   startTime: string;
   endTime: string;
   isActive: boolean;
+  manualOverride: MealManualOverride;
   createdAt: string;
+  updatedAt: string;
+}
+
+export interface MealAvailabilityView {
+  id: string;
+  name: string;
+  meal_name: string;
+  startTime: string;
+  endTime: string;
+  start_time: string;
+  end_time: string;
+  formattedWindow: string;
+  formatted_window: string;
+  isActive: boolean;
+  is_enabled: boolean;
+  manualOverride: MealManualOverride;
+  manual_override: MealManualOverride;
+  isOpenNow: boolean;
+  is_available_now: boolean;
+  crossesMidnight: boolean;
+  nextOpenTime: string;
+  next_open_time: string;
+  nextCloseTime: string;
+  next_close_time: string;
+  statusMessage: string;
+  status_message: string;
+  productCount?: number;
+  createdAt: string;
+  updatedAt: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface AdminFoodItem {

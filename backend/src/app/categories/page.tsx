@@ -688,7 +688,7 @@ export default function CategoriesPage() {
               </button>
             </div>
 
-            <div className="cards-grid-3">
+            <div className="cards-grid-4">
               {mealTimes.map((mealTime) => {
                 const dishCount = mealTime.productCount ?? 0;
                 const statusLabel = !mealTime.isActive
@@ -711,7 +711,8 @@ export default function CategoriesPage() {
                         ? "1px solid var(--red-border)"
                         : "1px solid var(--border-light)",
                       borderRadius: 16,
-                      padding: 16,
+                      padding: 14,
+                      height: "100%",
                       display: "flex",
                       flexDirection: "column",
                       gap: 12,
@@ -725,29 +726,35 @@ export default function CategoriesPage() {
                         display: "flex",
                         alignItems: "flex-start",
                         justifyContent: "space-between",
-                        gap: 12,
+                        gap: 10,
                       }}
                     >
                       <div
                         style={{
                           display: "flex",
-                          alignItems: "center",
+                          alignItems: "flex-start",
                           gap: 10,
+                          minWidth: 0,
+                          flex: 1,
                         }}
                       >
                         <div
                           className="kpi-icon"
-                          style={{ width: 40, height: 40 }}
+                          style={{ width: 38, height: 38 }}
                         >
                           <MealTimeIcon />
                         </div>
-                        <div>
+                        <div style={{ minWidth: 0, flex: 1 }}>
                           <h4
                             style={{
                               margin: 0,
-                              fontSize: 16,
+                              fontSize: 15.5,
+                              lineHeight: 1.3,
                               fontWeight: 700,
                               color: "var(--text-dark)",
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
                             }}
                           >
                             {mealTime.name}
@@ -755,23 +762,27 @@ export default function CategoriesPage() {
                           <div
                             style={{
                               fontSize: 12.5,
+                              lineHeight: 1.35,
                               color: "var(--red-primary)",
-                              fontWeight: 700,
-                              marginTop: 2,
+                              fontWeight: 600,
+                              marginTop: 3,
+                              whiteSpace: "nowrap",
                             }}
                           >
                             {formatTime12h(mealTime.startTime)} –{" "}
                             {formatTime12h(mealTime.endTime)}
                           </div>
-                          <span
+                          <div
                             style={{
-                              fontSize: 12.5,
+                              fontSize: 12,
+                              lineHeight: 1.35,
                               color: "var(--text-muted)",
                               fontWeight: 500,
+                              marginTop: 2,
                             }}
                           >
                             {dishCount} dish{dishCount === 1 ? "" : "es"} • Click to open
-                          </span>
+                          </div>
                         </div>
                       </div>
 
@@ -792,6 +803,7 @@ export default function CategoriesPage() {
 
                     <div
                       style={{
+                        marginTop: "auto",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "space-between",
@@ -811,12 +823,13 @@ export default function CategoriesPage() {
                       </span>
 
                       <div
-                        style={{ display: "flex", gap: 8 }}
+                        style={{ display: "flex", alignItems: "center", gap: 6 }}
                         onClick={(e) => e.stopPropagation()}
                       >
                         <button
                           type="button"
                           className="btn-outline"
+                          style={{ padding: "6px 10px", fontSize: 12.5 }}
                           onClick={() => startEditMealTime(mealTime)}
                         >
                           Edit
@@ -824,6 +837,7 @@ export default function CategoriesPage() {
                         <button
                           type="button"
                           className="btn-danger-ghost"
+                          style={{ padding: "6px 10px", fontSize: 12.5 }}
                           onClick={() => handleDeleteMealTime(mealTime)}
                         >
                           Delete
@@ -866,9 +880,9 @@ export default function CategoriesPage() {
                 <thead>
                   <tr>
                     <th>Category</th>
-                    <th>Default Meal Times</th>
-                    <th>Status</th>
-                    <th>Actions</th>
+                    <th style={{ minWidth: 290 }}>Default Meal Times</th>
+                    <th style={{ width: 120 }}>Status</th>
+                    <th style={{ width: 170, textAlign: "right" }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -899,13 +913,7 @@ export default function CategoriesPage() {
                         </div>
                       </td>
                       <td>
-                        <div
-                          style={{
-                            display: "flex",
-                            flexWrap: "wrap",
-                            gap: 6,
-                          }}
-                        >
+                        <div className="meal-pill-group">
                           {(category.mealTimes ?? []).map((mtName) => (
                             <span key={mtName} className="badge-red">
                               {mtName}
@@ -928,7 +936,13 @@ export default function CategoriesPage() {
                         </button>
                       </td>
                       <td>
-                        <div style={{ display: "flex", gap: 8 }}>
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "flex-end",
+                            gap: 8,
+                          }}
+                        >
                           <button
                             type="button"
                             className="btn-outline"

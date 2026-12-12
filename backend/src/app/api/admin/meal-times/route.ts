@@ -3,22 +3,26 @@ import { connection, NextRequest, NextResponse } from "next/server";
 import {
   createMealTime,
   deleteMealTime,
-  isMealTimeOpenNow,
   listFoods,
   listMealTimes,
+  parseManualOverride,
   updateMealTime,
 } from "@/lib/admin-store";
+import { buildMealAvailabilityView, getIstClock } from "@/lib/meal-service";
 
 export async function GET() {
   await connection();
   const [mealTimes, foods] = await Promise.all([listMealTimes(), listFoods()]);
+  const istClock = getIstClock();
 
   return NextResponse.json({
-    mealTimes: mealTimes.map((mt) => ({
-      ...mt,
-      isOpenNow: isMealTimeOpenNow(mt),
-      productCount: foods.filter((f) => f.mealTimeIds.includes(mt.id)).length,
-    })),
+    timezone: istClock.timezone,
+    serverTimeIst: istClock.display12h,
+    mealTimes: mealTimes.map((mt) =>
+      buildMealAvailabilityView(mt, {
+        productCount: foods.filter((f) => f.mealTimeIds.includes(mt.id)).length,
+      }),
+    ),
   });
 }
 
@@ -41,8 +45,18 @@ export async function POST(request: NextRequest) {
           : undefined;
     const isActive =
       typeof body.isActive === "boolean" ? body.isActive : true;
+    const manualOverride =
+      body.manualOverride !== undefined || body.manual_override !== undefined
+        ? parseManualOverride(body.manualOverride ?? body.manual_override)
+        : undefined;
 
-    const result = await createMealTime({ name, startTime, endTime, isActive });
+    const result = await createMealTime({
+      name,
+      startTime,
+      endTime,
+      isActive,
+      manualOverride,
+    });
     if (result.error) {
       return NextResponse.json(
         { error: result.error },
@@ -71,6 +85,12 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
+    const hasOverride =
+      body.manualOverride !== undefined || body.manual_override !== undefined;
+    const manualOverride = hasOverride
+      ? parseManualOverride(body.manualOverride ?? body.manual_override)
+      : undefined;
+
     const result = await updateMealTime(id, {
       ...(typeof body.name === "string" ? { name: body.name } : {}),
       ...(typeof body.startTime === "string"
@@ -86,6 +106,7 @@ export async function PATCH(request: NextRequest) {
       ...(typeof body.isActive === "boolean"
         ? { isActive: body.isActive }
         : {}),
+      ...(manualOverride !== undefined ? { manualOverride } : {}),
     });
 
     if (result.error) {

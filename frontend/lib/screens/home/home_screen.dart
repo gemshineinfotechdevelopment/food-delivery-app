@@ -479,41 +479,64 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
-                    vertical: 8,
+                    vertical: 10,
                   ),
                   decoration: BoxDecoration(
                     color: menu.openMealTimes.isNotEmpty
-                        ? AppColors.primarySoft
-                        : AppColors.secondary,
+                        ? AppColors.successSoft
+                        : AppColors.primarySoft,
                     borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
                     border: Border.all(
                       color: menu.openMealTimes.isNotEmpty
-                          ? AppColors.primary.withValues(alpha: 0.28)
-                          : AppColors.border,
+                          ? AppColors.success.withValues(alpha: 0.35)
+                          : AppColors.primary.withValues(alpha: 0.32),
                     ),
                   ),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.schedule_rounded,
-                        size: 16,
-                        color: menu.openMealTimes.isNotEmpty
-                            ? AppColors.primary
-                            : AppColors.textMuted,
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Icon(
+                          Icons.schedule_rounded,
+                          size: 16,
+                          color: menu.openMealTimes.isNotEmpty
+                              ? AppColors.success
+                              : AppColors.primary,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(
-                          menu.servingSummary,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: menu.openMealTimes.isNotEmpty
-                                ? AppColors.primaryDark
-                                : AppColors.textMuted,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              menu.servingSummary,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: menu.openMealTimes.isNotEmpty
+                                    ? AppColors.success
+                                    : AppColors.primaryDark,
+                              ),
+                            ),
+                            if (menu.openMealTimes.isNotEmpty &&
+                                menu.closedMealsNotice != null) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                menu.closedMealsNotice!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ],

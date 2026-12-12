@@ -1,7 +1,5 @@
-import 'dart:convert';
-
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 
 import '../models/category_model.dart';
 import '../models/food_model.dart';
@@ -13,15 +11,40 @@ class MenuCatalogPayload {
     required this.categories,
     required this.mealTimes,
     required this.activeMealTimes,
+    this.serverTimeIst,
   });
 
   final List<FoodModel> products;
   final List<CategoryModel> categories;
   final List<MealTimeSlot> mealTimes;
   final List<MealTimeSlot> activeMealTimes;
+  final String? serverTimeIst;
 }
 
-/// Centralized HTTP client connecting the Flutter app to the Next.js + Supabase backend.
+class MealAvailabilityPayload {
+  const MealAvailabilityPayload({
+    required this.meals,
+    required this.availableMeals,
+    required this.unavailableMeals,
+    required this.serverTimeIst,
+  });
+
+  final List<MealTimeSlot> meals;
+  final List<MealTimeSlot> availableMeals;
+  final List<MealTimeSlot> unavailableMeals;
+  final String serverTimeIst;
+}
+
+class OrderRejectedException implements Exception {
+  const OrderRejectedException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Centralized Dio HTTP client connecting the Flutter app to the Next.js + Supabase backend.
 class ApiService {
   const ApiService._();
 
@@ -40,17 +63,35 @@ class ApiService {
     return 'http://localhost:3000';
   }
 
-  static Future<MenuCatalogPayload> fetchMenuCatalog() async {
-    final uri = Uri.parse('$baseUrl/api/products');
-    final response = await http
-        .get(uri, headers: const {'Accept': 'application/json'})
-        .timeout(const Duration(seconds: 6));
+  static Dio? _customDio;
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('Backend responded with status ${response.statusCode}');
-    }
+  static Dio get client => _customDio ?? _defaultDio;
 
-    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+  static final Dio _defaultDio = Dio(
+    BaseOptions(
+      baseUrl: baseUrl,
+      connectTimeout: const Duration(seconds: 6),
+      receiveTimeout: const Duration(seconds: 6),
+      headers: const {'Accept': 'application/json'},
+    ),
+  );
+
+  @visibleForTesting
+  static void setDioForTesting(Dio? dio) {
+    _customDio = dio;
+  }
+
+  static Future<MenuCatalogPayload> fetchMenuCatalog({
+    bool includeOutOfTime = true,
+  }) async {
+    final response = await client.get<Map<String, dynamic>>(
+      '/api/products',
+      queryParameters: {
+        if (includeOutOfTime) 'include_out_of_time': 'true',
+      },
+    );
+
+    final decoded = response.data ?? const <String, dynamic>{};
 
     final rawProducts = (decoded['products'] as List<dynamic>? ?? const [])
         .whereType<Map<String, dynamic>>()
@@ -78,6 +119,35 @@ class ApiService {
       categories: rawCategories,
       mealTimes: rawMealTimes,
       activeMealTimes: rawActiveMealTimes,
+      serverTimeIst: decoded['serverTimeIst']?.toString(),
+    );
+  }
+
+  static Future<MealAvailabilityPayload> fetchMealAvailability() async {
+    final response =
+        await client.get<Map<String, dynamic>>('/api/meals/availability');
+    final decoded = response.data ?? const <String, dynamic>{};
+
+    final meals = (decoded['meals'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(MealTimeSlot.fromJson)
+        .toList();
+    final availableMeals =
+        (decoded['availableMeals'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(MealTimeSlot.fromJson)
+            .toList();
+    final unavailableMeals =
+        (decoded['unavailableMeals'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(MealTimeSlot.fromJson)
+            .toList();
+
+    return MealAvailabilityPayload(
+      meals: meals,
+      availableMeals: availableMeals,
+      unavailableMeals: unavailableMeals,
+      serverTimeIst: (decoded['serverTimeIst'] ?? '').toString(),
     );
   }
 
@@ -89,25 +159,38 @@ class ApiService {
     required double totalAmount,
     required String paymentMethod,
     required String orderDate,
+    List<Map<String, dynamic>> items = const [],
   }) async {
-    final uri = Uri.parse('$baseUrl/api/orders');
-    await http
-        .post(
-          uri,
+    try {
+      await client.post<Map<String, dynamic>>(
+        '/api/orders',
+        data: {
+          'id': id,
+          'customerName': customerName,
+          'customerPhone': customerPhone,
+          'itemsSummary': itemsSummary,
+          'totalAmount': totalAmount,
+          'paymentMethod': paymentMethod,
+          'orderDate': orderDate,
+          if (items.isNotEmpty) 'items': items,
+        },
+        options: Options(
           headers: const {
             'Content-Type': 'application/json',
             'Accept': 'application/json',
           },
-          body: jsonEncode({
-            'id': id,
-            'customerName': customerName,
-            'customerPhone': customerPhone,
-            'itemsSummary': itemsSummary,
-            'totalAmount': totalAmount,
-            'paymentMethod': paymentMethod,
-            'orderDate': orderDate,
-          }),
-        )
-        .timeout(const Duration(seconds: 6));
+        ),
+      );
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      final data = e.response?.data;
+      if (status != null &&
+          (status == 409 || status == 400) &&
+          data is Map &&
+          data['error'] != null) {
+        throw OrderRejectedException(data['error'].toString());
+      }
+      rethrow;
+    }
   }
 }

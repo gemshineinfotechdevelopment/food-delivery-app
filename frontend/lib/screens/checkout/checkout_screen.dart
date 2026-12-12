@@ -7,6 +7,7 @@ import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../models/address_model.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/menu_provider.dart';
 import '../../widgets/cart/order_summary.dart';
 import '../../widgets/checkout/address_card.dart';
 import '../../widgets/checkout/payment_method_card.dart';
@@ -25,6 +26,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   late TextEditingController _nameController;
   late TextEditingController _phoneController;
   String _paymentMethod = 'Cash on Delivery';
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -112,16 +114,38 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
   }
 
-  void _placeOrder(CartProvider cart) {
+  Future<void> _placeOrder(CartProvider cart, MenuProvider menu) async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final order = cart.placeOrder(
+    for (final item in cart.items) {
+      final unavailableReason = menu.unavailableReasonForFood(item.food);
+      if (unavailableReason != null) {
+        showAppSnackBar(context, '${item.food.name}: $unavailableReason');
+        return;
+      }
+    }
+
+    setState(() => _submitting = true);
+    final result = await cart.submitOrderWithValidation(
       customerName: _nameController.text.trim(),
       customerPhone: _phoneController.text.trim(),
       deliveryAddress: cart.selectedAddress.fullAddress,
       paymentMethod: _paymentMethod,
     );
+    if (!mounted) return;
+    setState(() => _submitting = false);
 
+    if (result.error != null || result.order == null) {
+      await menu.refreshAvailabilityOnly();
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        result.error ?? 'Selected meal is currently unavailable.',
+      );
+      return;
+    }
+
+    final order = result.order!;
     showAppSnackBar(context, 'Order ${order.id} placed successfully!');
     context.go('/orders/${order.id}');
   }
@@ -129,6 +153,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     final cart = context.watch<CartProvider>();
+    final menu = context.watch<MenuProvider>();
+    String? blockedReason;
+    for (final item in cart.items) {
+      final reason = menu.unavailableReasonForFood(item.food);
+      if (reason != null) {
+        blockedReason = '${item.food.name}: $reason';
+        break;
+      }
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -137,9 +170,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ? null
           : BottomActionBar(
               child: CustomAppButton(
-                label: 'Place Order • ₹${cart.totalAmount.toStringAsFixed(2)}',
-                icon: Icons.check_circle_outline_rounded,
-                onPressed: () => _placeOrder(cart),
+                label: _submitting
+                    ? 'Validating Meal Availability...'
+                    : blockedReason != null
+                        ? 'Meal Window Closed'
+                        : 'Place Order • ₹${cart.totalAmount.toStringAsFixed(2)}',
+                icon: blockedReason != null
+                    ? Icons.lock_clock_rounded
+                    : Icons.check_circle_outline_rounded,
+                onPressed: _submitting || blockedReason != null
+                    ? null
+                    : () => _placeOrder(cart, menu),
               ),
             ),
       body: cart.items.isEmpty

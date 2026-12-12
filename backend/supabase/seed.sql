@@ -1,10 +1,17 @@
 -- Seed initial Meal Times, Categories, Products, Orders, and Settings for SpiceCraft Kitchen
 
-INSERT INTO meal_times (id, name, start_time, end_time, is_active) VALUES
-  ('breakfast', 'Breakfast', '08:00', '11:30', TRUE),
-  ('lunch', 'Lunch', '11:30', '15:30', TRUE),
-  ('evening_snacks', 'Evening Snacks', '15:30', '19:00', TRUE),
-  ('dinner', 'Dinner', '19:00', '23:30', TRUE)
+INSERT INTO meal_times (id, name, start_time, end_time, is_active, manual_override) VALUES
+  ('breakfast', 'Breakfast', '07:00', '11:00', TRUE, 'auto'),
+  ('lunch', 'Lunch', '12:00', '16:00', TRUE, 'auto'),
+  ('evening_snacks', 'Evening Snacks', '16:00', '19:00', TRUE, 'auto'),
+  ('dinner', 'Dinner', '19:00', '23:00', TRUE, 'auto')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO meal_timings (id, meal_name, start_time, end_time, is_enabled, manual_override) VALUES
+  ('breakfast', 'Breakfast', '07:00', '11:00', TRUE, 'auto'),
+  ('lunch', 'Lunch', '12:00', '16:00', TRUE, 'auto'),
+  ('evening_snacks', 'Evening Snacks', '16:00', '19:00', TRUE, 'auto'),
+  ('dinner', 'Dinner', '19:00', '23:00', TRUE, 'auto')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO categories (id, name, subtitle, image_url, is_active) VALUES

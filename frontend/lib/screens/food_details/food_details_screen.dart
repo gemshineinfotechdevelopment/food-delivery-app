@@ -7,6 +7,7 @@ import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../models/food_model.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/menu_provider.dart';
 import '../../widgets/common/custom_app_button.dart';
 import '../../widgets/food/quantity_selector.dart';
 import '../../widgets/food/veg_nonveg_indicator.dart';
@@ -76,6 +77,9 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final food = widget.food;
+    final unavailableReason =
+        context.watch<MenuProvider>().unavailableReasonForFood(food);
+    final isOrderable = unavailableReason == null;
     final imageHeight = (MediaQuery.sizeOf(context).height * 0.28).clamp(
       220.0,
       250.0,
@@ -147,9 +151,13 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
             const SizedBox(width: 14),
             Expanded(
               child: CustomAppButton(
-                label: 'Add to Cart • ₹${_totalPrice.toInt()}',
-                icon: Icons.shopping_bag_outlined,
-                onPressed: _addToCart,
+                label: isOrderable
+                    ? 'Add to Cart • ₹${_totalPrice.toInt()}'
+                    : 'Currently Unavailable',
+                icon: isOrderable
+                    ? Icons.shopping_bag_outlined
+                    : Icons.lock_clock_rounded,
+                onPressed: isOrderable ? _addToCart : null,
               ),
             ),
           ],
@@ -228,6 +236,45 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                     fontSize: 20,
                   ),
                   const SizedBox(height: 12),
+                  if (unavailableReason != null) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusMd,
+                        ),
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.schedule_rounded,
+                            size: 16,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              unavailableReason,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primaryDark,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   Text(food.description, style: AppTextStyles.body),
                   const SizedBox(height: 22),
 

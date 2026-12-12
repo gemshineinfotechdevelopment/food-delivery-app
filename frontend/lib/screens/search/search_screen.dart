@@ -211,6 +211,9 @@ class _SearchScreenState extends State<SearchScreen> {
                         separatorBuilder: (_, _) => const SizedBox(height: 12),
                         itemBuilder: (context, index) {
                           final food = results[index];
+                          final isAvailable = menu.isFoodAvailable(food);
+                          final unavailableReason =
+                              menu.unavailableReasonForFood(food);
                           return Selector<CartProvider, int>(
                             selector: (_, cart) =>
                                 cart.getQuantityForFood(food.id),
@@ -220,6 +223,8 @@ class _SearchScreenState extends State<SearchScreen> {
                                 food: food,
                                 width: double.infinity,
                                 quantity: quantity,
+                                isAvailable: isAvailable,
+                                unavailableReason: unavailableReason,
                                 onTap: () {
                                   cart.addRecentSearch(_query);
                                   context.push('/food/${food.id}', extra: food);

@@ -264,7 +264,7 @@ function MealTimeDishesContent() {
                   <th>Dish</th>
                   <th>Category</th>
                   <th>Food Type</th>
-                  <th style={{ textAlign: "center" }}>Meal Times</th>
+                  <th style={{ minWidth: 290 }}>Meal Times</th>
                   <th>Price</th>
                   <th>Availability</th>
                 </tr>
@@ -298,16 +298,8 @@ function MealTimeDishesContent() {
                     <td>
                       <FoodTypeBadge foodType={food.food_type} />
                     </td>
-                    <td style={{ textAlign: "center" }}>
-                      <div
-                        style={{
-                          display: "inline-flex",
-                          flexWrap: "wrap",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          gap: 6,
-                        }}
-                      >
+                    <td>
+                      <div className="meal-pill-group">
                         {(food.mealTimes ?? []).map((mtName) => (
                           <span key={mtName} className="badge-white">
                             {mtName}

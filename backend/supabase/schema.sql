@@ -13,10 +13,27 @@ CREATE TABLE IF NOT EXISTS categories (
 CREATE TABLE IF NOT EXISTS meal_times (
   id VARCHAR(120) PRIMARY KEY,
   name VARCHAR(120) NOT NULL UNIQUE,
-  start_time VARCHAR(5) NOT NULL DEFAULT '08:00',
-  end_time VARCHAR(5) NOT NULL DEFAULT '11:30',
+  start_time VARCHAR(5) NOT NULL DEFAULT '07:00',
+  end_time VARCHAR(5) NOT NULL DEFAULT '11:00',
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  manual_override VARCHAR(20) NOT NULL DEFAULT 'auto' CHECK (
+    manual_override IN ('auto', 'enabled', 'disabled')
+  ),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS meal_timings (
+  id VARCHAR(120) PRIMARY KEY,
+  meal_name VARCHAR(120) NOT NULL UNIQUE,
+  start_time VARCHAR(5) NOT NULL DEFAULT '07:00',
+  end_time VARCHAR(5) NOT NULL DEFAULT '11:00',
+  is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  manual_override VARCHAR(20) NOT NULL DEFAULT 'auto' CHECK (
+    manual_override IN ('auto', 'enabled', 'disabled')
+  ),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS category_meal_times (
@@ -87,6 +104,7 @@ CREATE TABLE IF NOT EXISTS restaurant_settings (
 -- Enable Row Level Security (Next.js server uses service_role key; anon gets public menu read access)
 ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE meal_times ENABLE ROW LEVEL SECURITY;
+ALTER TABLE meal_timings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE category_meal_times ENABLE ROW LEVEL SECURITY;
 ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE product_meal_times ENABLE ROW LEVEL SECURITY;
@@ -100,6 +118,9 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Public read meal_times' AND tablename = 'meal_times') THEN
     CREATE POLICY "Public read meal_times" ON meal_times FOR SELECT USING (true);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Public read meal_timings' AND tablename = 'meal_timings') THEN
+    CREATE POLICY "Public read meal_timings" ON meal_timings FOR SELECT USING (true);
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Public read category_meal_times' AND tablename = 'category_meal_times') THEN
     CREATE POLICY "Public read category_meal_times" ON category_meal_times FOR SELECT USING (true);
@@ -122,6 +143,7 @@ GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO service_role;
 GRANT SELECT ON TABLE
   categories,
   meal_times,
+  meal_timings,
   category_meal_times,
   products,
   product_meal_times,

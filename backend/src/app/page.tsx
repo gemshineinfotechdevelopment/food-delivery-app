@@ -31,6 +31,14 @@ interface OverviewResponse {
   settings: AdminSettings;
 }
 
+const ORDER_STATUS_LABELS: Record<string, string> = {
+  placed: "Order Placed",
+  confirmed: "Confirmed",
+  preparing: "Preparing",
+  outForDelivery: "Out for Delivery",
+  delivered: "Delivered",
+};
+
 export default function DashboardPage() {
   const [data, setData] = useState<OverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -63,7 +71,9 @@ export default function DashboardPage() {
           <div>
             <p className="kpi-label">Total Revenue</p>
             <p className="kpi-value">
-              {loading ? "—" : `₹${data?.metrics.totalRevenue ?? 0}`}
+              {loading
+                ? "—"
+                : `₹${Math.round(data?.metrics.totalRevenue ?? 0).toLocaleString("en-IN")}`}
             </p>
             <p className="kpi-meta">From {data?.metrics.totalOrders ?? 0} orders</p>
           </div>
@@ -140,30 +150,41 @@ export default function DashboardPage() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Order ID</th>
-                  <th>Customer</th>
-                  <th>Items</th>
-                  <th>Total</th>
-                  <th>Status</th>
+                  <th style={{ width: 120 }}>Order ID</th>
+                  <th style={{ minWidth: 185 }}>Customer</th>
+                  <th style={{ minWidth: 260 }}>Items</th>
+                  <th style={{ textAlign: "right", width: 110 }}>Total</th>
+                  <th style={{ textAlign: "right", width: 140 }}>Status</th>
                 </tr>
               </thead>
               <tbody>
                 {(data?.recentOrders ?? []).map((order) => (
                   <tr key={order.id}>
-                    <td>
+                    <td style={{ whiteSpace: "nowrap" }}>
                       <strong>{order.id}</strong>
                     </td>
                     <td>
                       <div className="table-cell-title">{order.customerName}</div>
-                      <div className="table-cell-sub">
+                      <div
+                        className="table-cell-sub"
+                        style={{ whiteSpace: "nowrap" }}
+                      >
                         {order.customerPhone}
                       </div>
                     </td>
-                    <td style={{ maxWidth: 240 }}>{order.itemsSummary}</td>
-                    <td>
-                      <strong>₹{Math.round(order.totalAmount)}</strong>
+                    <td style={{ maxWidth: 420 }}>{order.itemsSummary}</td>
+                    <td
+                      style={{
+                        textAlign: "right",
+                        whiteSpace: "nowrap",
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      <strong>
+                        ₹{Math.round(order.totalAmount).toLocaleString("en-IN")}
+                      </strong>
                     </td>
-                    <td>
+                    <td style={{ textAlign: "right" }}>
                       <span
                         className={
                           order.status === "delivered"
@@ -171,11 +192,7 @@ export default function DashboardPage() {
                             : "badge-solid-red"
                         }
                       >
-                        {order.status === "preparing"
-                          ? "Preparing"
-                          : order.status === "delivered"
-                            ? "Delivered"
-                            : order.status}
+                        {ORDER_STATUS_LABELS[order.status] ?? order.status}
                       </span>
                     </td>
                   </tr>
@@ -209,12 +226,12 @@ export default function DashboardPage() {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Product</th>
-                <th>Category</th>
-                <th>Type</th>
-                <th>Prep Time</th>
-                <th>Price</th>
-                <th>Availability</th>
+                <th style={{ minWidth: 260 }}>Product</th>
+                <th style={{ minWidth: 135 }}>Category</th>
+                <th style={{ width: 115 }}>Type</th>
+                <th style={{ width: 120 }}>Prep Time</th>
+                <th style={{ textAlign: "right", width: 100 }}>Price</th>
+                <th style={{ textAlign: "right", width: 130 }}>Availability</th>
               </tr>
             </thead>
             <tbody>
@@ -244,10 +261,10 @@ export default function DashboardPage() {
                       </div>
                     </div>
                   </td>
-                  <td>
+                  <td style={{ whiteSpace: "nowrap" }}>
                     <span className="badge-red">{food.category}</span>
                   </td>
-                  <td>
+                  <td style={{ whiteSpace: "nowrap" }}>
                     {food.food_type === "veg" || food.isVeg ? (
                       <span className="badge-veg">
                         <span className="diet-symbol diet-symbol-veg">
@@ -264,11 +281,17 @@ export default function DashboardPage() {
                       </span>
                     )}
                   </td>
-                  <td>{food.prepTime}</td>
-                  <td>
+                  <td style={{ whiteSpace: "nowrap" }}>{food.prepTime}</td>
+                  <td
+                    style={{
+                      textAlign: "right",
+                      whiteSpace: "nowrap",
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
                     <strong>₹{food.price}</strong>
                   </td>
-                  <td>
+                  <td style={{ textAlign: "right" }}>
                     <span
                       className={
                         food.isAvailable ? "badge-solid-red" : "badge-white"

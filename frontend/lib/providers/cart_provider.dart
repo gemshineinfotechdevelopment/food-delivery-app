@@ -280,6 +280,53 @@ class CartProvider extends ChangeNotifier {
     return null;
   }
 
+  Future<({OrderModel? order, String? error})> submitOrderWithValidation({
+    required String customerName,
+    required String customerPhone,
+    required String deliveryAddress,
+    required String paymentMethod,
+  }) async {
+    final orderId = 'SC-${10430 + _orders.length}';
+    final itemsPayload = _items
+        .map(
+          (cartItem) => <String, dynamic>{
+            'foodId': cartItem.food.id,
+            'name': cartItem.food.name,
+            'quantity': cartItem.quantity,
+          },
+        )
+        .toList();
+    final itemsSummary = _items
+        .map((item) => '${item.food.name} × ${item.quantity}')
+        .join(', ');
+
+    try {
+      await ApiService.submitOrder(
+        id: orderId,
+        customerName: customerName,
+        customerPhone: customerPhone,
+        itemsSummary: itemsSummary,
+        totalAmount: totalAmount,
+        paymentMethod: paymentMethod,
+        orderDate: 'Just now',
+        items: itemsPayload,
+      );
+    } on OrderRejectedException catch (e) {
+      return (order: null, error: e.message);
+    } catch (_) {
+      // Offline / local fallback: allow local placement if backend is unreachable
+    }
+
+    final order = _recordPlacedOrder(
+      orderId: orderId,
+      customerName: customerName,
+      customerPhone: customerPhone,
+      deliveryAddress: deliveryAddress,
+      paymentMethod: paymentMethod,
+    );
+    return (order: order, error: null);
+  }
+
   OrderModel placeOrder({
     required String customerName,
     required String customerPhone,
@@ -287,6 +334,48 @@ class CartProvider extends ChangeNotifier {
     required String paymentMethod,
   }) {
     final orderId = 'SC-${10430 + _orders.length}';
+    final order = _recordPlacedOrder(
+      orderId: orderId,
+      customerName: customerName,
+      customerPhone: customerPhone,
+      deliveryAddress: deliveryAddress,
+      paymentMethod: paymentMethod,
+    );
+
+    final itemsPayload = order.items
+        .map(
+          (item) => <String, dynamic>{
+            'name': item.name,
+            'quantity': item.quantity,
+          },
+        )
+        .toList();
+    final itemsSummary = order.items
+        .map((item) => '${item.name} × ${item.quantity}')
+        .join(', ');
+
+    // Sync order asynchronously to Next.js + Supabase backend
+    ApiService.submitOrder(
+      id: order.id,
+      customerName: customerName,
+      customerPhone: customerPhone,
+      itemsSummary: itemsSummary,
+      totalAmount: order.totalAmount,
+      paymentMethod: paymentMethod,
+      orderDate: order.orderDate,
+      items: itemsPayload,
+    ).catchError((_) {});
+
+    return order;
+  }
+
+  OrderModel _recordPlacedOrder({
+    required String orderId,
+    required String customerName,
+    required String customerPhone,
+    required String deliveryAddress,
+    required String paymentMethod,
+  }) {
     final order = OrderModel(
       id: orderId,
       items: _items
@@ -314,26 +403,10 @@ class CartProvider extends ChangeNotifier {
       customerPhone: customerPhone,
     );
 
-    final itemsSummary = order.items
-        .map((item) => '${item.name} × ${item.quantity}')
-        .join(', ');
-
     _orders.insert(0, order);
     _items.clear();
     _appliedCoupon = null;
     _persistAndNotify();
-
-    // Sync order asynchronously to Next.js + Supabase backend
-    ApiService.submitOrder(
-      id: order.id,
-      customerName: customerName,
-      customerPhone: customerPhone,
-      itemsSummary: itemsSummary,
-      totalAmount: order.totalAmount,
-      paymentMethod: paymentMethod,
-      orderDate: order.orderDate,
-    ).catchError((_) {});
-
     return order;
   }
 

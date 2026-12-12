@@ -1,13 +1,13 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 
 import {
-  isMealTimeOpenNow,
   listCategories,
   listFoods,
   listMealTimes,
   parseFoodType,
   parseTimeToMinutes,
 } from "@/lib/admin-store";
+import { buildMealAvailabilityView, getIstClock } from "@/lib/meal-service";
 
 export async function GET(request: NextRequest) {
   await connection();
@@ -24,10 +24,12 @@ export async function GET(request: NextRequest) {
 
   const atParam = params.get("at") ?? "";
   const now = new Date();
+  let useLocalWallClock = false;
   if (atParam) {
     const mins = parseTimeToMinutes(atParam);
     if (mins !== null) {
       now.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
+      useLocalWallClock = true;
     }
   }
 
@@ -51,6 +53,7 @@ export async function GET(request: NextRequest) {
       mealTime: mealTime || undefined,
       activeMealTimeOnly: !includeOutOfTime,
       now,
+      useLocalWallClock,
       availableOnly: !includeUnavailable,
       search: search || undefined,
     }),
@@ -59,15 +62,18 @@ export async function GET(request: NextRequest) {
   ]);
 
   const categories = allCategories.filter((c) => c.isActive);
-  const mealTimes = allMealTimes
-    .filter((mt) => mt.isActive)
-    .map((mt) => ({
-      ...mt,
-      isOpenNow: isMealTimeOpenNow(mt, now),
-    }));
-  const activeMealTimes = mealTimes.filter((mt) => mt.isOpenNow);
+  const istClock = getIstClock(now, useLocalWallClock);
+  const mealTimes = allMealTimes.map((mt) =>
+    buildMealAvailabilityView(mt, {
+      now,
+      useLocalWallClock,
+    }),
+  );
+  const activeMealTimes = mealTimes.filter((mt) => mt.is_available_now);
 
   return NextResponse.json({
+    timezone: istClock.timezone,
+    serverTimeIst: istClock.display12h,
     products,
     categories,
     mealTimes,

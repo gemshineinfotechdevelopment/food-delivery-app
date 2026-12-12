@@ -648,7 +648,7 @@ export default function ProductPage() {
               <tr>
                 <th>Product</th>
                 <th>Category</th>
-                <th style={{ textAlign: "center" }}>Meal Time</th>
+                <th style={{ minWidth: 290 }}>Meal Time</th>
                 <th>Food Type</th>
                 <th>Price</th>
                 <th>Status</th>
@@ -695,16 +695,8 @@ export default function ProductPage() {
                   <td>
                     <span className="badge-red">{product.category}</span>
                   </td>
-                  <td style={{ textAlign: "center" }}>
-                    <div
-                      style={{
-                        display: "inline-flex",
-                        flexWrap: "wrap",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 6,
-                      }}
-                    >
+                  <td>
+                    <div className="meal-pill-group">
                       {(product.mealTimes ?? []).map((mt) => (
                         <span key={mt} className="badge-white">
                           {mt}

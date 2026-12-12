@@ -10,7 +10,7 @@ import 'providers/menu_provider.dart';
 import 'services/session_store.dart';
 
 void main() {
-  runApp(const FoodDeliveryApp());
+  runApp(const FoodDeliveryApp(enablePolling: true));
 }
 
 class FoodDeliveryApp extends StatefulWidget {
@@ -18,10 +18,14 @@ class FoodDeliveryApp extends StatefulWidget {
     super.key,
     this.sessionStore,
     this.enforceMealTime = true,
+    this.enablePolling = false,
+    this.nowProvider,
   });
 
   final SessionStore? sessionStore;
   final bool enforceMealTime;
+  final bool enablePolling;
+  final DateTime Function()? nowProvider;
 
   @override
   State<FoodDeliveryApp> createState() => _FoodDeliveryAppState();
@@ -38,7 +42,9 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp> {
     _cartProvider = CartProvider(sessionStore: widget.sessionStore);
     _menuProvider = MenuProvider(
       autoLoad: widget.enforceMealTime,
+      enablePolling: widget.enablePolling,
       enforceMealTime: widget.enforceMealTime,
+      nowProvider: widget.nowProvider,
     );
     _router = AppRoutes.createRouter(_cartProvider);
   }

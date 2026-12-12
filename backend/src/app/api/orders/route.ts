@@ -1,6 +1,15 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 
-import { createOrder, listOrders } from "@/lib/admin-store";
+import {
+  createOrder,
+  listFoods,
+  listMealTimes,
+  listOrders,
+} from "@/lib/admin-store";
+import {
+  validateOrderMealAvailability,
+  type OrderItemInput,
+} from "@/lib/meal-service";
 
 export async function GET(request: NextRequest) {
   await connection();
@@ -30,6 +39,9 @@ export async function POST(request: NextRequest) {
     const id = typeof body.id === "string" ? body.id.trim() : undefined;
     const orderDate =
       typeof body.orderDate === "string" ? body.orderDate.trim() : undefined;
+    const items = Array.isArray(body.items)
+      ? (body.items as OrderItemInput[])
+      : undefined;
 
     if (
       !customerName ||
@@ -44,6 +56,27 @@ export async function POST(request: NextRequest) {
             "customerName, customerPhone, itemsSummary, and valid totalAmount are required.",
         },
         { status: 400 },
+      );
+    }
+
+    // Never trust customer-side availability: validate meal availability dynamically in Asia/Kolkata
+    const [foods, mealTimes] = await Promise.all([
+      listFoods(),
+      listMealTimes(),
+    ]);
+    const validation = validateOrderMealAvailability({
+      items,
+      itemsSummary,
+      foods,
+      mealTimes,
+    });
+    if (!validation.ok) {
+      return NextResponse.json(
+        {
+          error: validation.error,
+          blockedItems: validation.blockedItems,
+        },
+        { status: 409 },
       );
     }
 

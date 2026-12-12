@@ -7,6 +7,7 @@ import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../data/dummy_food_data.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/menu_provider.dart';
 import '../../widgets/cart/cart_item_card.dart';
 import '../../widgets/cart/coupon_card.dart';
 import '../../widgets/cart/order_summary.dart';
@@ -43,6 +44,15 @@ class _CartScreenState extends State<CartScreen> {
   @override
   Widget build(BuildContext context) {
     final cart = context.watch<CartProvider>();
+    final menu = context.watch<MenuProvider>();
+    String? blockedCartReason;
+    for (final item in cart.items) {
+      final reason = menu.unavailableReasonForFood(item.food);
+      if (reason != null) {
+        blockedCartReason = '${item.food.name}: $reason';
+        break;
+      }
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -90,9 +100,15 @@ class _CartScreenState extends State<CartScreen> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: CustomAppButton(
-                      label: 'Proceed to Checkout',
-                      icon: Icons.arrow_forward_rounded,
-                      onPressed: () => context.push('/checkout'),
+                      label: blockedCartReason == null
+                          ? 'Proceed to Checkout'
+                          : 'Unavailable Item in Cart',
+                      icon: blockedCartReason == null
+                          ? Icons.arrow_forward_rounded
+                          : Icons.lock_clock_rounded,
+                      onPressed: blockedCartReason == null
+                          ? () => context.push('/checkout')
+                          : null,
                     ),
                   ),
                 ],
@@ -109,6 +125,49 @@ class _CartScreenState extends State<CartScreen> {
             )
           : CustomScrollView(
               slivers: [
+                if (blockedCartReason != null)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppDimensions.lg,
+                        AppDimensions.lg,
+                        AppDimensions.lg,
+                        0,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.primarySoft,
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.radiusMd,
+                          ),
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.schedule_rounded,
+                              size: 18,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                blockedCartReason,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryDark,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(
                     AppDimensions.lg,

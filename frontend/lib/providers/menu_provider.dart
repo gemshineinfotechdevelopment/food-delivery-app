@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/dummy_category_data.dart';
@@ -7,42 +9,71 @@ import '../models/food_model.dart';
 import '../models/meal_time_model.dart';
 import '../services/api_service.dart';
 
-/// Holds live menu, categories, and meal times synced from the backend/Supabase,
-/// falling back cleanly to local seed data if the server is offline.
+/// Holds live menu, categories, and automatic IST meal availability
+/// synced via Dio from the backend/Supabase without needing an app restart.
 class MenuProvider extends ChangeNotifier {
   MenuProvider({
     bool autoLoad = true,
+    bool enablePolling = false,
     this.enforceMealTime = true,
+    this.nowProvider,
   }) {
     if (autoLoad) {
       refreshMenu();
     }
+    if (enablePolling) {
+      _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        refreshAvailabilityOnly();
+      });
+    }
   }
 
   final bool enforceMealTime;
+  final DateTime Function()? nowProvider;
+  Timer? _refreshTimer;
 
   List<CategoryModel> _categories = List.of(DummyCategoryData.categories);
   List<FoodModel> _foods = List.of(DummyFoodData.foods);
   List<MealTimeSlot> _mealTimes = List.of(MealTimeCatalog.slots);
-  List<MealTimeSlot> _activeMealTimes = const [];
+  String? _serverTimeIst;
   bool _isLoading = false;
   bool _isBackendConnected = false;
 
   List<CategoryModel> get categories => _categories;
+  List<FoodModel> get allFoods => _foods;
   List<MealTimeSlot> get mealTimes => _mealTimes;
+  String? get serverTimeIst => _serverTimeIst;
   bool get isLoading => _isLoading;
   bool get isBackendConnected => _isBackendConnected;
+
+  DateTime get _currentTime =>
+      nowProvider != null ? nowProvider!() : MealTimeSlot.currentIstTime();
+
+  bool isFoodAvailable(FoodModel food) {
+    if (!enforceMealTime) return true;
+    return MealTimeCatalog.isAnyMealTimeOpen(
+      food.mealTimeIds,
+      categoryId: food.categoryId,
+      catalog: _mealTimes,
+      now: _currentTime,
+    );
+  }
+
+  String? unavailableReasonForFood(FoodModel food) {
+    if (!enforceMealTime) return null;
+    return MealTimeCatalog.unavailableReasonFor(
+      food.mealTimeIds,
+      categoryId: food.categoryId,
+      catalog: _mealTimes,
+      now: _currentTime,
+    );
+  }
 
   List<FoodModel> get activeFoods {
     if (!enforceMealTime) {
       return _foods;
     }
-    if (_isBackendConnected) {
-      // /api/products already filters by live meal time windows from the backend/Supabase
-      return _foods;
-    }
-    final now = DateTime.now();
-    return _foods.where((f) => f.isAvailableNow(now)).toList(growable: false);
+    return _foods.where(isFoodAvailable).toList(growable: false);
   }
 
   List<FoodModel> get popularFoods =>
@@ -55,21 +86,31 @@ class MenuProvider extends ChangeNotifier {
       activeFoods.where((f) => f.isRecommended).toList(growable: false);
 
   List<MealTimeSlot> get openMealTimes {
-    if (_isBackendConnected) {
-      return _activeMealTimes;
-    }
-    return _mealTimes.where((m) => m.isOpenAt()).toList(growable: false);
+    final now = _currentTime;
+    return _mealTimes.where((m) => m.isOpenAt(now)).toList(growable: false);
+  }
+
+  List<MealTimeSlot> get closedMealTimes {
+    final now = _currentTime;
+    return _mealTimes.where((m) => !m.isOpenAt(now)).toList(growable: false);
   }
 
   String get servingSummary {
     final open = openMealTimes;
     if (open.isEmpty) {
-      final firstSlot = _mealTimes.isNotEmpty ? _mealTimes.first : null;
-      return firstSlot != null
-          ? 'Kitchen Closed • ${firstSlot.name} opens at ${firstSlot.formattedWindow.split('–').first.trim()}'
-          : 'Kitchen Closed right now';
+      final firstClosed =
+          closedMealTimes.isNotEmpty ? closedMealTimes.first : null;
+      return firstClosed?.closedMessage() ?? 'Kitchen is currently closed';
     }
     return 'Now Serving: ${open.map((s) => '${s.name} (${s.formattedWindow})').join(' • ')}';
+  }
+
+  String? get closedMealsNotice {
+    final closed = closedMealTimes
+        .where((m) => m.id == 'breakfast' || m.id == 'lunch' || m.id == 'dinner')
+        .toList();
+    if (closed.isEmpty) return null;
+    return closed.first.closedMessage();
   }
 
   FoodModel? findFoodById(String id) {
@@ -95,11 +136,13 @@ class MenuProvider extends ChangeNotifier {
     FoodType? foodType,
     String category = 'All',
     String query = '',
+    bool includeClosed = false,
   }) {
     final normalizedCategory = category.trim().toLowerCase();
     final normalizedQuery = query.trim().toLowerCase();
+    final source = includeClosed ? _foods : activeFoods;
 
-    return activeFoods.where((food) {
+    return source.where((food) {
       if (foodType != null && food.foodType != foodType) return false;
       if (normalizedCategory.isNotEmpty && normalizedCategory != 'all') {
         final matchesCategory =
@@ -118,32 +161,63 @@ class MenuProvider extends ChangeNotifier {
     }).toList();
   }
 
-  List<FoodModel> searchFoods(String query, {FoodType? foodType}) {
+  List<FoodModel> searchFoods(
+    String query, {
+    FoodType? foodType,
+    bool includeClosed = true,
+  }) {
     final normalized = query.trim();
     if (normalized.isEmpty) return const [];
-    return filterFoods(foodType: foodType, query: normalized);
+    return filterFoods(
+      foodType: foodType,
+      query: normalized,
+      includeClosed: includeClosed,
+    );
+  }
+
+  Future<void> refreshAvailabilityOnly() async {
+    try {
+      final availability = await ApiService.fetchMealAvailability();
+      if (availability.meals.isNotEmpty) {
+        _mealTimes = availability.meals;
+      }
+      _serverTimeIst = availability.serverTimeIst;
+      _isBackendConnected = true;
+      notifyListeners();
+    } catch (_) {
+      // Re-evaluate local IST clock even if backend is offline
+      notifyListeners();
+    }
   }
 
   Future<void> refreshMenu() async {
     _isLoading = true;
     notifyListeners();
     try {
-      final payload = await ApiService.fetchMenuCatalog();
+      final payload = await ApiService.fetchMenuCatalog(includeOutOfTime: true);
       if (payload.categories.isNotEmpty) {
         _categories = payload.categories;
       }
-      _foods = payload.products;
+      if (payload.products.isNotEmpty) {
+        _foods = payload.products;
+      }
       if (payload.mealTimes.isNotEmpty) {
         _mealTimes = payload.mealTimes;
       }
-      _activeMealTimes = payload.activeMealTimes;
+      _serverTimeIst = payload.serverTimeIst;
       _isBackendConnected = true;
     } catch (_) {
-      // Keep local fallback when backend server is unreachable
+      // Keep local IST fallback when backend server is unreachable
       _isBackendConnected = false;
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
   }
 }

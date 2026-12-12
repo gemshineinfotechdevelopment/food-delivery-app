@@ -9,11 +9,21 @@ import type {
   AdminOrderSummary,
   AdminSettings,
   FoodType,
+  MealManualOverride,
   OrderStatus,
   SalesReportData,
   TopSellingDish,
 } from "./admin-types";
+import {
+  formatTime12h,
+  isMealTimeOpenAt,
+  parseManualOverride,
+  parseTimeToMinutes,
+  validateScheduleWindow,
+} from "./meal-service";
 import { getSupabaseServerClient, isSupabaseConfigured } from "./supabase";
+
+export { formatTime12h, parseManualOverride, parseTimeToMinutes };
 
 export function parseFoodType(value: unknown): FoodType | null {
   if (typeof value !== "string") return null;
@@ -28,10 +38,10 @@ const DEFAULT_MEAL_TIME_WINDOWS: Record<
   string,
   { startTime: string; endTime: string }
 > = {
-  breakfast: { startTime: "08:00", endTime: "11:30" },
-  lunch: { startTime: "11:30", endTime: "15:30" },
-  evening_snacks: { startTime: "15:30", endTime: "19:00" },
-  dinner: { startTime: "19:00", endTime: "23:30" },
+  breakfast: { startTime: "07:00", endTime: "11:00" },
+  lunch: { startTime: "12:00", endTime: "16:00" },
+  evening_snacks: { startTime: "16:00", endTime: "19:00" },
+  dinner: { startTime: "19:00", endTime: "23:00" },
 };
 
 const DEFAULT_CATEGORY_MEAL_TIMES: Record<string, string[]> = {
@@ -48,37 +58,21 @@ const DEFAULT_CATEGORY_MEAL_TIMES: Record<string, string[]> = {
   beverages: ["breakfast", "lunch", "evening_snacks", "dinner"],
 };
 
-export function parseTimeToMinutes(value: unknown): number | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(trimmed);
-  if (!match) return null;
-  return Number.parseInt(match[1], 10) * 60 + Number.parseInt(match[2], 10);
-}
-
-export function formatTime12h(value: string): string {
-  const mins = parseTimeToMinutes(value);
-  if (mins === null) return value;
-  const hour24 = Math.floor(mins / 60);
-  const minute = mins % 60;
-  const period = hour24 >= 12 ? "PM" : "AM";
-  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return `${hour12}:${String(minute).padStart(2, "0")} ${period}`;
-}
-
 export function isMealTimeOpenNow(
-  mealTime: Pick<AdminMealTime, "startTime" | "endTime" | "isActive">,
+  mealTime: Pick<AdminMealTime, "startTime" | "endTime" | "isActive"> & {
+    manualOverride?: MealManualOverride;
+  },
   now: Date = new Date(),
+  useLocalWallClock = false,
 ): boolean {
-  if (!mealTime.isActive) return false;
-  const start = parseTimeToMinutes(mealTime.startTime);
-  const end = parseTimeToMinutes(mealTime.endTime);
-  if (start === null || end === null || start === end) return false;
-  const current = now.getHours() * 60 + now.getMinutes();
-  if (start < end) {
-    return current >= start && current < end;
-  }
-  return current >= start || current < end;
+  return isMealTimeOpenAt(
+    {
+      ...mealTime,
+      manualOverride: mealTime.manualOverride ?? "auto",
+    },
+    now,
+    useLocalWallClock,
+  );
 }
 
 const INITIAL_DATABASE: AdminDatabase = {
@@ -198,34 +192,42 @@ const INITIAL_DATABASE: AdminDatabase = {
     {
       id: "breakfast",
       name: "Breakfast",
-      startTime: "08:00",
-      endTime: "11:30",
+      startTime: "07:00",
+      endTime: "11:00",
       isActive: true,
+      manualOverride: "auto",
       createdAt: "2026-12-01T08:00:00.000Z",
+      updatedAt: "2026-12-01T08:00:00.000Z",
     },
     {
       id: "lunch",
       name: "Lunch",
-      startTime: "11:30",
-      endTime: "15:30",
+      startTime: "12:00",
+      endTime: "16:00",
       isActive: true,
+      manualOverride: "auto",
       createdAt: "2026-12-01T08:05:00.000Z",
+      updatedAt: "2026-12-01T08:05:00.000Z",
     },
     {
       id: "dinner",
       name: "Dinner",
       startTime: "19:00",
-      endTime: "23:30",
+      endTime: "23:00",
       isActive: true,
+      manualOverride: "auto",
       createdAt: "2026-12-01T08:10:00.000Z",
+      updatedAt: "2026-12-01T08:10:00.000Z",
     },
     {
       id: "evening_snacks",
       name: "Evening Snacks",
-      startTime: "15:30",
+      startTime: "16:00",
       endTime: "19:00",
       isActive: true,
+      manualOverride: "auto",
       createdAt: "2026-12-01T08:15:00.000Z",
+      updatedAt: "2026-12-01T08:15:00.000Z",
     },
   ],
   foods: [
@@ -683,7 +685,12 @@ function normalizeFoodItem(
   };
 }
 
-function normalizeMealTime(raw: Partial<AdminMealTime>): AdminMealTime {
+function normalizeMealTime(
+  raw: Partial<AdminMealTime> & {
+    manual_override?: string;
+    updated_at?: string;
+  },
+): AdminMealTime {
   const id =
     typeof raw.id === "string" && raw.id.trim()
       ? raw.id.trim()
@@ -694,7 +701,7 @@ function normalizeMealTime(raw: Partial<AdminMealTime>): AdminMealTime {
       : "Meal Time";
   const key = slugifyCategory(id) || slugifyCategory(name);
   const fallbackWindow = DEFAULT_MEAL_TIME_WINDOWS[id] ??
-    DEFAULT_MEAL_TIME_WINDOWS[key] ?? { startTime: "08:00", endTime: "23:00" };
+    DEFAULT_MEAL_TIME_WINDOWS[key] ?? { startTime: "07:00", endTime: "23:00" };
   const startTime =
     parseTimeToMinutes(raw.startTime) !== null
       ? raw.startTime!.trim()
@@ -703,17 +710,30 @@ function normalizeMealTime(raw: Partial<AdminMealTime>): AdminMealTime {
     parseTimeToMinutes(raw.endTime) !== null
       ? raw.endTime!.trim()
       : fallbackWindow.endTime;
+  const isActive = typeof raw.isActive === "boolean" ? raw.isActive : true;
+  const manualOverride = parseManualOverride(
+    raw.manualOverride ?? raw.manual_override,
+    isActive ? "auto" : "disabled",
+  );
+  const createdAt =
+    typeof raw.createdAt === "string"
+      ? raw.createdAt
+      : new Date().toISOString();
 
   return {
     id,
     name,
     startTime,
     endTime,
-    isActive: typeof raw.isActive === "boolean" ? raw.isActive : true,
-    createdAt:
-      typeof raw.createdAt === "string"
-        ? raw.createdAt
-        : new Date().toISOString(),
+    isActive,
+    manualOverride,
+    createdAt,
+    updatedAt:
+      typeof raw.updatedAt === "string"
+        ? raw.updatedAt
+        : typeof raw.updated_at === "string"
+          ? raw.updated_at
+          : createdAt,
   };
 }
 
@@ -830,7 +850,23 @@ async function seedSupabaseIfEmpty(): Promise<void> {
       start_time: mt.startTime,
       end_time: mt.endTime,
       is_active: mt.isActive,
+      manual_override: mt.manualOverride,
       created_at: mt.createdAt,
+      updated_at: mt.updatedAt,
+    })),
+    { onConflict: "id" },
+  );
+
+  await supabase.from("meal_timings").upsert(
+    seedSource.mealTimes.map((mt) => ({
+      id: mt.id,
+      meal_name: mt.name,
+      start_time: mt.startTime,
+      end_time: mt.endTime,
+      is_enabled: mt.isActive,
+      manual_override: mt.manualOverride,
+      created_at: mt.createdAt,
+      updated_at: mt.updatedAt,
     })),
     { onConflict: "id" },
   );
@@ -970,10 +1006,14 @@ async function readDb(): Promise<AdminDatabase> {
       normalizeMealTime({
         id: String(row.id),
         name: String(row.name),
-        startTime: String(row.start_time ?? "08:00"),
-        endTime: String(row.end_time ?? "11:30"),
+        startTime: String(row.start_time ?? "07:00"),
+        endTime: String(row.end_time ?? "11:00"),
         isActive: Boolean(row.is_active),
+        manualOverride: parseManualOverride(row.manual_override, "auto"),
         createdAt: String(row.created_at ?? new Date().toISOString()),
+        updatedAt: String(
+          row.updated_at ?? row.created_at ?? new Date().toISOString(),
+        ),
       }),
     );
 
@@ -1359,6 +1399,7 @@ export async function createMealTime(input: {
   startTime?: string;
   endTime?: string;
   isActive?: boolean;
+  manualOverride?: MealManualOverride;
 }): Promise<{ mealTime?: AdminMealTime; error?: string; status?: number }> {
   const db = await readDb();
   const trimmedName = input.name.trim();
@@ -1366,15 +1407,15 @@ export async function createMealTime(input: {
     return { error: "Meal time name is required.", status: 400 };
   }
 
-  const startTime = (input.startTime ?? "08:00").trim();
-  const endTime = (input.endTime ?? "11:30").trim();
-  const startMins = parseTimeToMinutes(startTime);
-  const endMins = parseTimeToMinutes(endTime);
-  if (startMins === null || endMins === null || startMins === endMins) {
-    return {
-      error: "Please enter valid and distinct start and end times (HH:MM).",
-      status: 400,
-    };
+  const startTime = (input.startTime ?? "07:00").trim();
+  const endTime = (input.endTime ?? "11:00").trim();
+  const validation = validateScheduleWindow(
+    startTime,
+    endTime,
+    db.mealTimes,
+  );
+  if (validation.error) {
+    return { error: validation.error, status: validation.status ?? 400 };
   }
 
   const duplicate = db.mealTimes.some(
@@ -1387,14 +1428,21 @@ export async function createMealTime(input: {
     };
   }
 
+  const nowIso = new Date().toISOString();
   const slug = slugifyCategory(trimmedName);
+  const isActive = input.isActive ?? true;
+  const manualOverride =
+    input.manualOverride ?? (isActive ? "auto" : "disabled");
+
   const mealTime: AdminMealTime = {
     id: `${slug || "meal_time"}_${Date.now()}`,
     name: trimmedName,
     startTime,
     endTime,
-    isActive: input.isActive ?? true,
-    createdAt: new Date().toISOString(),
+    isActive,
+    manualOverride,
+    createdAt: nowIso,
+    updatedAt: nowIso,
   };
 
   const supabase = (await isSupabaseSchemaReady())
@@ -1407,11 +1455,26 @@ export async function createMealTime(input: {
       start_time: mealTime.startTime,
       end_time: mealTime.endTime,
       is_active: mealTime.isActive,
+      manual_override: mealTime.manualOverride,
       created_at: mealTime.createdAt,
+      updated_at: mealTime.updatedAt,
     });
     if (error) {
       return { error: error.message, status: 500 };
     }
+    await supabase.from("meal_timings").upsert(
+      {
+        id: mealTime.id,
+        meal_name: mealTime.name,
+        start_time: mealTime.startTime,
+        end_time: mealTime.endTime,
+        is_enabled: mealTime.isActive,
+        manual_override: mealTime.manualOverride,
+        created_at: mealTime.createdAt,
+        updated_at: mealTime.updatedAt,
+      },
+      { onConflict: "id" },
+    );
     return { mealTime };
   }
 
@@ -1427,6 +1490,7 @@ export async function updateMealTime(
     startTime?: string;
     endTime?: string;
     isActive?: boolean;
+    manualOverride?: MealManualOverride;
   },
 ): Promise<{ mealTime?: AdminMealTime; error?: string; status?: number }> {
   const db = await readDb();
@@ -1446,13 +1510,20 @@ export async function updateMealTime(
     patch.startTime !== undefined ? patch.startTime.trim() : existing.startTime;
   const nextEndTime =
     patch.endTime !== undefined ? patch.endTime.trim() : existing.endTime;
-  const startMins = parseTimeToMinutes(nextStartTime);
-  const endMins = parseTimeToMinutes(nextEndTime);
-  if (startMins === null || endMins === null || startMins === endMins) {
-    return {
-      error: "Please enter valid and distinct start and end times (HH:MM).",
-      status: 400,
-    };
+
+  const scheduleChanged =
+    patch.startTime !== undefined || patch.endTime !== undefined;
+  if (scheduleChanged) {
+    const validation = validateScheduleWindow(
+      nextStartTime,
+      nextEndTime,
+      db.mealTimes,
+      id,
+      true,
+    );
+    if (validation.error) {
+      return { error: validation.error, status: validation.status ?? 400 };
+    }
   }
 
   const duplicate = db.mealTimes.some(
@@ -1465,13 +1536,25 @@ export async function updateMealTime(
     };
   }
 
+  const nextIsActive =
+    typeof patch.isActive === "boolean" ? patch.isActive : existing.isActive;
+  const nextManualOverride: MealManualOverride =
+    patch.manualOverride !== undefined
+      ? patch.manualOverride
+      : typeof patch.isActive === "boolean"
+        ? patch.isActive
+          ? "auto"
+          : "disabled"
+        : existing.manualOverride;
+
   const updated: AdminMealTime = {
     ...existing,
     name: nextName,
     startTime: nextStartTime,
     endTime: nextEndTime,
-    isActive:
-      typeof patch.isActive === "boolean" ? patch.isActive : existing.isActive,
+    isActive: nextIsActive,
+    manualOverride: nextManualOverride,
+    updatedAt: new Date().toISOString(),
   };
 
   const supabase = (await isSupabaseSchemaReady())
@@ -1485,11 +1568,26 @@ export async function updateMealTime(
         start_time: updated.startTime,
         end_time: updated.endTime,
         is_active: updated.isActive,
+        manual_override: updated.manualOverride,
+        updated_at: updated.updatedAt,
       })
       .eq("id", id);
     if (error) {
       return { error: error.message, status: 500 };
     }
+    await supabase.from("meal_timings").upsert(
+      {
+        id: updated.id,
+        meal_name: updated.name,
+        start_time: updated.startTime,
+        end_time: updated.endTime,
+        is_enabled: updated.isActive,
+        manual_override: updated.manualOverride,
+        created_at: updated.createdAt,
+        updated_at: updated.updatedAt,
+      },
+      { onConflict: "id" },
+    );
     return { mealTime: updated };
   }
 
@@ -1575,6 +1673,7 @@ export interface FoodFilterOptions {
   mealTime?: string;
   activeMealTimeOnly?: boolean;
   now?: Date;
+  useLocalWallClock?: boolean;
   availableOnly?: boolean;
   search?: string;
 }
@@ -1591,7 +1690,13 @@ export async function listFoods(
   const openMealTimeIds = filters?.activeMealTimeOnly
     ? new Set(
         db.mealTimes
-          .filter((mt) => isMealTimeOpenNow(mt, filters.now))
+          .filter((mt) =>
+            isMealTimeOpenNow(
+              mt,
+              filters.now,
+              Boolean(filters.useLocalWallClock),
+            ),
+          )
           .map((mt) => mt.id),
       )
     : null;

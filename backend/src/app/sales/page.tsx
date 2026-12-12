@@ -234,7 +234,10 @@ export default function SalesPage() {
         </div>
 
         <div className="toolbar">
-          <div className="toolbar-filters">
+          <div
+            className="toolbar-filters"
+            style={{ width: "100%", justifyContent: "space-between" }}
+          >
             <input
               type="search"
               className="input"
@@ -244,42 +247,51 @@ export default function SalesPage() {
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              style={{ maxWidth: 320 }}
+              style={{ flex: "1 1 320px", minWidth: 260, maxWidth: "none" }}
             />
-            <select
-              className="select"
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: 10,
               }}
-              style={{ maxWidth: 190 }}
-              aria-label="Filter by status"
             >
-              <option value="all">All Statuses</option>
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <select
-              className="select"
-              value={paymentFilter}
-              onChange={(e) => {
-                setPaymentFilter(e.target.value);
-                setPage(1);
-              }}
-              style={{ maxWidth: 220 }}
-              aria-label="Filter by payment method"
-            >
-              <option value="all">All Payment Methods</option>
-              {paymentMethods.map((method) => (
-                <option key={method} value={method}>
-                  {method}
-                </option>
-              ))}
-            </select>
+              <select
+                className="select"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+                style={{ width: 175, flex: "0 0 auto" }}
+                aria-label="Filter by status"
+              >
+                <option value="all">All Statuses</option>
+                {STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="select"
+                value={paymentFilter}
+                onChange={(e) => {
+                  setPaymentFilter(e.target.value);
+                  setPage(1);
+                }}
+                style={{ width: 215, flex: "0 0 auto" }}
+                aria-label="Filter by payment method"
+              >
+                <option value="all">All Payment Methods</option>
+                {paymentMethods.map((method) => (
+                  <option key={method} value={method}>
+                    {method}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
@@ -287,28 +299,31 @@ export default function SalesPage() {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Order ID</th>
-                <th>Customer</th>
-                <th>Items Ordered</th>
-                <th>Payment</th>
-                <th>Date</th>
-                <th>Amount</th>
-                <th>Status</th>
+                <th style={{ width: 110 }}>Order ID</th>
+                <th style={{ minWidth: 165 }}>Customer</th>
+                <th style={{ minWidth: 220 }}>Items Ordered</th>
+                <th style={{ minWidth: 175 }}>Payment</th>
+                <th style={{ minWidth: 165 }}>Date</th>
+                <th style={{ textAlign: "right", width: 115 }}>Amount</th>
+                <th style={{ textAlign: "right", width: 175 }}>Status</th>
               </tr>
             </thead>
             <tbody>
               {paginatedOrders.map((order) => (
                 <tr key={order.id}>
-                  <td>
+                  <td style={{ whiteSpace: "nowrap" }}>
                     <strong>{order.id}</strong>
                   </td>
                   <td>
                     <div className="table-cell-title">{order.customerName}</div>
-                    <div className="table-cell-sub">
+                    <div
+                      className="table-cell-sub"
+                      style={{ whiteSpace: "nowrap" }}
+                    >
                       {order.customerPhone}
                     </div>
                   </td>
-                  <td style={{ maxWidth: 260 }}>{order.itemsSummary}</td>
+                  <td style={{ maxWidth: 280 }}>{order.itemsSummary}</td>
                   <td>
                     <span className="badge-white">{order.paymentMethod}</span>
                   </td>
@@ -317,7 +332,13 @@ export default function SalesPage() {
                   >
                     {order.orderDate}
                   </td>
-                  <td>
+                  <td
+                    style={{
+                      textAlign: "right",
+                      whiteSpace: "nowrap",
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
                     <strong>₹{order.totalAmount.toFixed(2)}</strong>
                   </td>
                   <td>
@@ -332,7 +353,9 @@ export default function SalesPage() {
                         )
                       }
                       style={{
-                        minWidth: 150,
+                        width: 160,
+                        marginLeft: "auto",
+                        display: "block",
                         padding: "6px 10px",
                         fontSize: 12.5,
                       }}

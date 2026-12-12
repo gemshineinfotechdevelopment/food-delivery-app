@@ -19,6 +19,7 @@ class FoodCard extends StatelessWidget {
     required this.onIncrement,
     required this.onDecrement,
     this.width,
+    this.isAvailable = true,
   });
 
   final FoodModel food;
@@ -28,6 +29,7 @@ class FoodCard extends StatelessWidget {
   final VoidCallback onIncrement;
   final VoidCallback onDecrement;
   final double? width;
+  final bool isAvailable;
 
   static const double defaultWidth = 304;
 
@@ -141,13 +143,16 @@ class FoodCard extends StatelessWidget {
                           price: food.price,
                           originalPrice: food.originalPrice,
                         ),
-                        AddToCartButton(
-                          quantity: quantity,
-                          onAdd: onAdd,
-                          onIncrement: onIncrement,
-                          onDecrement: onDecrement,
-                          compact: true,
-                        ),
+                        if (isAvailable)
+                          AddToCartButton(
+                            quantity: quantity,
+                            onAdd: onAdd,
+                            onIncrement: onIncrement,
+                            onDecrement: onDecrement,
+                            compact: true,
+                          )
+                        else
+                          const _ClosedMealBadge(),
                       ],
                     ),
                   ],
@@ -172,6 +177,8 @@ class BestSellerCard extends StatelessWidget {
     required this.onIncrement,
     required this.onDecrement,
     this.width = 272,
+    this.isAvailable = true,
+    this.unavailableReason,
   });
 
   final FoodModel food;
@@ -181,6 +188,8 @@ class BestSellerCard extends StatelessWidget {
   final VoidCallback onIncrement;
   final VoidCallback onDecrement;
   final double? width;
+  final bool isAvailable;
+  final String? unavailableReason;
 
   static const double defaultWidth = 304;
 
@@ -257,15 +266,31 @@ class BestSellerCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      AddToCartButton(
-                        quantity: quantity,
-                        onAdd: onAdd,
-                        onIncrement: onIncrement,
-                        onDecrement: onDecrement,
-                        compact: true,
-                      ),
+                      if (isAvailable)
+                        AddToCartButton(
+                          quantity: quantity,
+                          onAdd: onAdd,
+                          onIncrement: onIncrement,
+                          onDecrement: onDecrement,
+                          compact: true,
+                        )
+                      else
+                        const _ClosedMealBadge(),
                     ],
                   ),
+                  if (!isAvailable && unavailableReason != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      unavailableReason!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.nonVegRed,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -286,6 +311,7 @@ class RecommendedFoodCard extends StatelessWidget {
     required this.onAdd,
     required this.onIncrement,
     required this.onDecrement,
+    this.isAvailable = true,
   });
 
   final FoodModel food;
@@ -294,6 +320,7 @@ class RecommendedFoodCard extends StatelessWidget {
   final VoidCallback onAdd;
   final VoidCallback onIncrement;
   final VoidCallback onDecrement;
+  final bool isAvailable;
 
   @override
   Widget build(BuildContext context) {
@@ -370,13 +397,16 @@ class RecommendedFoodCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         PriceWidget(price: food.price, fontSize: 14.5),
-                        AddToCartButton(
-                          quantity: quantity,
-                          onAdd: onAdd,
-                          onIncrement: onIncrement,
-                          onDecrement: onDecrement,
-                          compact: true,
-                        ),
+                        if (isAvailable)
+                          AddToCartButton(
+                            quantity: quantity,
+                            onAdd: onAdd,
+                            onIncrement: onIncrement,
+                            onDecrement: onDecrement,
+                            compact: true,
+                          )
+                        else
+                          const _ClosedMealBadge(),
                       ],
                     ),
                   ],
@@ -384,6 +414,30 @@ class RecommendedFoodCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ClosedMealBadge extends StatelessWidget {
+  const _ClosedMealBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.primarySoft,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+      ),
+      child: const Text(
+        'Closed',
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: AppColors.primaryDark,
         ),
       ),
     );

@@ -26,7 +26,9 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(const FoodDeliveryApp());
+    await tester.pumpWidget(
+      FoodDeliveryApp(nowProvider: () => DateTime(2026, 12, 12, 19, 30)),
+    );
     await tester.pumpAndSettle();
 
     // App opens on LoginScreen and blocks Home content until authenticated
@@ -69,7 +71,9 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(const FoodDeliveryApp());
+    await tester.pumpWidget(
+      FoodDeliveryApp(nowProvider: () => DateTime(2026, 12, 12, 19, 30)),
+    );
     await tester.pumpAndSettle();
     await _loginWithMobile(tester);
 
@@ -186,7 +190,9 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(const FoodDeliveryApp());
+    await tester.pumpWidget(
+      FoodDeliveryApp(nowProvider: () => DateTime(2026, 12, 12, 19, 30)),
+    );
     await tester.pumpAndSettle();
     await _loginWithMobile(tester, mobile: '9123456789');
 
@@ -388,11 +394,11 @@ void main() {
     // Switch to Veg + South Indian -> Idly & Dosa
     await tester.tap(find.text('Veg').first);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('South Indian'),
-      -120,
-      scrollable: horizontalCatScroll.first,
-    );
+    tester
+        .state<ScrollableState>(horizontalCatScroll.first)
+        .position
+        .jumpTo(0);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('South Indian').first);
     await tester.pumpAndSettle();
     expect(find.text('South Indian • Veg (2)'), findsOneWidget);
@@ -415,7 +421,9 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(const FoodDeliveryApp());
+    await tester.pumpWidget(
+      FoodDeliveryApp(nowProvider: () => DateTime(2026, 12, 12, 19, 30)),
+    );
     await tester.pumpAndSettle();
     await _loginWithMobile(tester);
 

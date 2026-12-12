@@ -18,7 +18,13 @@ void main() {
       final store = InMemorySessionStore();
 
       // 1. Initial load requires login
-      await tester.pumpWidget(FoodDeliveryApp(key: UniqueKey(), sessionStore: store));
+      await tester.pumpWidget(
+        FoodDeliveryApp(
+          key: UniqueKey(),
+          sessionStore: store,
+          nowProvider: () => DateTime(2026, 12, 12, 19, 30),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Sign in with mobile'), findsOneWidget);
 
@@ -48,7 +54,13 @@ void main() {
       await tester.pumpAndSettle();
 
       // 2. Simulate full page reload with a new FoodDeliveryApp instance using same store
-      await tester.pumpWidget(FoodDeliveryApp(key: UniqueKey(), sessionStore: store));
+      await tester.pumpWidget(
+        FoodDeliveryApp(
+          key: UniqueKey(),
+          sessionStore: store,
+          nowProvider: () => DateTime(2026, 12, 12, 19, 30),
+        ),
+      );
       await tester.pumpAndSettle();
 
       // User stays logged in on Home (does NOT redirect to login) and FloatingCartBar persists
