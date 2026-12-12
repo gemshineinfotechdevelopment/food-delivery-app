@@ -4,13 +4,13 @@ import { getSettings, updateSettings } from "@/lib/admin-store";
 
 export async function GET() {
   await connection();
-  return NextResponse.json({ settings: getSettings() });
+  return NextResponse.json({ settings: await getSettings() });
 }
 
 export async function PUT(request: NextRequest) {
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    const updated = updateSettings({
+    const updated = await updateSettings({
       ...(typeof body.restaurantName === "string"
         ? { restaurantName: body.restaurantName.trim() }
         : {}),

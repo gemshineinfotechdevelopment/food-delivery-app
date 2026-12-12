@@ -6,10 +6,9 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../data/dummy_category_data.dart';
-import '../../data/dummy_food_data.dart';
 import '../../models/category_model.dart';
-import '../../models/meal_time_model.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/menu_provider.dart';
 import '../../widgets/cart/cart_item_card.dart';
 import '../../widgets/common/custom_empty_state.dart';
 import '../../widgets/home/category_card.dart';
@@ -72,8 +71,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const categories = DummyCategoryData.categories;
-    final filteredFoods = DummyFoodData.filterFoods(
+    final menu = context.watch<MenuProvider>();
+    final categories = menu.categories;
+    final filteredFoods = menu.filterFoods(
       foodType: _selectedFoodType,
       category: _selectedCategory,
     );
@@ -154,7 +154,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: Text(
-              MealTimeCatalog.currentServingSummary(),
+              menu.servingSummary,
               style: AppTextStyles.caption.copyWith(
                 color: AppColors.primary,
                 fontWeight: FontWeight.w700,
@@ -167,7 +167,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     icon: Icons.no_meals_rounded,
                     title: 'No $typeLabel items in $_selectedCategory right now',
                     subtitle:
-                        '${MealTimeCatalog.currentServingSummary()}. Dishes outside current meal hours are hidden.',
+                        '${menu.servingSummary}. Dishes outside current meal hours are hidden.',
                     actionLabel: 'Show All Products',
                     onAction: () {
                       setState(() {

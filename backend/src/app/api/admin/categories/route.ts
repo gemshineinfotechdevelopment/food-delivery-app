@@ -9,7 +9,7 @@ import {
 
 export async function GET() {
   await connection();
-  return NextResponse.json({ categories: listCategories() });
+  return NextResponse.json({ categories: await listCategories() });
 }
 
 export async function POST(request: NextRequest) {
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
       ? body.mealTimes.filter((v): v is string => typeof v === "string")
       : undefined;
 
-    const created = createCategory({
+    const created = await createCategory({
       name,
       subtitle: subtitle || "Freshly curated dishes",
       imageUrl:
@@ -79,7 +79,7 @@ export async function PATCH(request: NextRequest) {
       ? body.mealTimes.filter((v): v is string => typeof v === "string")
       : undefined;
 
-    const updated = updateCategory(id, {
+    const updated = await updateCategory(id, {
       ...(typeof body.name === "string" ? { name: body.name } : {}),
       ...(typeof body.subtitle === "string" ? { subtitle: body.subtitle } : {}),
       ...(typeof body.imageUrl === "string" ? { imageUrl: body.imageUrl } : {}),
@@ -111,7 +111,7 @@ export async function DELETE(request: NextRequest) {
       { status: 400 },
     );
   }
-  const removed = deleteCategory(id);
+  const removed = await deleteCategory(id);
   if (!removed) {
     return NextResponse.json({ error: "Category not found." }, { status: 404 });
   }

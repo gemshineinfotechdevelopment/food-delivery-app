@@ -8,6 +8,7 @@ import '../models/address_model.dart';
 import '../models/cart_item_model.dart';
 import '../models/food_model.dart';
 import '../models/order_model.dart';
+import '../services/api_service.dart';
 import '../services/cart_service.dart';
 import '../services/session_store.dart';
 
@@ -313,10 +314,26 @@ class CartProvider extends ChangeNotifier {
       customerPhone: customerPhone,
     );
 
+    final itemsSummary = order.items
+        .map((item) => '${item.name} × ${item.quantity}')
+        .join(', ');
+
     _orders.insert(0, order);
     _items.clear();
     _appliedCoupon = null;
     _persistAndNotify();
+
+    // Sync order asynchronously to Next.js + Supabase backend
+    ApiService.submitOrder(
+      id: order.id,
+      customerName: customerName,
+      customerPhone: customerPhone,
+      itemsSummary: itemsSummary,
+      totalAmount: order.totalAmount,
+      paymentMethod: paymentMethod,
+      orderDate: order.orderDate,
+    ).catchError((_) {});
+
     return order;
   }
 

@@ -13,7 +13,7 @@ const ALLOWED_STATUSES = new Set<OrderStatus>([
 
 export async function GET() {
   await connection();
-  return NextResponse.json(getSalesReportData());
+  return NextResponse.json(await getSalesReportData());
 }
 
 export async function PATCH(request: NextRequest) {
@@ -30,14 +30,14 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const updated = updateOrderStatus(id, status as OrderStatus);
+    const updated = await updateOrderStatus(id, status as OrderStatus);
     if (!updated) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
     }
 
     return NextResponse.json({
       order: updated,
-      report: getSalesReportData(),
+      report: await getSalesReportData(),
     });
   } catch {
     return NextResponse.json(

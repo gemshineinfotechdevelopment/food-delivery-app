@@ -8,6 +8,33 @@ class MealTimeSlot {
     this.isActive = true,
   });
 
+  factory MealTimeSlot.fromJson(Map<String, dynamic> json) {
+    return MealTimeSlot(
+      id: (json['id'] ?? '').toString(),
+      name: (json['name'] ?? '').toString(),
+      startMinutes:
+          _parseHhMm((json['startTime'] ?? json['start_time'] ?? '08:00').toString()) ??
+          8 * 60,
+      endMinutes:
+          _parseHhMm((json['endTime'] ?? json['end_time'] ?? '23:30').toString()) ??
+          23 * 60 + 30,
+      isActive: json['isActive'] is bool
+          ? json['isActive'] as bool
+          : (json['is_active'] is bool ? json['is_active'] as bool : true),
+    );
+  }
+
+  static int? _parseHhMm(String value) {
+    final parts = value.trim().split(':');
+    if (parts.length != 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    return h * 60 + m;
+  }
+
   final String id;
   final String name;
   final int startMinutes;

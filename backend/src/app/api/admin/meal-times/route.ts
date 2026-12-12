@@ -11,8 +11,7 @@ import {
 
 export async function GET() {
   await connection();
-  const mealTimes = listMealTimes();
-  const foods = listFoods();
+  const [mealTimes, foods] = await Promise.all([listMealTimes(), listFoods()]);
 
   return NextResponse.json({
     mealTimes: mealTimes.map((mt) => ({
@@ -43,7 +42,7 @@ export async function POST(request: NextRequest) {
     const isActive =
       typeof body.isActive === "boolean" ? body.isActive : true;
 
-    const result = createMealTime({ name, startTime, endTime, isActive });
+    const result = await createMealTime({ name, startTime, endTime, isActive });
     if (result.error) {
       return NextResponse.json(
         { error: result.error },
@@ -72,7 +71,7 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const result = updateMealTime(id, {
+    const result = await updateMealTime(id, {
       ...(typeof body.name === "string" ? { name: body.name } : {}),
       ...(typeof body.startTime === "string"
         ? { startTime: body.startTime }
@@ -116,7 +115,7 @@ export async function DELETE(request: NextRequest) {
       { status: 400 },
     );
   }
-  const removed = deleteMealTime(id);
+  const removed = await deleteMealTime(id);
   if (!removed) {
     return NextResponse.json(
       { error: "Meal time not found." },

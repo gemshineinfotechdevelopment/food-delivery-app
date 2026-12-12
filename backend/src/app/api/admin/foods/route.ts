@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const foods = listFoods({
+  const foods = await listFoods({
     categoryId: categoryId || undefined,
     category: category || undefined,
     foodType: foodTypeFilter ?? undefined,
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const resolvedCategory = resolveCategoryRef({
+    const resolvedCategory = await resolveCategoryRef({
       categoryId: rawCategoryId,
       category: rawCategoryName,
     });
@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
       (Array.isArray(body.meal_time_ids) && body.meal_time_ids.length > 0) ||
       (Array.isArray(body.mealTimes) && body.mealTimes.length > 0);
 
-    const resolvedMealTimes = resolveMealTimeRefs({
+    const resolvedMealTimes = await resolveMealTimeRefs({
       mealTimeIds: hasExplicitMealTimes
         ? Array.isArray(body.mealTimeIds)
           ? body.mealTimeIds
@@ -120,7 +120,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const created = createFood({
+    const created = await createFood({
       name,
       description:
         description || "Freshly prepared by SpiceCraft Kitchen chefs.",
@@ -221,7 +221,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     if ("category_id" in body || "categoryId" in body || "category" in body) {
-      const resolvedCategory = resolveCategoryRef({
+      const resolvedCategory = await resolveCategoryRef({
         categoryId:
           typeof body.category_id === "string"
             ? body.category_id
@@ -244,7 +244,7 @@ export async function PATCH(request: NextRequest) {
       "meal_time_ids" in body ||
       "mealTimes" in body
     ) {
-      const resolvedMealTimes = resolveMealTimeRefs({
+      const resolvedMealTimes = await resolveMealTimeRefs({
         mealTimeIds: Array.isArray(body.mealTimeIds)
           ? body.mealTimeIds
           : Array.isArray(body.meal_time_ids)
@@ -289,7 +289,7 @@ export async function PATCH(request: NextRequest) {
       patch.isRecommended = body.isRecommended;
     }
 
-    const updated = updateFood(id, patch);
+    const updated = await updateFood(id, patch);
     if (!updated) {
       return NextResponse.json(
         { error: "Food item not found." },
@@ -316,7 +316,7 @@ export async function DELETE(request: NextRequest) {
       { status: 400 },
     );
   }
-  const removed = deleteFood(id);
+  const removed = await deleteFood(id);
   if (!removed) {
     return NextResponse.json(
       { error: "Food item not found." },

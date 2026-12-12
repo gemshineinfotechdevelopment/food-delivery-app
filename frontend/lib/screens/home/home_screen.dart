@@ -5,13 +5,12 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
-import '../../data/dummy_category_data.dart';
 import '../../data/dummy_food_data.dart';
 import '../../models/address_model.dart';
 import '../../models/category_model.dart';
 import '../../models/food_model.dart';
-import '../../models/meal_time_model.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/menu_provider.dart';
 import '../../widgets/cart/cart_item_card.dart';
 import '../../widgets/cart/coupon_card.dart';
 import '../../widgets/checkout/address_card.dart';
@@ -332,9 +331,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final popular = _filterAndSortFoods(DummyFoodData.popularFoods);
-    final bestSellers = _filterAndSortFoods(DummyFoodData.bestSellerFoods);
-    final recommended = _filterAndSortFoods(DummyFoodData.recommendedFoods);
+    final menu = context.watch<MenuProvider>();
+    final popular = _filterAndSortFoods(menu.popularFoods);
+    final bestSellers = _filterAndSortFoods(menu.bestSellerFoods);
+    final recommended = _filterAndSortFoods(menu.recommendedFoods);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -398,11 +398,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
             // Scrollable Home Content
             Expanded(
-              child: CustomScrollView(
-                controller: _scrollController,
-                scrollCacheExtent: const ScrollCacheExtent.pixels(0),
-                physics: const BouncingScrollPhysics(),
-                slivers: [
+              child: RefreshIndicator(
+                color: AppColors.primary,
+                onRefresh: menu.refreshMenu,
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(0),
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  slivers: [
                   const SliverToBoxAdapter(child: SizedBox(height: 14)),
 
             if (_sortOption != HomeSortOption.recommended)
@@ -477,12 +482,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: MealTimeCatalog.activeSlotsAt().isNotEmpty
+                    color: menu.openMealTimes.isNotEmpty
                         ? AppColors.primarySoft
                         : AppColors.secondary,
                     borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
                     border: Border.all(
-                      color: MealTimeCatalog.activeSlotsAt().isNotEmpty
+                      color: menu.openMealTimes.isNotEmpty
                           ? AppColors.primary.withValues(alpha: 0.28)
                           : AppColors.border,
                     ),
@@ -492,20 +497,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       Icon(
                         Icons.schedule_rounded,
                         size: 16,
-                        color: MealTimeCatalog.activeSlotsAt().isNotEmpty
+                        color: menu.openMealTimes.isNotEmpty
                             ? AppColors.primary
                             : AppColors.textMuted,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          MealTimeCatalog.currentServingSummary(),
+                          menu.servingSummary,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: MealTimeCatalog.activeSlotsAt().isNotEmpty
+                            color: menu.openMealTimes.isNotEmpty
                                 ? AppColors.primaryDark
                                 : AppColors.textMuted,
                           ),
@@ -520,7 +525,7 @@ class _HomeScreenState extends State<HomeScreen> {
             // 4. Food Categories (independent categories + product-level Veg/Non-Veg filter)
             SliverToBoxAdapter(
               child: CategoryList(
-                categories: DummyCategoryData.categories,
+                categories: menu.categories,
                 selectedFoodType: _selectedFoodType,
                 onFoodTypeTap: (foodType) {
                   if (_selectedFoodType == foodType) return;
@@ -711,7 +716,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          MealTimeCatalog.currentServingSummary(),
+                          menu.servingSummary,
                           textAlign: TextAlign.center,
                           style: AppTextStyles.bodyMuted,
                         ),
@@ -764,7 +769,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
 
             const SliverToBoxAdapter(child: SizedBox(height: 28)),
-                ],
+                  ],
+                ),
               ),
             ),
             const FloatingCartBar(),

@@ -7,6 +7,7 @@ import '../../models/category_model.dart';
 import '../../models/food_model.dart';
 import '../../models/order_model.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/menu_provider.dart';
 import '../../screens/auth/login_screen.dart';
 import '../../screens/cart/cart_screen.dart';
 import '../../screens/categories/categories_screen.dart';
@@ -102,9 +103,12 @@ class AppRoutes {
           path: '/food/:id',
           builder: (context, state) {
             final extra = state.extra;
+            final id = state.pathParameters['id'] ?? '';
+            final menuProvider = context.read<MenuProvider>();
             final food = extra is FoodModel
                 ? extra
-                : DummyFoodData.findById(state.pathParameters['id'] ?? '') ??
+                : menuProvider.findFoodById(id) ??
+                    DummyFoodData.findById(id) ??
                     DummyFoodData.foods.first;
             return FoodDetailsScreen(food: food);
           },

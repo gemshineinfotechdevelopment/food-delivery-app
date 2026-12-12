@@ -241,7 +241,7 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(const FoodDeliveryApp());
+    await tester.pumpWidget(const FoodDeliveryApp(enforceMealTime: false));
     await tester.pumpAndSettle();
     await _loginWithMobile(tester);
 
@@ -289,7 +289,7 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(const FoodDeliveryApp());
+    await tester.pumpWidget(const FoodDeliveryApp(enforceMealTime: false));
     await tester.pumpAndSettle();
     await _loginWithMobile(tester);
 

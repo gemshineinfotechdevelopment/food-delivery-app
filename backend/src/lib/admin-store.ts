@@ -13,6 +13,7 @@ import type {
   SalesReportData,
   TopSellingDish,
 } from "./admin-types";
+import { getSupabaseServerClient, isSupabaseConfigured } from "./supabase";
 
 export function parseFoodType(value: unknown): FoodType | null {
   if (typeof value !== "string") return null;
@@ -570,6 +571,36 @@ function slugifyCategory(value: string): string {
     .replace(/^_|_$/g, "");
 }
 
+function resolveMealTimeList(
+  ids: unknown[] | undefined,
+  names: unknown[] | undefined,
+  catalog: AdminMealTime[],
+): AdminMealTime[] {
+  const result: AdminMealTime[] = [];
+  const seen = new Set<string>();
+
+  for (const rawId of ids ?? []) {
+    if (typeof rawId !== "string") continue;
+    const match = catalog.find((mt) => mt.id === rawId.trim());
+    if (match && !seen.has(match.id)) {
+      seen.add(match.id);
+      result.push(match);
+    }
+  }
+
+  for (const rawName of names ?? []) {
+    if (typeof rawName !== "string") continue;
+    const normalized = rawName.trim().toLowerCase();
+    const match = catalog.find((mt) => mt.name.toLowerCase() === normalized);
+    if (match && !seen.has(match.id)) {
+      seen.add(match.id);
+      result.push(match);
+    }
+  }
+
+  return result;
+}
+
 function normalizeFoodItem(
   raw: Partial<AdminFoodItem> & { categoryId?: string },
   categories: AdminCategory[],
@@ -595,7 +626,8 @@ function normalizeFoodItem(
     );
 
   const categoryId =
-    matchedCategory?.id ?? (rawCategoryId || slugifyCategory(rawCategoryName) || "general");
+    matchedCategory?.id ??
+    (rawCategoryId || slugifyCategory(rawCategoryName) || "general");
   const categoryName = matchedCategory?.name ?? (rawCategoryName || "General");
 
   const resolvedMealTimes = resolveMealTimeList(
@@ -636,7 +668,10 @@ function normalizeFoodItem(
       typeof raw.prepTime === "string" && raw.prepTime.trim()
         ? raw.prepTime.trim()
         : "20 mins",
-    badge: typeof raw.badge === "string" && raw.badge.trim() ? raw.badge.trim() : undefined,
+    badge:
+      typeof raw.badge === "string" && raw.badge.trim()
+        ? raw.badge.trim()
+        : undefined,
     isAvailable: typeof raw.isAvailable === "boolean" ? raw.isAvailable : true,
     isPopular: Boolean(raw.isPopular),
     isBestSeller: Boolean(raw.isBestSeller),
@@ -648,44 +683,18 @@ function normalizeFoodItem(
   };
 }
 
-function resolveMealTimeList(
-  ids: unknown[] | undefined,
-  names: unknown[] | undefined,
-  catalog: AdminMealTime[],
-): AdminMealTime[] {
-  const result: AdminMealTime[] = [];
-  const seen = new Set<string>();
-
-  for (const rawId of ids ?? []) {
-    if (typeof rawId !== "string") continue;
-    const match = catalog.find((mt) => mt.id === rawId.trim());
-    if (match && !seen.has(match.id)) {
-      seen.add(match.id);
-      result.push(match);
-    }
-  }
-
-  for (const rawName of names ?? []) {
-    if (typeof rawName !== "string") continue;
-    const normalized = rawName.trim().toLowerCase();
-    const match = catalog.find((mt) => mt.name.toLowerCase() === normalized);
-    if (match && !seen.has(match.id)) {
-      seen.add(match.id);
-      result.push(match);
-    }
-  }
-
-  return result;
-}
-
 function normalizeMealTime(raw: Partial<AdminMealTime>): AdminMealTime {
-  const id = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : `mt_${Date.now()}`;
-  const name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "Meal Time";
+  const id =
+    typeof raw.id === "string" && raw.id.trim()
+      ? raw.id.trim()
+      : `mt_${Date.now()}`;
+  const name =
+    typeof raw.name === "string" && raw.name.trim()
+      ? raw.name.trim()
+      : "Meal Time";
   const key = slugifyCategory(id) || slugifyCategory(name);
-  const fallbackWindow =
-    DEFAULT_MEAL_TIME_WINDOWS[id] ??
-    DEFAULT_MEAL_TIME_WINDOWS[key] ??
-    { startTime: "08:00", endTime: "23:00" };
+  const fallbackWindow = DEFAULT_MEAL_TIME_WINDOWS[id] ??
+    DEFAULT_MEAL_TIME_WINDOWS[key] ?? { startTime: "08:00", endTime: "23:00" };
   const startTime =
     parseTimeToMinutes(raw.startTime) !== null
       ? raw.startTime!.trim()
@@ -702,7 +711,9 @@ function normalizeMealTime(raw: Partial<AdminMealTime>): AdminMealTime {
     endTime,
     isActive: typeof raw.isActive === "boolean" ? raw.isActive : true,
     createdAt:
-      typeof raw.createdAt === "string" ? raw.createdAt : new Date().toISOString(),
+      typeof raw.createdAt === "string"
+        ? raw.createdAt
+        : new Date().toISOString(),
   };
 }
 
@@ -710,18 +721,22 @@ function normalizeCategory(
   raw: Partial<AdminCategory>,
   mealTimesCatalog: AdminMealTime[],
 ): AdminCategory {
-  const id = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : `cat_${Date.now()}`;
-  const name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "General";
+  const id =
+    typeof raw.id === "string" && raw.id.trim()
+      ? raw.id.trim()
+      : `cat_${Date.now()}`;
+  const name =
+    typeof raw.name === "string" && raw.name.trim()
+      ? raw.name.trim()
+      : "General";
   const slug = slugifyCategory(name);
   const resolved = resolveMealTimeList(
     Array.isArray(raw.mealTimeIds) ? raw.mealTimeIds : undefined,
     Array.isArray(raw.mealTimes) ? raw.mealTimes : undefined,
     mealTimesCatalog,
   );
-  const fallbackIds =
-    DEFAULT_CATEGORY_MEAL_TIMES[id] ??
-    DEFAULT_CATEGORY_MEAL_TIMES[slug] ??
-    ["lunch", "dinner"];
+  const fallbackIds = DEFAULT_CATEGORY_MEAL_TIMES[id] ??
+    DEFAULT_CATEGORY_MEAL_TIMES[slug] ?? ["lunch", "dinner"];
   const fallbackResolved = resolveMealTimeList(
     fallbackIds,
     undefined,
@@ -743,11 +758,13 @@ function normalizeCategory(
     mealTimes: finalMealTimes.map((mt) => mt.name),
     isActive: typeof raw.isActive === "boolean" ? raw.isActive : true,
     createdAt:
-      typeof raw.createdAt === "string" ? raw.createdAt : new Date().toISOString(),
+      typeof raw.createdAt === "string"
+        ? raw.createdAt
+        : new Date().toISOString(),
   };
 }
 
-function readDb(): AdminDatabase {
+function readLocalDb(): AdminDatabase {
   try {
     if (!fs.existsSync(DATA_FILE)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -783,7 +800,7 @@ function readDb(): AdminDatabase {
   }
 }
 
-function writeDb(nextDb: AdminDatabase): void {
+function writeLocalDb(nextDb: AdminDatabase): void {
   memoryFallback = nextDb;
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -793,8 +810,329 @@ function writeDb(nextDb: AdminDatabase): void {
   }
 }
 
-export function getOverviewData() {
-  const db = readDb();
+async function seedSupabaseIfEmpty(): Promise<void> {
+  const supabase = getSupabaseServerClient();
+  if (!supabase) return;
+
+  const [mtRes, catRes] = await Promise.all([
+    supabase.from("meal_times").select("id").limit(1),
+    supabase.from("categories").select("id").limit(1),
+  ]);
+  if (mtRes.error || catRes.error) return;
+  if ((mtRes.data?.length ?? 0) > 0 || (catRes.data?.length ?? 0) > 0) return;
+
+  const seedSource = readLocalDb();
+
+  await supabase.from("meal_times").upsert(
+    seedSource.mealTimes.map((mt) => ({
+      id: mt.id,
+      name: mt.name,
+      start_time: mt.startTime,
+      end_time: mt.endTime,
+      is_active: mt.isActive,
+      created_at: mt.createdAt,
+    })),
+    { onConflict: "id" },
+  );
+
+  await supabase.from("categories").upsert(
+    seedSource.categories.map((c) => ({
+      id: c.id,
+      name: c.name,
+      subtitle: c.subtitle,
+      image_url: c.imageUrl,
+      is_active: c.isActive,
+      created_at: c.createdAt,
+    })),
+    { onConflict: "id" },
+  );
+
+  const catLinks = seedSource.categories.flatMap((c) =>
+    c.mealTimeIds.map((mtId) => ({ category_id: c.id, meal_time_id: mtId })),
+  );
+  if (catLinks.length > 0) {
+    await supabase
+      .from("category_meal_times")
+      .upsert(catLinks, { onConflict: "category_id,meal_time_id" });
+  }
+
+  await supabase.from("products").upsert(
+    seedSource.foods.map((f) => ({
+      id: f.id,
+      name: f.name,
+      description: f.description,
+      price: f.price,
+      original_price: f.originalPrice ?? null,
+      rating: f.rating,
+      category_id: f.category_id,
+      food_type: f.food_type,
+      image_url: f.imageUrl,
+      prep_time: f.prepTime,
+      badge: f.badge ?? null,
+      is_available: f.isAvailable,
+      is_popular: f.isPopular,
+      is_best_seller: f.isBestSeller,
+      is_recommended: f.isRecommended,
+      created_at: f.createdAt,
+    })),
+    { onConflict: "id" },
+  );
+
+  const prodLinks = seedSource.foods.flatMap((f) =>
+    f.mealTimeIds.map((mtId) => ({ product_id: f.id, meal_time_id: mtId })),
+  );
+  if (prodLinks.length > 0) {
+    await supabase
+      .from("product_meal_times")
+      .upsert(prodLinks, { onConflict: "product_id,meal_time_id" });
+  }
+
+  await supabase.from("orders").upsert(
+    seedSource.orders.map((o) => ({
+      id: o.id,
+      customer_name: o.customerName,
+      customer_phone: o.customerPhone,
+      items_summary: o.itemsSummary,
+      total_amount: o.totalAmount,
+      status: o.status,
+      payment_method: o.paymentMethod,
+      order_date: o.orderDate,
+    })),
+    { onConflict: "id" },
+  );
+
+  await supabase.from("restaurant_settings").upsert(
+    {
+      id: "default",
+      restaurant_name: seedSource.settings.restaurantName,
+      tagline: seedSource.settings.tagline,
+      support_phone: seedSource.settings.supportPhone,
+      support_email: seedSource.settings.supportEmail,
+      about: seedSource.settings.about,
+      delivery_time: seedSource.settings.deliveryTime,
+      free_delivery_min_order: seedSource.settings.freeDeliveryMinOrder,
+      delivery_fee: seedSource.settings.deliveryFee,
+      tax_percent: seedSource.settings.taxPercent,
+      accepting_orders: seedSource.settings.acceptingOrders,
+      auto_confirm_orders: seedSource.settings.autoConfirmOrders,
+      show_unavailable_items: seedSource.settings.showUnavailableItems,
+    },
+    { onConflict: "id" },
+  );
+}
+
+async function readDb(): Promise<AdminDatabase> {
+  const supabase = getSupabaseServerClient();
+  if (!supabase) {
+    return readLocalDb();
+  }
+
+  try {
+    await seedSupabaseIfEmpty();
+
+    const [
+      mealRes,
+      catRes,
+      catLinksRes,
+      prodRes,
+      prodLinksRes,
+      ordersRes,
+      settingsRes,
+    ] = await Promise.all([
+      supabase.from("meal_times").select("*").order("created_at", { ascending: true }),
+      supabase.from("categories").select("*").order("created_at", { ascending: true }),
+      supabase.from("category_meal_times").select("*"),
+      supabase.from("products").select("*").order("created_at", { ascending: false }),
+      supabase.from("product_meal_times").select("*"),
+      supabase.from("orders").select("*").order("created_at", { ascending: false }),
+      supabase.from("restaurant_settings").select("*").eq("id", "default").maybeSingle(),
+    ]);
+
+    if (
+      mealRes.error ||
+      catRes.error ||
+      prodRes.error ||
+      ordersRes.error ||
+      settingsRes.error
+    ) {
+      console.error(
+        "[Supabase] Falling back to local store:",
+        mealRes.error?.message ||
+          catRes.error?.message ||
+          prodRes.error?.message ||
+          ordersRes.error?.message ||
+          settingsRes.error?.message,
+      );
+      return readLocalDb();
+    }
+
+    const mealTimes: AdminMealTime[] = (mealRes.data ?? []).map((row) =>
+      normalizeMealTime({
+        id: String(row.id),
+        name: String(row.name),
+        startTime: String(row.start_time ?? "08:00"),
+        endTime: String(row.end_time ?? "11:30"),
+        isActive: Boolean(row.is_active),
+        createdAt: String(row.created_at ?? new Date().toISOString()),
+      }),
+    );
+
+    const catMealMap = new Map<string, string[]>();
+    for (const link of catLinksRes.data ?? []) {
+      const list = catMealMap.get(String(link.category_id)) ?? [];
+      list.push(String(link.meal_time_id));
+      catMealMap.set(String(link.category_id), list);
+    }
+
+    const categories: AdminCategory[] = (catRes.data ?? []).map((row) =>
+      normalizeCategory(
+        {
+          id: String(row.id),
+          name: String(row.name),
+          subtitle: String(row.subtitle ?? ""),
+          imageUrl: String(row.image_url ?? ""),
+          mealTimeIds: catMealMap.get(String(row.id)) ?? [],
+          isActive: Boolean(row.is_active),
+          createdAt: String(row.created_at ?? new Date().toISOString()),
+        },
+        mealTimes,
+      ),
+    );
+
+    const prodMealMap = new Map<string, string[]>();
+    for (const link of prodLinksRes.data ?? []) {
+      const list = prodMealMap.get(String(link.product_id)) ?? [];
+      list.push(String(link.meal_time_id));
+      prodMealMap.set(String(link.product_id), list);
+    }
+
+    const foods: AdminFoodItem[] = (prodRes.data ?? []).map((row) =>
+      normalizeFoodItem(
+        {
+          id: String(row.id),
+          name: String(row.name),
+          description: String(row.description ?? ""),
+          price: Number(row.price ?? 100),
+          originalPrice:
+            row.original_price !== null && row.original_price !== undefined
+              ? Number(row.original_price)
+              : undefined,
+          rating: Number(row.rating ?? 4.8),
+          category_id: String(row.category_id ?? ""),
+          food_type: parseFoodType(row.food_type) ?? "veg",
+          mealTimeIds: prodMealMap.get(String(row.id)) ?? [],
+          imageUrl: String(row.image_url ?? ""),
+          prepTime: String(row.prep_time ?? "20 mins"),
+          badge: row.badge ? String(row.badge) : undefined,
+          isAvailable: Boolean(row.is_available),
+          isPopular: Boolean(row.is_popular),
+          isBestSeller: Boolean(row.is_best_seller),
+          isRecommended: Boolean(row.is_recommended),
+          createdAt: String(row.created_at ?? new Date().toISOString()),
+        },
+        categories,
+        mealTimes,
+      ),
+    );
+
+    const orders: AdminOrderSummary[] = (ordersRes.data ?? []).map((row) => ({
+      id: String(row.id),
+      customerName: String(row.customer_name ?? ""),
+      customerPhone: String(row.customer_phone ?? ""),
+      itemsSummary: String(row.items_summary ?? ""),
+      totalAmount: Number(row.total_amount ?? 0),
+      status: (row.status as OrderStatus) ?? "placed",
+      paymentMethod: String(row.payment_method ?? "Cash on Delivery"),
+      orderDate: String(row.order_date ?? ""),
+    }));
+
+    const s = settingsRes.data;
+    const settings: AdminSettings = s
+      ? {
+          restaurantName: String(s.restaurant_name),
+          tagline: String(s.tagline),
+          supportPhone: String(s.support_phone),
+          supportEmail: String(s.support_email),
+          about: String(s.about),
+          deliveryTime: String(s.delivery_time),
+          freeDeliveryMinOrder: Number(s.free_delivery_min_order),
+          deliveryFee: Number(s.delivery_fee),
+          taxPercent: Number(s.tax_percent),
+          acceptingOrders: Boolean(s.accepting_orders),
+          autoConfirmOrders: Boolean(s.auto_confirm_orders),
+          showUnavailableItems: Boolean(s.show_unavailable_items),
+        }
+      : structuredClone(INITIAL_DATABASE.settings);
+
+    return { categories, mealTimes, foods, orders, settings };
+  } catch (err) {
+    console.error("[Supabase] Read error, using local fallback:", err);
+    return readLocalDb();
+  }
+}
+
+async function checkSupabaseStatus(): Promise<{
+  ready: boolean;
+  reason?: string;
+}> {
+  const supabase = getSupabaseServerClient();
+  if (!supabase) return { ready: false, reason: "missing_config" };
+  const { error } = await supabase.from("meal_times").select("id").limit(1);
+  if (error) {
+    if (error.code === "PGRST205" || error.code === "42P01") {
+      return { ready: false, reason: "missing_tables" };
+    }
+    if (error.code === "42501") {
+      return { ready: false, reason: "permission_denied" };
+    }
+    console.error("[Supabase] Table check failed:", error.message);
+    return { ready: false, reason: error.message };
+  }
+  return { ready: true };
+}
+
+async function isSupabaseSchemaReady(): Promise<boolean> {
+  return (await checkSupabaseStatus()).ready;
+}
+
+export async function getDatabaseHealth(): Promise<{
+  provider: "supabase" | "local-json";
+  supabaseConfigured: boolean;
+  tablesReady: boolean;
+  hint?: string;
+}> {
+  const configured = isSupabaseConfigured();
+  if (!configured) {
+    return {
+      provider: "local-json",
+      supabaseConfigured: false,
+      tablesReady: false,
+      hint: "Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in backend/.env.",
+    };
+  }
+  const status = await checkSupabaseStatus();
+  let hint: string | undefined;
+  if (!status.ready) {
+    if (status.reason === "permission_denied") {
+      hint =
+        "Supabase denied table access (42501). Run the GRANT statements from backend/supabase/schema.sql in Supabase SQL Editor.";
+    } else if (status.reason === "missing_tables") {
+      hint =
+        "Supabase API keys are valid, but tables do not exist yet. Run backend/supabase/schema.sql in Supabase SQL Editor.";
+    } else if (status.reason) {
+      hint = status.reason;
+    }
+  }
+  return {
+    provider: status.ready ? "supabase" : "local-json",
+    supabaseConfigured: true,
+    tablesReady: status.ready,
+    ...(hint ? { hint } : {}),
+  };
+}
+
+export async function getOverviewData() {
+  const db = await readDb();
   const totalRevenue = db.orders.reduce((sum, o) => sum + o.totalAmount, 0);
   const activeOrders = db.orders.filter((o) => o.status !== "delivered").length;
   const availableFoods = db.foods.filter((f) => f.isAvailable).length;
@@ -830,17 +1168,20 @@ export function getOverviewData() {
   };
 }
 
-export function listCategories(): AdminCategory[] {
-  return readDb().categories;
+export async function listCategories(): Promise<AdminCategory[]> {
+  return (await readDb()).categories;
 }
 
-export function createCategory(
-  input: Omit<AdminCategory, "id" | "createdAt" | "mealTimeIds" | "mealTimes"> & {
+export async function createCategory(
+  input: Omit<
+    AdminCategory,
+    "id" | "createdAt" | "mealTimeIds" | "mealTimes"
+  > & {
     mealTimeIds?: string[];
     mealTimes?: string[];
   },
-): AdminCategory {
-  const db = readDb();
+): Promise<AdminCategory> {
+  const db = await readDb();
   const slug = slugifyCategory(input.name);
   const resolvedMealTimes = resolveMealTimeList(
     input.mealTimeIds,
@@ -869,20 +1210,44 @@ export function createCategory(
     isActive: input.isActive,
     createdAt: new Date().toISOString(),
   };
+
+  const supabase = (await isSupabaseSchemaReady())
+    ? getSupabaseServerClient()
+    : null;
+  if (supabase) {
+    await supabase.from("categories").insert({
+      id: category.id,
+      name: category.name,
+      subtitle: category.subtitle,
+      image_url: category.imageUrl,
+      is_active: category.isActive,
+      created_at: category.createdAt,
+    });
+    if (category.mealTimeIds.length > 0) {
+      await supabase.from("category_meal_times").insert(
+        category.mealTimeIds.map((mtId) => ({
+          category_id: category.id,
+          meal_time_id: mtId,
+        })),
+      );
+    }
+    return category;
+  }
+
   db.categories.push(category);
-  writeDb(db);
+  writeLocalDb(db);
   return category;
 }
 
-export function updateCategory(
+export async function updateCategory(
   id: string,
   patch: Partial<
     Omit<AdminCategory, "id" | "createdAt" | "mealTimes"> & {
       mealTimes?: string[];
     }
   >,
-): AdminCategory | null {
-  const db = readDb();
+): Promise<AdminCategory | null> {
+  const db = await readDb();
   const index = db.categories.findIndex((c) => c.id === id);
   if (index < 0) return null;
   const existing = db.categories[index];
@@ -903,30 +1268,73 @@ export function updateCategory(
     mealTimeIds: resolvedMealTimes.map((mt) => mt.id),
     mealTimes: resolvedMealTimes.map((mt) => mt.name),
   };
+
+  const supabase = (await isSupabaseSchemaReady())
+    ? getSupabaseServerClient()
+    : null;
+  if (supabase) {
+    await supabase
+      .from("categories")
+      .update({
+        name: updated.name,
+        subtitle: updated.subtitle,
+        image_url: updated.imageUrl,
+        is_active: updated.isActive,
+      })
+      .eq("id", id);
+
+    if (hasMealTimePatch) {
+      await supabase
+        .from("category_meal_times")
+        .delete()
+        .eq("category_id", id);
+      if (updated.mealTimeIds.length > 0) {
+        await supabase.from("category_meal_times").insert(
+          updated.mealTimeIds.map((mtId) => ({
+            category_id: id,
+            meal_time_id: mtId,
+          })),
+        );
+      }
+    }
+    return updated;
+  }
+
   db.categories[index] = updated;
   if (patch.name !== undefined) {
     db.foods = db.foods.map((food) =>
       food.category_id === id ? { ...food, category: updated.name } : food,
     );
   }
-  writeDb(db);
+  writeLocalDb(db);
   return updated;
 }
 
-export function deleteCategory(id: string): boolean {
-  const db = readDb();
+export async function deleteCategory(id: string): Promise<boolean> {
+  const supabase = (await isSupabaseSchemaReady())
+    ? getSupabaseServerClient()
+    : null;
+  if (supabase) {
+    const { error, count } = await supabase
+      .from("categories")
+      .delete({ count: "exact" })
+      .eq("id", id);
+    return !error && (count ?? 1) > 0;
+  }
+
+  const db = readLocalDb();
   const next = db.categories.filter((c) => c.id !== id);
   if (next.length === db.categories.length) return false;
   db.categories = next;
-  writeDb(db);
+  writeLocalDb(db);
   return true;
 }
 
-export function resolveCategoryRef(input: {
+export async function resolveCategoryRef(input: {
   categoryId?: string;
   category?: string;
-}): AdminCategory | null {
-  const categories = readDb().categories;
+}): Promise<AdminCategory | null> {
+  const categories = await listCategories();
   const byId = input.categoryId?.trim();
   if (byId) {
     const found = categories.find((c) => c.id === byId);
@@ -942,17 +1350,17 @@ export function resolveCategoryRef(input: {
   return null;
 }
 
-export function listMealTimes(): AdminMealTime[] {
-  return readDb().mealTimes;
+export async function listMealTimes(): Promise<AdminMealTime[]> {
+  return (await readDb()).mealTimes;
 }
 
-export function createMealTime(input: {
+export async function createMealTime(input: {
   name: string;
   startTime?: string;
   endTime?: string;
   isActive?: boolean;
-}): { mealTime?: AdminMealTime; error?: string; status?: number } {
-  const db = readDb();
+}): Promise<{ mealTime?: AdminMealTime; error?: string; status?: number }> {
+  const db = await readDb();
   const trimmedName = input.name.trim();
   if (!trimmedName) {
     return { error: "Meal time name is required.", status: 400 };
@@ -988,12 +1396,31 @@ export function createMealTime(input: {
     isActive: input.isActive ?? true,
     createdAt: new Date().toISOString(),
   };
+
+  const supabase = (await isSupabaseSchemaReady())
+    ? getSupabaseServerClient()
+    : null;
+  if (supabase) {
+    const { error } = await supabase.from("meal_times").insert({
+      id: mealTime.id,
+      name: mealTime.name,
+      start_time: mealTime.startTime,
+      end_time: mealTime.endTime,
+      is_active: mealTime.isActive,
+      created_at: mealTime.createdAt,
+    });
+    if (error) {
+      return { error: error.message, status: 500 };
+    }
+    return { mealTime };
+  }
+
   db.mealTimes.push(mealTime);
-  writeDb(db);
+  writeLocalDb(db);
   return { mealTime };
 }
 
-export function updateMealTime(
+export async function updateMealTime(
   id: string,
   patch: {
     name?: string;
@@ -1001,8 +1428,8 @@ export function updateMealTime(
     endTime?: string;
     isActive?: boolean;
   },
-): { mealTime?: AdminMealTime; error?: string; status?: number } {
-  const db = readDb();
+): Promise<{ mealTime?: AdminMealTime; error?: string; status?: number }> {
+  const db = await readDb();
   const index = db.mealTimes.findIndex((mt) => mt.id === id);
   if (index < 0) {
     return { error: "Meal time not found.", status: 404 };
@@ -1029,8 +1456,7 @@ export function updateMealTime(
   }
 
   const duplicate = db.mealTimes.some(
-    (mt) =>
-      mt.id !== id && mt.name.toLowerCase() === nextName.toLowerCase(),
+    (mt) => mt.id !== id && mt.name.toLowerCase() === nextName.toLowerCase(),
   );
   if (duplicate) {
     return {
@@ -1047,8 +1473,27 @@ export function updateMealTime(
     isActive:
       typeof patch.isActive === "boolean" ? patch.isActive : existing.isActive,
   };
-  db.mealTimes[index] = updated;
 
+  const supabase = (await isSupabaseSchemaReady())
+    ? getSupabaseServerClient()
+    : null;
+  if (supabase) {
+    const { error } = await supabase
+      .from("meal_times")
+      .update({
+        name: updated.name,
+        start_time: updated.startTime,
+        end_time: updated.endTime,
+        is_active: updated.isActive,
+      })
+      .eq("id", id);
+    if (error) {
+      return { error: error.message, status: 500 };
+    }
+    return { mealTime: updated };
+  }
+
+  db.mealTimes[index] = updated;
   if (nextName !== existing.name) {
     db.foods = db.foods.map((food) => {
       if (!food.mealTimeIds.includes(id)) return food;
@@ -1066,12 +1511,23 @@ export function updateMealTime(
     });
   }
 
-  writeDb(db);
+  writeLocalDb(db);
   return { mealTime: updated };
 }
 
-export function deleteMealTime(id: string): boolean {
-  const db = readDb();
+export async function deleteMealTime(id: string): Promise<boolean> {
+  const supabase = (await isSupabaseSchemaReady())
+    ? getSupabaseServerClient()
+    : null;
+  if (supabase) {
+    const { error, count } = await supabase
+      .from("meal_times")
+      .delete({ count: "exact" })
+      .eq("id", id);
+    return !error && (count ?? 1) > 0;
+  }
+
+  const db = readLocalDb();
   const next = db.mealTimes.filter((mt) => mt.id !== id);
   if (next.length === db.mealTimes.length) return false;
   db.mealTimes = next;
@@ -1099,15 +1555,15 @@ export function deleteMealTime(id: string): boolean {
       mealTimes: remainingNames,
     };
   });
-  writeDb(db);
+  writeLocalDb(db);
   return true;
 }
 
-export function resolveMealTimeRefs(input: {
+export async function resolveMealTimeRefs(input: {
   mealTimeIds?: unknown[];
   mealTimes?: unknown[];
-}): AdminMealTime[] {
-  const catalog = readDb().mealTimes;
+}): Promise<AdminMealTime[]> {
+  const catalog = await listMealTimes();
   return resolveMealTimeList(input.mealTimeIds, input.mealTimes, catalog);
 }
 
@@ -1123,8 +1579,10 @@ export interface FoodFilterOptions {
   search?: string;
 }
 
-export function listFoods(filters?: FoodFilterOptions): AdminFoodItem[] {
-  const db = readDb();
+export async function listFoods(
+  filters?: FoodFilterOptions,
+): Promise<AdminFoodItem[]> {
+  const db = await readDb();
   const normalizedCategoryId = filters?.categoryId?.trim();
   const normalizedCategoryName = filters?.category?.trim().toLowerCase();
   const normalizedMealTimeId = filters?.mealTimeId?.trim();
@@ -1216,8 +1674,10 @@ export interface CreateFoodInput {
   isRecommended: boolean;
 }
 
-export function createFood(input: CreateFoodInput): AdminFoodItem {
-  const db = readDb();
+export async function createFood(
+  input: CreateFoodInput,
+): Promise<AdminFoodItem> {
+  const db = await readDb();
   const matchedCat = db.categories.find((c) => c.id === input.category_id);
   const categoryName = matchedCat?.name ?? input.category_id;
   const resolvedMealTimes = resolveMealTimeList(
@@ -1248,8 +1708,42 @@ export function createFood(input: CreateFoodInput): AdminFoodItem {
     isRecommended: input.isRecommended,
     createdAt: new Date().toISOString(),
   };
+
+  const supabase = (await isSupabaseSchemaReady())
+    ? getSupabaseServerClient()
+    : null;
+  if (supabase) {
+    await supabase.from("products").insert({
+      id: food.id,
+      name: food.name,
+      description: food.description,
+      price: food.price,
+      original_price: food.originalPrice ?? null,
+      rating: food.rating,
+      category_id: food.category_id,
+      food_type: food.food_type,
+      image_url: food.imageUrl,
+      prep_time: food.prepTime,
+      badge: food.badge ?? null,
+      is_available: food.isAvailable,
+      is_popular: food.isPopular,
+      is_best_seller: food.isBestSeller,
+      is_recommended: food.isRecommended,
+      created_at: food.createdAt,
+    });
+    if (food.mealTimeIds.length > 0) {
+      await supabase.from("product_meal_times").insert(
+        food.mealTimeIds.map((mtId) => ({
+          product_id: food.id,
+          meal_time_id: mtId,
+        })),
+      );
+    }
+    return food;
+  }
+
   db.foods.unshift(food);
-  writeDb(db);
+  writeLocalDb(db);
   return food;
 }
 
@@ -1270,11 +1764,11 @@ export interface UpdateFoodPatch {
   isRecommended?: boolean;
 }
 
-export function updateFood(
+export async function updateFood(
   id: string,
   patch: UpdateFoodPatch,
-): AdminFoodItem | null {
-  const db = readDb();
+): Promise<AdminFoodItem | null> {
+  const db = await readDb();
   const index = db.foods.findIndex((f) => f.id === id);
   if (index < 0) return null;
   const existing = db.foods[index];
@@ -1326,32 +1820,110 @@ export function updateFood(
       ? { isRecommended: patch.isRecommended }
       : {}),
   };
+
+  const supabase = (await isSupabaseSchemaReady())
+    ? getSupabaseServerClient()
+    : null;
+  if (supabase) {
+    await supabase
+      .from("products")
+      .update({
+        name: updated.name,
+        description: updated.description,
+        price: updated.price,
+        original_price: updated.originalPrice ?? null,
+        category_id: updated.category_id,
+        food_type: updated.food_type,
+        image_url: updated.imageUrl,
+        prep_time: updated.prepTime,
+        badge: updated.badge ?? null,
+        is_available: updated.isAvailable,
+        is_popular: updated.isPopular,
+        is_best_seller: updated.isBestSeller,
+        is_recommended: updated.isRecommended,
+      })
+      .eq("id", id);
+
+    if (patch.mealTimeIds !== undefined) {
+      await supabase.from("product_meal_times").delete().eq("product_id", id);
+      if (updated.mealTimeIds.length > 0) {
+        await supabase.from("product_meal_times").insert(
+          updated.mealTimeIds.map((mtId) => ({
+            product_id: id,
+            meal_time_id: mtId,
+          })),
+        );
+      }
+    }
+    return updated;
+  }
+
   db.foods[index] = updated;
-  writeDb(db);
+  writeLocalDb(db);
   return updated;
 }
 
-export function deleteFood(id: string): boolean {
-  const db = readDb();
+export async function deleteFood(id: string): Promise<boolean> {
+  const supabase = (await isSupabaseSchemaReady())
+    ? getSupabaseServerClient()
+    : null;
+  if (supabase) {
+    const { error, count } = await supabase
+      .from("products")
+      .delete({ count: "exact" })
+      .eq("id", id);
+    return !error && (count ?? 1) > 0;
+  }
+
+  const db = readLocalDb();
   const next = db.foods.filter((f) => f.id !== id);
   if (next.length === db.foods.length) return false;
   db.foods = next;
-  writeDb(db);
+  writeLocalDb(db);
   return true;
 }
 
-export function getSettings(): AdminSettings {
-  return readDb().settings;
+export async function getSettings(): Promise<AdminSettings> {
+  return (await readDb()).settings;
 }
 
-export function updateSettings(patch: Partial<AdminSettings>): AdminSettings {
-  const db = readDb();
-  db.settings = {
+export async function updateSettings(
+  patch: Partial<AdminSettings>,
+): Promise<AdminSettings> {
+  const db = await readDb();
+  const nextSettings: AdminSettings = {
     ...db.settings,
     ...patch,
   };
-  writeDb(db);
-  return db.settings;
+
+  const supabase = (await isSupabaseSchemaReady())
+    ? getSupabaseServerClient()
+    : null;
+  if (supabase) {
+    await supabase.from("restaurant_settings").upsert(
+      {
+        id: "default",
+        restaurant_name: nextSettings.restaurantName,
+        tagline: nextSettings.tagline,
+        support_phone: nextSettings.supportPhone,
+        support_email: nextSettings.supportEmail,
+        about: nextSettings.about,
+        delivery_time: nextSettings.deliveryTime,
+        free_delivery_min_order: nextSettings.freeDeliveryMinOrder,
+        delivery_fee: nextSettings.deliveryFee,
+        tax_percent: nextSettings.taxPercent,
+        accepting_orders: nextSettings.acceptingOrders,
+        auto_confirm_orders: nextSettings.autoConfirmOrders,
+        show_unavailable_items: nextSettings.showUnavailableItems,
+      },
+      { onConflict: "id" },
+    );
+    return nextSettings;
+  }
+
+  db.settings = nextSettings;
+  writeLocalDb(db);
+  return nextSettings;
 }
 
 const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
@@ -1370,7 +1942,9 @@ const ORDER_STATUS_ORDER: OrderStatus[] = [
   "delivered",
 ];
 
-function parseOrderItems(itemsSummary: string): { name: string; quantity: number }[] {
+function parseOrderItems(
+  itemsSummary: string,
+): { name: string; quantity: number }[] {
   return itemsSummary
     .split(",")
     .map((part) => part.trim())
@@ -1387,8 +1961,8 @@ function parseOrderItems(itemsSummary: string): { name: string; quantity: number
     });
 }
 
-export function getSalesReportData(): SalesReportData {
-  const db = readDb();
+export async function getSalesReportData(): Promise<SalesReportData> {
+  const db = await readDb();
   const orders = db.orders;
   const totalOrders = orders.length;
   const totalRevenue = orders.reduce((sum, o) => sum + o.totalAmount, 0);
@@ -1473,7 +2047,10 @@ export function getSalesReportData(): SalesReportData {
       ...dish,
       estimatedRevenue: Math.round(dish.estimatedRevenue),
     }))
-    .sort((a, b) => b.unitsSold - a.unitsSold || b.estimatedRevenue - a.estimatedRevenue);
+    .sort(
+      (a, b) =>
+        b.unitsSold - a.unitsSold || b.estimatedRevenue - a.estimatedRevenue,
+    );
 
   return {
     summary: {
@@ -1492,22 +2069,84 @@ export function getSalesReportData(): SalesReportData {
   };
 }
 
-export function listOrders(): AdminOrderSummary[] {
-  return readDb().orders;
+export async function listOrders(): Promise<AdminOrderSummary[]> {
+  return (await readDb()).orders;
 }
 
-export function updateOrderStatus(
+export async function createOrder(input: {
+  id?: string;
+  customerName: string;
+  customerPhone: string;
+  itemsSummary: string;
+  totalAmount: number;
+  paymentMethod?: string;
+  orderDate?: string;
+}): Promise<AdminOrderSummary> {
+  const db = await readDb();
+  const initialStatus: OrderStatus = db.settings.autoConfirmOrders
+    ? "confirmed"
+    : "placed";
+  const order: AdminOrderSummary = {
+    id: input.id?.trim() || `SC-${Math.floor(10000 + Math.random() * 90000)}`,
+    customerName: input.customerName.trim(),
+    customerPhone: input.customerPhone.trim(),
+    itemsSummary: input.itemsSummary.trim(),
+    totalAmount: Math.round(input.totalAmount * 100) / 100,
+    status: initialStatus,
+    paymentMethod: input.paymentMethod?.trim() || "Cash on Delivery",
+    orderDate:
+      input.orderDate?.trim() ||
+      new Date().toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+  };
+
+  const supabase = (await isSupabaseSchemaReady())
+    ? getSupabaseServerClient()
+    : null;
+  if (supabase) {
+    await supabase.from("orders").insert({
+      id: order.id,
+      customer_name: order.customerName,
+      customer_phone: order.customerPhone,
+      items_summary: order.itemsSummary,
+      total_amount: order.totalAmount,
+      status: order.status,
+      payment_method: order.paymentMethod,
+      order_date: order.orderDate,
+    });
+    return order;
+  }
+
+  db.orders.unshift(order);
+  writeLocalDb(db);
+  return order;
+}
+
+export async function updateOrderStatus(
   id: string,
   status: OrderStatus,
-): AdminOrderSummary | null {
-  const db = readDb();
+): Promise<AdminOrderSummary | null> {
+  const db = await readDb();
   const index = db.orders.findIndex((o) => o.id === id);
   if (index < 0) return null;
   const updated: AdminOrderSummary = {
     ...db.orders[index],
     status,
   };
+
+  const supabase = (await isSupabaseSchemaReady())
+    ? getSupabaseServerClient()
+    : null;
+  if (supabase) {
+    await supabase.from("orders").update({ status }).eq("id", id);
+    return updated;
+  }
+
   db.orders[index] = updated;
-  writeDb(db);
+  writeLocalDb(db);
   return updated;
 }

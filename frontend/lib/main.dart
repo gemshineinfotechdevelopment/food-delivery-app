@@ -6,6 +6,7 @@ import 'core/routes/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'data/dummy_food_data.dart';
 import 'providers/cart_provider.dart';
+import 'providers/menu_provider.dart';
 import 'services/session_store.dart';
 
 void main() {
@@ -13,9 +14,14 @@ void main() {
 }
 
 class FoodDeliveryApp extends StatefulWidget {
-  const FoodDeliveryApp({super.key, this.sessionStore});
+  const FoodDeliveryApp({
+    super.key,
+    this.sessionStore,
+    this.enforceMealTime = true,
+  });
 
   final SessionStore? sessionStore;
+  final bool enforceMealTime;
 
   @override
   State<FoodDeliveryApp> createState() => _FoodDeliveryAppState();
@@ -23,26 +29,35 @@ class FoodDeliveryApp extends StatefulWidget {
 
 class _FoodDeliveryAppState extends State<FoodDeliveryApp> {
   late final CartProvider _cartProvider;
+  late final MenuProvider _menuProvider;
   late final GoRouter _router;
 
   @override
   void initState() {
     super.initState();
     _cartProvider = CartProvider(sessionStore: widget.sessionStore);
+    _menuProvider = MenuProvider(
+      autoLoad: widget.enforceMealTime,
+      enforceMealTime: widget.enforceMealTime,
+    );
     _router = AppRoutes.createRouter(_cartProvider);
   }
 
   @override
   void dispose() {
     _router.dispose();
+    _menuProvider.dispose();
     _cartProvider.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: _cartProvider,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: _cartProvider),
+        ChangeNotifierProvider.value(value: _menuProvider),
+      ],
       child: MaterialApp.router(
         title: RestaurantProfile.name,
         debugShowCheckedModeBanner: false,

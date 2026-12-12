@@ -13,7 +13,7 @@ const ALLOWED_STATUSES = new Set<OrderStatus>([
 
 export async function GET() {
   await connection();
-  return NextResponse.json({ orders: listOrders() });
+  return NextResponse.json({ orders: await listOrders() });
 }
 
 export async function PATCH(request: NextRequest) {
@@ -30,12 +30,12 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const updated = updateOrderStatus(id, status as OrderStatus);
+    const updated = await updateOrderStatus(id, status as OrderStatus);
     if (!updated) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
     }
 
-    return NextResponse.json({ order: updated, orders: listOrders() });
+    return NextResponse.json({ order: updated, orders: await listOrders() });
   } catch {
     return NextResponse.json(
       { error: "Invalid request payload." },

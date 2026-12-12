@@ -8,6 +8,7 @@ import '../../core/constants/app_text_styles.dart';
 import '../../data/dummy_food_data.dart';
 import '../../models/category_model.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/menu_provider.dart';
 import '../../widgets/cart/cart_item_card.dart';
 import '../../widgets/common/custom_empty_state.dart';
 import '../../widgets/common/custom_search_bar.dart';
@@ -52,8 +53,9 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final menu = context.watch<MenuProvider>();
     final trimmed = _query.trim();
-    final results = DummyFoodData.searchFoods(
+    final results = menu.searchFoods(
       trimmed,
       foodType: _selectedFoodType,
     );

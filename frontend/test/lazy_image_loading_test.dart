@@ -25,7 +25,7 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      await tester.pumpWidget(const FoodDeliveryApp());
+      await tester.pumpWidget(const FoodDeliveryApp(enforceMealTime: false));
       await tester.pumpAndSettle();
 
       // Log in with 10-digit mobile number to reach HomeScreen.

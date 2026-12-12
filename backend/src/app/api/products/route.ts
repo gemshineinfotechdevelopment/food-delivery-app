@@ -42,20 +42,24 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const products = listFoods({
-    categoryId: categoryId || undefined,
-    category: category || undefined,
-    foodType: foodTypeFilter ?? undefined,
-    mealTimeId: mealTimeId || undefined,
-    mealTime: mealTime || undefined,
-    activeMealTimeOnly: !includeOutOfTime,
-    now,
-    availableOnly: !includeUnavailable,
-    search: search || undefined,
-  });
+  const [products, allCategories, allMealTimes] = await Promise.all([
+    listFoods({
+      categoryId: categoryId || undefined,
+      category: category || undefined,
+      foodType: foodTypeFilter ?? undefined,
+      mealTimeId: mealTimeId || undefined,
+      mealTime: mealTime || undefined,
+      activeMealTimeOnly: !includeOutOfTime,
+      now,
+      availableOnly: !includeUnavailable,
+      search: search || undefined,
+    }),
+    listCategories(),
+    listMealTimes(),
+  ]);
 
-  const categories = listCategories().filter((c) => c.isActive);
-  const mealTimes = listMealTimes()
+  const categories = allCategories.filter((c) => c.isActive);
+  const mealTimes = allMealTimes
     .filter((mt) => mt.isActive)
     .map((mt) => ({
       ...mt,
