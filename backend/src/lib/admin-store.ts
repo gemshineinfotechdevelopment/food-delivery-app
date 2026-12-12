@@ -23,6 +23,63 @@ export function parseFoodType(value: unknown): FoodType | null {
   return null;
 }
 
+const DEFAULT_MEAL_TIME_WINDOWS: Record<
+  string,
+  { startTime: string; endTime: string }
+> = {
+  breakfast: { startTime: "08:00", endTime: "11:30" },
+  lunch: { startTime: "11:30", endTime: "15:30" },
+  evening_snacks: { startTime: "15:30", endTime: "19:00" },
+  dinner: { startTime: "19:00", endTime: "23:30" },
+};
+
+const DEFAULT_CATEGORY_MEAL_TIMES: Record<string, string[]> = {
+  south_indian: ["breakfast", "dinner"],
+  biryani: ["lunch", "dinner"],
+  rice: ["lunch", "dinner"],
+  chicken_fried_rice: ["lunch", "dinner"],
+  north_indian: ["lunch", "dinner"],
+  snacks: ["evening_snacks"],
+  chicken: ["lunch", "dinner"],
+  mutton: ["lunch", "dinner"],
+  fish: ["lunch", "dinner"],
+  desserts: ["evening_snacks", "dinner"],
+  beverages: ["breakfast", "lunch", "evening_snacks", "dinner"],
+};
+
+export function parseTimeToMinutes(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(trimmed);
+  if (!match) return null;
+  return Number.parseInt(match[1], 10) * 60 + Number.parseInt(match[2], 10);
+}
+
+export function formatTime12h(value: string): string {
+  const mins = parseTimeToMinutes(value);
+  if (mins === null) return value;
+  const hour24 = Math.floor(mins / 60);
+  const minute = mins % 60;
+  const period = hour24 >= 12 ? "PM" : "AM";
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return `${hour12}:${String(minute).padStart(2, "0")} ${period}`;
+}
+
+export function isMealTimeOpenNow(
+  mealTime: Pick<AdminMealTime, "startTime" | "endTime" | "isActive">,
+  now: Date = new Date(),
+): boolean {
+  if (!mealTime.isActive) return false;
+  const start = parseTimeToMinutes(mealTime.startTime);
+  const end = parseTimeToMinutes(mealTime.endTime);
+  if (start === null || end === null || start === end) return false;
+  const current = now.getHours() * 60 + now.getMinutes();
+  if (start < end) {
+    return current >= start && current < end;
+  }
+  return current >= start || current < end;
+}
+
 const INITIAL_DATABASE: AdminDatabase = {
   categories: [
     {
@@ -31,6 +88,8 @@ const INITIAL_DATABASE: AdminDatabase = {
       subtitle: "Idly, Dosa & Chettinad classics",
       imageUrl:
         "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=400&q=80",
+      mealTimeIds: ["breakfast", "dinner"],
+      mealTimes: ["Breakfast", "Dinner"],
       isActive: true,
       createdAt: "2026-12-01T10:00:00.000Z",
     },
@@ -40,6 +99,8 @@ const INITIAL_DATABASE: AdminDatabase = {
       subtitle: "Paneer, Dal Makhani & Naan",
       imageUrl:
         "https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=400&q=80",
+      mealTimeIds: ["lunch", "dinner"],
+      mealTimes: ["Lunch", "Dinner"],
       isActive: true,
       createdAt: "2026-12-01T10:05:00.000Z",
     },
@@ -49,6 +110,8 @@ const INITIAL_DATABASE: AdminDatabase = {
       subtitle: "Veg, Chicken & Mutton dum biryani",
       imageUrl:
         "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=400&q=80",
+      mealTimeIds: ["lunch", "dinner"],
+      mealTimes: ["Lunch", "Dinner"],
       isActive: true,
       createdAt: "2026-12-01T10:10:00.000Z",
     },
@@ -58,6 +121,8 @@ const INITIAL_DATABASE: AdminDatabase = {
       subtitle: "Pulao, Egg & Fried Rice bowls",
       imageUrl:
         "https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=400&q=80",
+      mealTimeIds: ["lunch", "dinner"],
+      mealTimes: ["Lunch", "Dinner"],
       isActive: true,
       createdAt: "2026-12-01T10:15:00.000Z",
     },
@@ -67,6 +132,8 @@ const INITIAL_DATABASE: AdminDatabase = {
       subtitle: "Samosas, fries & quick bites",
       imageUrl:
         "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=400&q=80",
+      mealTimeIds: ["evening_snacks"],
+      mealTimes: ["Evening Snacks"],
       isActive: true,
       createdAt: "2026-12-01T10:20:00.000Z",
     },
@@ -76,6 +143,8 @@ const INITIAL_DATABASE: AdminDatabase = {
       subtitle: "Butter Chicken & pepper roasts",
       imageUrl:
         "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=400&q=80",
+      mealTimeIds: ["lunch", "dinner"],
+      mealTimes: ["Lunch", "Dinner"],
       isActive: true,
       createdAt: "2026-12-01T10:25:00.000Z",
     },
@@ -85,6 +154,8 @@ const INITIAL_DATABASE: AdminDatabase = {
       subtitle: "Slow-cooked mutton & rogan josh",
       imageUrl:
         "https://images.unsplash.com/photo-1633945274405-b6c8069047b0?auto=format&fit=crop&w=400&q=80",
+      mealTimeIds: ["lunch", "dinner"],
+      mealTimes: ["Lunch", "Dinner"],
       isActive: true,
       createdAt: "2026-12-01T10:30:00.000Z",
     },
@@ -94,6 +165,8 @@ const INITIAL_DATABASE: AdminDatabase = {
       subtitle: "Coastal fish curry & fry",
       imageUrl:
         "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&w=400&q=80",
+      mealTimeIds: ["lunch", "dinner"],
+      mealTimes: ["Lunch", "Dinner"],
       isActive: true,
       createdAt: "2026-12-01T10:35:00.000Z",
     },
@@ -103,6 +176,8 @@ const INITIAL_DATABASE: AdminDatabase = {
       subtitle: "Molten cakes & sweet classics",
       imageUrl:
         "https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=400&q=80",
+      mealTimeIds: ["evening_snacks", "dinner"],
+      mealTimes: ["Evening Snacks", "Dinner"],
       isActive: true,
       createdAt: "2026-12-01T10:40:00.000Z",
     },
@@ -112,6 +187,8 @@ const INITIAL_DATABASE: AdminDatabase = {
       subtitle: "Fresh lassi, cold brew & coolers",
       imageUrl:
         "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=400&q=80",
+      mealTimeIds: ["breakfast", "lunch", "evening_snacks", "dinner"],
+      mealTimes: ["Breakfast", "Lunch", "Evening Snacks", "Dinner"],
       isActive: true,
       createdAt: "2026-12-01T10:45:00.000Z",
     },
@@ -120,24 +197,32 @@ const INITIAL_DATABASE: AdminDatabase = {
     {
       id: "breakfast",
       name: "Breakfast",
+      startTime: "08:00",
+      endTime: "11:30",
       isActive: true,
       createdAt: "2026-12-01T08:00:00.000Z",
     },
     {
       id: "lunch",
       name: "Lunch",
+      startTime: "11:30",
+      endTime: "15:30",
       isActive: true,
       createdAt: "2026-12-01T08:05:00.000Z",
     },
     {
       id: "dinner",
       name: "Dinner",
+      startTime: "19:00",
+      endTime: "23:30",
       isActive: true,
       createdAt: "2026-12-01T08:10:00.000Z",
     },
     {
       id: "evening_snacks",
       name: "Evening Snacks",
+      startTime: "15:30",
+      endTime: "19:00",
       isActive: true,
       createdAt: "2026-12-01T08:15:00.000Z",
     },
@@ -593,6 +678,75 @@ function resolveMealTimeList(
   return result;
 }
 
+function normalizeMealTime(raw: Partial<AdminMealTime>): AdminMealTime {
+  const id = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : `mt_${Date.now()}`;
+  const name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "Meal Time";
+  const key = slugifyCategory(id) || slugifyCategory(name);
+  const fallbackWindow =
+    DEFAULT_MEAL_TIME_WINDOWS[id] ??
+    DEFAULT_MEAL_TIME_WINDOWS[key] ??
+    { startTime: "08:00", endTime: "23:00" };
+  const startTime =
+    parseTimeToMinutes(raw.startTime) !== null
+      ? raw.startTime!.trim()
+      : fallbackWindow.startTime;
+  const endTime =
+    parseTimeToMinutes(raw.endTime) !== null
+      ? raw.endTime!.trim()
+      : fallbackWindow.endTime;
+
+  return {
+    id,
+    name,
+    startTime,
+    endTime,
+    isActive: typeof raw.isActive === "boolean" ? raw.isActive : true,
+    createdAt:
+      typeof raw.createdAt === "string" ? raw.createdAt : new Date().toISOString(),
+  };
+}
+
+function normalizeCategory(
+  raw: Partial<AdminCategory>,
+  mealTimesCatalog: AdminMealTime[],
+): AdminCategory {
+  const id = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : `cat_${Date.now()}`;
+  const name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "General";
+  const slug = slugifyCategory(name);
+  const resolved = resolveMealTimeList(
+    Array.isArray(raw.mealTimeIds) ? raw.mealTimeIds : undefined,
+    Array.isArray(raw.mealTimes) ? raw.mealTimes : undefined,
+    mealTimesCatalog,
+  );
+  const fallbackIds =
+    DEFAULT_CATEGORY_MEAL_TIMES[id] ??
+    DEFAULT_CATEGORY_MEAL_TIMES[slug] ??
+    ["lunch", "dinner"];
+  const fallbackResolved = resolveMealTimeList(
+    fallbackIds,
+    undefined,
+    mealTimesCatalog,
+  );
+  const finalMealTimes =
+    resolved.length > 0
+      ? resolved
+      : fallbackResolved.length > 0
+        ? fallbackResolved
+        : mealTimesCatalog.slice(0, 1);
+
+  return {
+    id,
+    name,
+    subtitle: typeof raw.subtitle === "string" ? raw.subtitle.trim() : "",
+    imageUrl: typeof raw.imageUrl === "string" ? raw.imageUrl.trim() : "",
+    mealTimeIds: finalMealTimes.map((mt) => mt.id),
+    mealTimes: finalMealTimes.map((mt) => mt.name),
+    isActive: typeof raw.isActive === "boolean" ? raw.isActive : true,
+    createdAt:
+      typeof raw.createdAt === "string" ? raw.createdAt : new Date().toISOString(),
+  };
+}
+
 function readDb(): AdminDatabase {
   try {
     if (!fs.existsSync(DATA_FILE)) {
@@ -602,13 +756,13 @@ function readDb(): AdminDatabase {
     }
     const raw = fs.readFileSync(DATA_FILE, "utf8");
     const parsed = JSON.parse(raw) as Partial<AdminDatabase>;
-    const categories = Array.isArray(parsed.categories)
-      ? parsed.categories
-      : structuredClone(INITIAL_DATABASE.categories);
     const mealTimes =
       Array.isArray(parsed.mealTimes) && parsed.mealTimes.length > 0
-        ? parsed.mealTimes
+        ? parsed.mealTimes.map((mt) => normalizeMealTime(mt))
         : structuredClone(INITIAL_DATABASE.mealTimes);
+    const categories = Array.isArray(parsed.categories)
+      ? parsed.categories.map((cat) => normalizeCategory(cat, mealTimes))
+      : structuredClone(INITIAL_DATABASE.categories);
     const foods = Array.isArray(parsed.foods)
       ? parsed.foods.map((item) => normalizeFoodItem(item, categories, mealTimes))
       : structuredClone(INITIAL_DATABASE.foods);
@@ -681,19 +835,37 @@ export function listCategories(): AdminCategory[] {
 }
 
 export function createCategory(
-  input: Omit<AdminCategory, "id" | "createdAt">,
+  input: Omit<AdminCategory, "id" | "createdAt" | "mealTimeIds" | "mealTimes"> & {
+    mealTimeIds?: string[];
+    mealTimes?: string[];
+  },
 ): AdminCategory {
   const db = readDb();
-  const slug = input.name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_|_$/g, "");
+  const slug = slugifyCategory(input.name);
+  const resolvedMealTimes = resolveMealTimeList(
+    input.mealTimeIds,
+    input.mealTimes,
+    db.mealTimes,
+  );
+  const fallbackResolved = resolveMealTimeList(
+    DEFAULT_CATEGORY_MEAL_TIMES[slug] ?? ["lunch", "dinner"],
+    undefined,
+    db.mealTimes,
+  );
+  const finalMealTimes =
+    resolvedMealTimes.length > 0
+      ? resolvedMealTimes
+      : fallbackResolved.length > 0
+        ? fallbackResolved
+        : db.mealTimes.slice(0, 1);
+
   const category: AdminCategory = {
     id: `${slug || "cat"}_${Date.now()}`,
     name: input.name.trim(),
     subtitle: input.subtitle.trim(),
     imageUrl: input.imageUrl.trim(),
+    mealTimeIds: finalMealTimes.map((mt) => mt.id),
+    mealTimes: finalMealTimes.map((mt) => mt.name),
     isActive: input.isActive,
     createdAt: new Date().toISOString(),
   };
@@ -704,12 +876,22 @@ export function createCategory(
 
 export function updateCategory(
   id: string,
-  patch: Partial<Omit<AdminCategory, "id" | "createdAt">>,
+  patch: Partial<
+    Omit<AdminCategory, "id" | "createdAt" | "mealTimes"> & {
+      mealTimes?: string[];
+    }
+  >,
 ): AdminCategory | null {
   const db = readDb();
   const index = db.categories.findIndex((c) => c.id === id);
   if (index < 0) return null;
   const existing = db.categories[index];
+  const hasMealTimePatch =
+    patch.mealTimeIds !== undefined || patch.mealTimes !== undefined;
+  const resolvedMealTimes = hasMealTimePatch
+    ? resolveMealTimeList(patch.mealTimeIds, patch.mealTimes, db.mealTimes)
+    : resolveMealTimeList(existing.mealTimeIds, existing.mealTimes, db.mealTimes);
+
   const updated: AdminCategory = {
     ...existing,
     ...patch,
@@ -718,6 +900,8 @@ export function updateCategory(
       patch.subtitle !== undefined ? patch.subtitle.trim() : existing.subtitle,
     imageUrl:
       patch.imageUrl !== undefined ? patch.imageUrl.trim() : existing.imageUrl,
+    mealTimeIds: resolvedMealTimes.map((mt) => mt.id),
+    mealTimes: resolvedMealTimes.map((mt) => mt.name),
   };
   db.categories[index] = updated;
   if (patch.name !== undefined) {
@@ -764,12 +948,25 @@ export function listMealTimes(): AdminMealTime[] {
 
 export function createMealTime(input: {
   name: string;
+  startTime?: string;
+  endTime?: string;
   isActive?: boolean;
 }): { mealTime?: AdminMealTime; error?: string; status?: number } {
   const db = readDb();
   const trimmedName = input.name.trim();
   if (!trimmedName) {
     return { error: "Meal time name is required.", status: 400 };
+  }
+
+  const startTime = (input.startTime ?? "08:00").trim();
+  const endTime = (input.endTime ?? "11:30").trim();
+  const startMins = parseTimeToMinutes(startTime);
+  const endMins = parseTimeToMinutes(endTime);
+  if (startMins === null || endMins === null || startMins === endMins) {
+    return {
+      error: "Please enter valid and distinct start and end times (HH:MM).",
+      status: 400,
+    };
   }
 
   const duplicate = db.mealTimes.some(
@@ -786,6 +983,8 @@ export function createMealTime(input: {
   const mealTime: AdminMealTime = {
     id: `${slug || "meal_time"}_${Date.now()}`,
     name: trimmedName,
+    startTime,
+    endTime,
     isActive: input.isActive ?? true,
     createdAt: new Date().toISOString(),
   };
@@ -796,7 +995,12 @@ export function createMealTime(input: {
 
 export function updateMealTime(
   id: string,
-  patch: { name?: string; isActive?: boolean },
+  patch: {
+    name?: string;
+    startTime?: string;
+    endTime?: string;
+    isActive?: boolean;
+  },
 ): { mealTime?: AdminMealTime; error?: string; status?: number } {
   const db = readDb();
   const index = db.mealTimes.findIndex((mt) => mt.id === id);
@@ -809,6 +1013,19 @@ export function updateMealTime(
     patch.name !== undefined ? patch.name.trim() : existing.name;
   if (!nextName) {
     return { error: "Meal time name cannot be empty.", status: 400 };
+  }
+
+  const nextStartTime =
+    patch.startTime !== undefined ? patch.startTime.trim() : existing.startTime;
+  const nextEndTime =
+    patch.endTime !== undefined ? patch.endTime.trim() : existing.endTime;
+  const startMins = parseTimeToMinutes(nextStartTime);
+  const endMins = parseTimeToMinutes(nextEndTime);
+  if (startMins === null || endMins === null || startMins === endMins) {
+    return {
+      error: "Please enter valid and distinct start and end times (HH:MM).",
+      status: 400,
+    };
   }
 
   const duplicate = db.mealTimes.some(
@@ -825,6 +1042,8 @@ export function updateMealTime(
   const updated: AdminMealTime = {
     ...existing,
     name: nextName,
+    startTime: nextStartTime,
+    endTime: nextEndTime,
     isActive:
       typeof patch.isActive === "boolean" ? patch.isActive : existing.isActive,
   };
@@ -837,6 +1056,13 @@ export function updateMealTime(
         .map((mtId) => db.mealTimes.find((mt) => mt.id === mtId)?.name)
         .filter((n): n is string => Boolean(n));
       return { ...food, mealTimes: updatedNames };
+    });
+    db.categories = db.categories.map((cat) => {
+      if (!cat.mealTimeIds.includes(id)) return cat;
+      const updatedNames = cat.mealTimeIds
+        .map((mtId) => db.mealTimes.find((mt) => mt.id === mtId)?.name)
+        .filter((n): n is string => Boolean(n));
+      return { ...cat, mealTimes: updatedNames };
     });
   }
 
@@ -861,6 +1087,18 @@ export function deleteMealTime(id: string): boolean {
       mealTimes: remainingNames,
     };
   });
+  db.categories = db.categories.map((cat) => {
+    if (!cat.mealTimeIds.includes(id)) return cat;
+    const remainingIds = cat.mealTimeIds.filter((mtId) => mtId !== id);
+    const remainingNames = remainingIds
+      .map((mtId) => next.find((mt) => mt.id === mtId)?.name)
+      .filter((n): n is string => Boolean(n));
+    return {
+      ...cat,
+      mealTimeIds: remainingIds,
+      mealTimes: remainingNames,
+    };
+  });
   writeDb(db);
   return true;
 }
@@ -879,6 +1117,8 @@ export interface FoodFilterOptions {
   foodType?: FoodType;
   mealTimeId?: string;
   mealTime?: string;
+  activeMealTimeOnly?: boolean;
+  now?: Date;
   availableOnly?: boolean;
   search?: string;
 }
@@ -890,6 +1130,13 @@ export function listFoods(filters?: FoodFilterOptions): AdminFoodItem[] {
   const normalizedMealTimeId = filters?.mealTimeId?.trim();
   const normalizedMealTimeName = filters?.mealTime?.trim().toLowerCase();
   const normalizedSearch = filters?.search?.trim().toLowerCase();
+  const openMealTimeIds = filters?.activeMealTimeOnly
+    ? new Set(
+        db.mealTimes
+          .filter((mt) => isMealTimeOpenNow(mt, filters.now))
+          .map((mt) => mt.id),
+      )
+    : null;
 
   return [...db.foods]
     .filter((food) => {
@@ -927,6 +1174,12 @@ export function listFoods(filters?: FoodFilterOptions): AdminFoodItem[] {
         )
       ) {
         return false;
+      }
+      if (openMealTimeIds) {
+        const isInOpenWindow = food.mealTimeIds.some((mtId) =>
+          openMealTimeIds.has(mtId),
+        );
+        if (!isInOpenWindow) return false;
       }
       if (filters?.availableOnly && !food.isAvailable) {
         return false;

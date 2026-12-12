@@ -1,4 +1,5 @@
 import 'category_model.dart';
+import 'meal_time_model.dart';
 
 /// Customization option for a dish (e.g., Spice Level, Extra Cheese).
 class FoodCustomizationOption {
@@ -28,6 +29,7 @@ class FoodModel {
     required this.foodType,
     required this.imageUrl,
     required this.prepTime,
+    this.mealTimeIds = const [],
     this.isPopular = false,
     this.isBestSeller = false,
     this.isRecommended = false,
@@ -52,6 +54,9 @@ class FoodModel {
 
   factory FoodModel.fromJson(Map<String, dynamic> json) {
     final fallbackIsVeg = json['isVeg'] is bool ? json['isVeg'] as bool : true;
+    final rawMealTimeIds = json['mealTimeIds'] is List
+        ? (json['mealTimeIds'] as List).map((e) => e.toString()).toList()
+        : const <String>[];
     return FoodModel(
       id: (json['id'] ?? '').toString(),
       name: (json['name'] ?? '').toString(),
@@ -68,6 +73,7 @@ class FoodModel {
       ),
       imageUrl: (json['imageUrl'] ?? '').toString(),
       prepTime: (json['prepTime'] ?? '20 mins').toString(),
+      mealTimeIds: rawMealTimeIds,
       isPopular: json['isPopular'] == true,
       isBestSeller: json['isBestSeller'] == true,
       isRecommended: json['isRecommended'] == true,
@@ -87,6 +93,7 @@ class FoodModel {
   final FoodType foodType;
   final String imageUrl;
   final String prepTime;
+  final List<String> mealTimeIds;
   final bool isPopular;
   final bool isBestSeller;
   final bool isRecommended;
@@ -95,4 +102,10 @@ class FoodModel {
   final List<FoodCustomizationOption> addOnOptions;
 
   bool get isVeg => foodType == FoodType.veg;
+
+  bool isAvailableNow([DateTime? now]) => MealTimeCatalog.isAnyMealTimeOpen(
+    mealTimeIds,
+    categoryId: categoryId,
+    now: now,
+  );
 }

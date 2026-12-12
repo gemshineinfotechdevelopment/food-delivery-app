@@ -5,6 +5,8 @@ export interface AdminCategory {
   name: string;
   subtitle: string;
   imageUrl: string;
+  mealTimeIds: string[];
+  mealTimes: string[];
   isActive: boolean;
   createdAt: string;
 }
@@ -12,6 +14,8 @@ export interface AdminCategory {
 export interface AdminMealTime {
   id: string;
   name: string;
+  startTime: string;
+  endTime: string;
   isActive: boolean;
   createdAt: string;
 }

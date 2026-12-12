@@ -201,6 +201,7 @@ class DummyFoodData {
       imageUrl:
           'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=800&q=80',
       prepTime: '12 mins',
+      mealTimeIds: ['breakfast'],
       isPopular: true,
     ),
     FoodModel(
@@ -217,6 +218,7 @@ class DummyFoodData {
       imageUrl:
           'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=800&q=80',
       prepTime: '15 mins',
+      mealTimeIds: ['breakfast', 'dinner'],
       isPopular: true,
       isBestSeller: true,
       badge: 'Morning Hit',
@@ -486,17 +488,17 @@ class DummyFoodData {
     ),
   ];
 
-  static final List<FoodModel> popularFoods = List.unmodifiable(
-    foods.where((f) => f.isPopular),
-  );
+  static List<FoodModel> get popularFoods => foods
+      .where((f) => f.isPopular && f.isAvailableNow())
+      .toList(growable: false);
 
-  static final List<FoodModel> bestSellerFoods = List.unmodifiable(
-    foods.where((f) => f.isBestSeller),
-  );
+  static List<FoodModel> get bestSellerFoods => foods
+      .where((f) => f.isBestSeller && f.isAvailableNow())
+      .toList(growable: false);
 
-  static final List<FoodModel> recommendedFoods = List.unmodifiable(
-    foods.where((f) => f.isRecommended),
-  );
+  static List<FoodModel> get recommendedFoods => foods
+      .where((f) => f.isRecommended && f.isAvailableNow())
+      .toList(growable: false);
 
   static final Map<String, FoodModel> _foodById = {
     for (final food in foods) food.id: food,
@@ -508,11 +510,14 @@ class DummyFoodData {
     FoodType? foodType,
     String category = 'All',
     String query = '',
+    bool respectMealTime = true,
   }) {
     final normalizedCategory = category.trim().toLowerCase();
     final normalizedQuery = query.trim().toLowerCase();
+    final now = DateTime.now();
 
     return foods.where((food) {
+      if (respectMealTime && !food.isAvailableNow(now)) return false;
       if (foodType != null && food.foodType != foodType) return false;
       if (normalizedCategory.isNotEmpty && normalizedCategory != 'all') {
         final matchesCategory =

@@ -1,20 +1,33 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { AdminShell } from "@/components/AdminShell";
 import { ArrowLeftIcon, MealTimeIcon, PlusIcon } from "@/components/Icons";
 import type { AdminCategory, AdminMealTime } from "@/lib/admin-types";
 
-interface MealTimeWithCount extends AdminMealTime {
+interface MealTimeWithMeta extends AdminMealTime {
   productCount?: number;
+  isOpenNow?: boolean;
 }
 
 type ActiveForm = "category" | "mealTime" | null;
 
+function formatTime12h(value: string): string {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value.trim());
+  if (!match) return value;
+  const hour24 = Number.parseInt(match[1], 10);
+  const minute = match[2];
+  const period = hour24 >= 12 ? "PM" : "AM";
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return `${hour12}:${minute} ${period}`;
+}
+
 export default function CategoriesPage() {
+  const router = useRouter();
   const [categories, setCategories] = useState<AdminCategory[]>([]);
-  const [mealTimes, setMealTimes] = useState<MealTimeWithCount[]>([]);
+  const [mealTimes, setMealTimes] = useState<MealTimeWithMeta[]>([]);
   const [search, setSearch] = useState("");
 
   // Active inline form state (no popup modal)
@@ -27,6 +40,7 @@ export default function CategoriesPage() {
   const [catName, setCatName] = useState("");
   const [catSubtitle, setCatSubtitle] = useState("");
   const [catImageUrl, setCatImageUrl] = useState("");
+  const [catMealTimeIds, setCatMealTimeIds] = useState<string[]>([]);
   const [catIsActive, setCatIsActive] = useState(true);
 
   // Meal Time form state
@@ -34,6 +48,8 @@ export default function CategoriesPage() {
     null,
   );
   const [mealTimeName, setMealTimeName] = useState("");
+  const [mealTimeStart, setMealTimeStart] = useState("08:00");
+  const [mealTimeEnd, setMealTimeEnd] = useState("11:30");
   const [mealTimeIsActive, setMealTimeIsActive] = useState(true);
 
   const [saving, setSaving] = useState(false);
@@ -47,7 +63,7 @@ export default function CategoriesPage() {
     ]);
     const catsJson = (await catsRes.json()) as { categories?: AdminCategory[] };
     const mealJson = (await mealRes.json()) as {
-      mealTimes?: MealTimeWithCount[];
+      mealTimes?: MealTimeWithMeta[];
     };
     setCategories(catsJson.categories ?? []);
     setMealTimes(mealJson.mealTimes ?? []);
@@ -63,15 +79,26 @@ export default function CategoriesPage() {
     setCatName("");
     setCatSubtitle("");
     setCatImageUrl("");
+    setCatMealTimeIds([]);
     setCatIsActive(true);
     setEditingMealTimeId(null);
     setMealTimeName("");
+    setMealTimeStart("08:00");
+    setMealTimeEnd("11:30");
     setMealTimeIsActive(true);
     setFormError(null);
   }
 
   function openAddCategory() {
     resetForms();
+    const defaultMealIds = mealTimes
+      .filter((mt) => mt.id === "lunch" || mt.id === "dinner")
+      .map((mt) => mt.id);
+    setCatMealTimeIds(
+      defaultMealIds.length > 0
+        ? defaultMealIds
+        : mealTimes.slice(0, 1).map((mt) => mt.id),
+    );
     setNotice(null);
     setActiveForm("category");
   }
@@ -82,9 +109,18 @@ export default function CategoriesPage() {
     setCatName(category.name);
     setCatSubtitle(category.subtitle);
     setCatImageUrl(category.imageUrl);
+    setCatMealTimeIds(category.mealTimeIds ?? []);
     setCatIsActive(category.isActive);
     setNotice(null);
     setActiveForm("category");
+  }
+
+  function toggleCategoryMealTime(mealTimeId: string) {
+    setCatMealTimeIds((prev) =>
+      prev.includes(mealTimeId)
+        ? prev.filter((id) => id !== mealTimeId)
+        : [...prev, mealTimeId],
+    );
   }
 
   function openAddMealTime() {
@@ -93,10 +129,12 @@ export default function CategoriesPage() {
     setActiveForm("mealTime");
   }
 
-  function startEditMealTime(mealTime: MealTimeWithCount) {
+  function startEditMealTime(mealTime: MealTimeWithMeta) {
     resetForms();
     setEditingMealTimeId(mealTime.id);
     setMealTimeName(mealTime.name);
+    setMealTimeStart(mealTime.startTime || "08:00");
+    setMealTimeEnd(mealTime.endTime || "11:30");
     setMealTimeIsActive(mealTime.isActive);
     setNotice(null);
     setActiveForm("mealTime");
@@ -112,6 +150,11 @@ export default function CategoriesPage() {
       return;
     }
 
+    if (catMealTimeIds.length === 0) {
+      setFormError("Please select at least one meal time for this category.");
+      return;
+    }
+
     setSaving(true);
     try {
       const res = await fetch("/api/admin/categories", {
@@ -122,6 +165,7 @@ export default function CategoriesPage() {
           name: catName,
           subtitle: catSubtitle,
           imageUrl: catImageUrl,
+          mealTimeIds: catMealTimeIds,
           isActive: catIsActive,
         }),
       });
@@ -155,6 +199,11 @@ export default function CategoriesPage() {
       return;
     }
 
+    if (!mealTimeStart || !mealTimeEnd || mealTimeStart === mealTimeEnd) {
+      setFormError("Please choose valid and distinct start and end times.");
+      return;
+    }
+
     const isDuplicate = mealTimes.some(
       (mt) =>
         mt.id !== editingMealTimeId &&
@@ -173,6 +222,8 @@ export default function CategoriesPage() {
         body: JSON.stringify({
           ...(editingMealTimeId ? { id: editingMealTimeId } : {}),
           name: trimmed,
+          startTime: mealTimeStart,
+          endTime: mealTimeEnd,
           isActive: mealTimeIsActive,
         }),
       });
@@ -182,8 +233,8 @@ export default function CategoriesPage() {
       } else {
         setNotice(
           editingMealTimeId
-            ? `Updated meal time "${trimmed}".`
-            : `Added meal time "${trimmed}".`,
+            ? `Updated meal time "${trimmed}" (${formatTime12h(mealTimeStart)} – ${formatTime12h(mealTimeEnd)}).`
+            : `Added meal time "${trimmed}" (${formatTime12h(mealTimeStart)} – ${formatTime12h(mealTimeEnd)}).`,
         );
         resetForms();
         await loadData();
@@ -216,7 +267,7 @@ export default function CategoriesPage() {
     }
   }
 
-  async function handleToggleMealTimeActive(mealTime: MealTimeWithCount) {
+  async function handleToggleMealTimeActive(mealTime: MealTimeWithMeta) {
     await fetch("/api/admin/meal-times", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -225,7 +276,7 @@ export default function CategoriesPage() {
     await loadData();
   }
 
-  async function handleDeleteMealTime(mealTime: MealTimeWithCount) {
+  async function handleDeleteMealTime(mealTime: MealTimeWithMeta) {
     const res = await fetch(
       `/api/admin/meal-times?id=${encodeURIComponent(mealTime.id)}`,
       { method: "DELETE" },
@@ -241,20 +292,22 @@ export default function CategoriesPage() {
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
-      c.name.toLowerCase().includes(q) || c.subtitle.toLowerCase().includes(q)
+      c.name.toLowerCase().includes(q) ||
+      c.subtitle.toLowerCase().includes(q) ||
+      c.mealTimes.some((mt) => mt.toLowerCase().includes(q))
     );
   });
 
   const subtitleText =
     activeForm === "category"
       ? editingCategoryId
-        ? "Update category details and menu visibility"
-        : "Create a new menu category"
+        ? "Update category details, meal times, and menu visibility"
+        : "Create a new menu category and assign its default meal times"
       : activeForm === "mealTime"
         ? editingMealTimeId
-          ? "Update meal time name and availability"
-          : "Create a new meal slot (e.g. Breakfast, Lunch, Dinner)"
-        : "Manage menu categories and meal times (Breakfast, Lunch, Dinner, Evening Snacks)";
+          ? "Update meal time name, serving hours, and availability"
+          : "Create a meal slot with automatic serving hours"
+        : "Click any meal time card to view its dishes and manage serving hours";
 
   return (
     <AdminShell
@@ -300,8 +353,8 @@ export default function CategoriesPage() {
               </h3>
               <p className="card-subtitle">
                 {editingCategoryId
-                  ? "Update category details and menu visibility"
-                  : "Organize dishes under clean kitchen categories"}
+                  ? "Update category details and default meal times"
+                  : "Products added under this category automatically inherit these meal times"}
               </p>
             </div>
             <button type="button" className="btn-outline" onClick={resetForms}>
@@ -363,6 +416,66 @@ export default function CategoriesPage() {
               />
             </div>
 
+            <div className="form-field form-field-full">
+              <span className="form-label">
+                Default Meal Times *{" "}
+                <span
+                  style={{
+                    fontWeight: 500,
+                    color: "var(--text-muted)",
+                    fontSize: 12,
+                  }}
+                >
+                  (New products in this category automatically go into these meal times)
+                </span>
+              </span>
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: 10,
+                  marginTop: 2,
+                }}
+              >
+                {mealTimes.map((mt) => {
+                  const checked = catMealTimeIds.includes(mt.id);
+                  return (
+                    <label
+                      key={mt.id}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: "9px 14px",
+                        borderRadius: 10,
+                        border: checked
+                          ? "1.5px solid var(--red-primary)"
+                          : "1.5px solid #e5d5d5",
+                        background: checked ? "var(--bg-red-soft)" : "#ffffff",
+                        color: checked
+                          ? "var(--red-primary)"
+                          : "var(--text-dark)",
+                        fontSize: 13.5,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleCategoryMealTime(mt.id)}
+                        style={{ accentColor: "#dc2626", cursor: "pointer" }}
+                      />
+                      <span>
+                        {mt.name} ({formatTime12h(mt.startTime)} –{" "}
+                        {formatTime12h(mt.endTime)})
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
             <div
               className="form-field-full"
               style={{
@@ -376,9 +489,7 @@ export default function CategoriesPage() {
               }}
             >
               <div>
-                <div className="form-toggle-title">
-                  Visible on Menu
-                </div>
+                <div className="form-toggle-title">Visible on Menu</div>
                 <div className="form-toggle-subtitle">
                   Show this category to customers
                 </div>
@@ -432,8 +543,8 @@ export default function CategoriesPage() {
               </h3>
               <p className="card-subtitle">
                 {editingMealTimeId
-                  ? "Rename or toggle visibility for this meal time"
-                  : "Meal time names must be unique (e.g. Breakfast, Lunch, Dinner, Evening Snacks)"}
+                  ? "Update serving hours — dishes outside these hours are automatically hidden from customers"
+                  : "Set a unique name and serving hours (e.g. Breakfast: 8:00 AM to 11:30 AM)"}
               </p>
             </div>
             <button type="button" className="btn-outline" onClick={resetForms}>
@@ -469,6 +580,34 @@ export default function CategoriesPage() {
               />
             </div>
 
+            <div className="form-field">
+              <label className="form-label" htmlFor="meal-time-start">
+                Start Time *
+              </label>
+              <input
+                id="meal-time-start"
+                type="time"
+                className="input"
+                value={mealTimeStart}
+                onChange={(e) => setMealTimeStart(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-field">
+              <label className="form-label" htmlFor="meal-time-end">
+                End Time *
+              </label>
+              <input
+                id="meal-time-end"
+                type="time"
+                className="input"
+                value={mealTimeEnd}
+                onChange={(e) => setMealTimeEnd(e.target.value)}
+                required
+              />
+            </div>
+
             <div
               className="form-field-full"
               style={{
@@ -482,11 +621,10 @@ export default function CategoriesPage() {
               }}
             >
               <div>
-                <div className="form-toggle-title">
-                  Active Meal Time
-                </div>
+                <div className="form-toggle-title">Active Meal Time</div>
                 <div className="form-toggle-subtitle">
-                  Available for selection in Add/Edit Product forms
+                  Dishes in this meal time only show during{" "}
+                  {formatTime12h(mealTimeStart)} – {formatTime12h(mealTimeEnd)}
                 </div>
               </div>
               <button
@@ -535,11 +673,9 @@ export default function CategoriesPage() {
           <section className="card">
             <div className="toolbar">
               <div>
-                <h3 className="card-title">
-                  Meal Times ({mealTimes.length})
-                </h3>
+                <h3 className="card-title">Meal Times ({mealTimes.length})</h3>
                 <p className="card-subtitle">
-                  Breakfast, Lunch, Dinner, Evening Snacks — enable, edit, or add serving times
+                  Time-based serving windows — dishes are hidden automatically once their window ends. Click any card to view its dishes.
                 </p>
               </div>
               <button
@@ -553,112 +689,150 @@ export default function CategoriesPage() {
             </div>
 
             <div className="cards-grid-3">
-              {mealTimes.map((mealTime) => (
-                <article
-                  key={mealTime.id}
-                  style={{
-                    background: "#ffffff",
-                    border: mealTime.isActive
-                      ? "1px solid var(--red-border)"
-                      : "1px solid var(--border-light)",
-                    borderRadius: 16,
-                    padding: 16,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 12,
-                    boxShadow: "var(--shadow-sm)",
-                  }}
-                >
-                  <div
+              {mealTimes.map((mealTime) => {
+                const dishCount = mealTime.productCount ?? 0;
+                const statusLabel = !mealTime.isActive
+                  ? "Disabled"
+                  : mealTime.isOpenNow
+                    ? "Live Now"
+                    : "Off Hours";
+
+                return (
+                  <article
+                    key={mealTime.id}
+                    onClick={() =>
+                      router.push(
+                        `/categories/meal-time?id=${encodeURIComponent(mealTime.id)}`,
+                      )
+                    }
                     style={{
+                      background: "#ffffff",
+                      border: mealTime.isActive
+                        ? "1px solid var(--red-border)"
+                        : "1px solid var(--border-light)",
+                      borderRadius: 16,
+                      padding: 16,
                       display: "flex",
-                      alignItems: "flex-start",
-                      justifyContent: "space-between",
+                      flexDirection: "column",
                       gap: 12,
+                      boxShadow: "var(--shadow-sm)",
+                      cursor: "pointer",
+                      transition: "all 0.15s ease",
                     }}
                   >
                     <div
-                      style={{ display: "flex", alignItems: "center", gap: 10 }}
+                      style={{
+                        display: "flex",
+                        alignItems: "flex-start",
+                        justifyContent: "space-between",
+                        gap: 12,
+                      }}
                     >
                       <div
-                        className="kpi-icon"
-                        style={{ width: 38, height: 38 }}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 10,
+                        }}
                       >
-                        <MealTimeIcon />
-                      </div>
-                      <div>
-                        <h4
-                          style={{
-                            margin: 0,
-                            fontSize: 16,
-                            fontWeight: 700,
-                            color: "var(--text-dark)",
-                          }}
+                        <div
+                          className="kpi-icon"
+                          style={{ width: 40, height: 40 }}
                         >
-                          {mealTime.name}
-                        </h4>
-                        <span
-                          style={{
-                            fontSize: 13,
-                            color: "var(--text-muted)",
-                            fontWeight: 500,
-                          }}
-                        >
-                          {mealTime.productCount ?? 0} product
-                          {(mealTime.productCount ?? 0) === 1 ? "" : "s"}
-                        </span>
+                          <MealTimeIcon />
+                        </div>
+                        <div>
+                          <h4
+                            style={{
+                              margin: 0,
+                              fontSize: 16,
+                              fontWeight: 700,
+                              color: "var(--text-dark)",
+                            }}
+                          >
+                            {mealTime.name}
+                          </h4>
+                          <div
+                            style={{
+                              fontSize: 12.5,
+                              color: "var(--red-primary)",
+                              fontWeight: 700,
+                              marginTop: 2,
+                            }}
+                          >
+                            {formatTime12h(mealTime.startTime)} –{" "}
+                            {formatTime12h(mealTime.endTime)}
+                          </div>
+                          <span
+                            style={{
+                              fontSize: 12.5,
+                              color: "var(--text-muted)",
+                              fontWeight: 500,
+                            }}
+                          >
+                            {dishCount} dish{dishCount === 1 ? "" : "es"} • Click to open
+                          </span>
+                        </div>
                       </div>
-                    </div>
 
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={mealTime.isActive}
-                      aria-label={`Toggle ${mealTime.name}`}
-                      onClick={() => handleToggleMealTimeActive(mealTime)}
-                      className={`toggle-switch ${mealTime.isActive ? "toggle-switch-on" : ""}`}
-                    >
-                      <span className="toggle-knob" />
-                    </button>
-                  </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      paddingTop: 10,
-                      borderTop: "1px solid var(--border-light)",
-                      gap: 8,
-                    }}
-                  >
-                    <span
-                      className={
-                        mealTime.isActive ? "badge-solid-red" : "badge-white"
-                      }
-                    >
-                      {mealTime.isActive ? "Enabled" : "Disabled"}
-                    </span>
-
-                    <div style={{ display: "flex", gap: 8 }}>
                       <button
                         type="button"
-                        className="btn-outline"
-                        onClick={() => startEditMealTime(mealTime)}
+                        role="switch"
+                        aria-checked={mealTime.isActive}
+                        aria-label={`Toggle ${mealTime.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleToggleMealTimeActive(mealTime);
+                        }}
+                        className={`toggle-switch ${mealTime.isActive ? "toggle-switch-on" : ""}`}
                       >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-danger-ghost"
-                        onClick={() => handleDeleteMealTime(mealTime)}
-                      >
-                        Delete
+                        <span className="toggle-knob" />
                       </button>
                     </div>
-                  </div>
-                </article>
-              ))}
+
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        paddingTop: 10,
+                        borderTop: "1px solid var(--border-light)",
+                        gap: 8,
+                      }}
+                    >
+                      <span
+                        className={
+                          mealTime.isOpenNow && mealTime.isActive
+                            ? "badge-solid-red"
+                            : "badge-white"
+                        }
+                      >
+                        {statusLabel}
+                      </span>
+
+                      <div
+                        style={{ display: "flex", gap: 8 }}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          className="btn-outline"
+                          onClick={() => startEditMealTime(mealTime)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-danger-ghost"
+                          onClick={() => handleDeleteMealTime(mealTime)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </section>
 
@@ -670,7 +844,7 @@ export default function CategoriesPage() {
                   All Categories ({filteredCategories.length})
                 </h3>
                 <p className="card-subtitle">
-                  Toggle visibility, edit details, or delete categories
+                  Each category automatically assigns its default meal times to new products
                 </p>
               </div>
               <div
@@ -692,6 +866,7 @@ export default function CategoriesPage() {
                 <thead>
                   <tr>
                     <th>Category</th>
+                    <th>Default Meal Times</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -721,6 +896,21 @@ export default function CategoriesPage() {
                               {category.subtitle}
                             </div>
                           </div>
+                        </div>
+                      </td>
+                      <td>
+                        <div
+                          style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            gap: 6,
+                          }}
+                        >
+                          {(category.mealTimes ?? []).map((mtName) => (
+                            <span key={mtName} className="badge-red">
+                              {mtName}
+                            </span>
+                          ))}
                         </div>
                       </td>
                       <td>
@@ -760,7 +950,7 @@ export default function CategoriesPage() {
                   {filteredCategories.length === 0 && (
                     <tr>
                       <td
-                        colSpan={3}
+                        colSpan={4}
                         style={{
                           textAlign: "center",
                           color: "var(--text-muted)",

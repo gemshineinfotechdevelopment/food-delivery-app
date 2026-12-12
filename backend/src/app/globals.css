@@ -547,6 +547,7 @@ textarea {
   color: var(--red-primary);
   background: var(--bg-red-soft);
   border-bottom: 1px solid var(--red-border);
+  white-space: nowrap;
 }
 
 .data-table td {
@@ -592,6 +593,7 @@ textarea {
   background: var(--bg-red-soft);
   color: var(--red-primary);
   border: 1px solid var(--red-border);
+  white-space: nowrap;
 }
 
 .badge-solid-red {
@@ -603,6 +605,7 @@ textarea {
   font-weight: 600;
   background: var(--red-primary);
   color: #ffffff;
+  white-space: nowrap;
 }
 
 .badge-white {
@@ -615,6 +618,7 @@ textarea {
   background: #ffffff;
   color: var(--text-muted);
   border: 1px solid var(--border-light);
+  white-space: nowrap;
 }
 
 .badge-veg {
@@ -628,6 +632,7 @@ textarea {
   background: #ecfdf3;
   color: #15803d;
   border: 1px solid #bbf7d0;
+  white-space: nowrap;
 }
 
 .badge-nonveg {
@@ -641,6 +646,7 @@ textarea {
   background: #fef2f2;
   color: #dc2626;
   border: 1px solid #fecaca;
+  white-space: nowrap;
 }
 
 .diet-symbol {

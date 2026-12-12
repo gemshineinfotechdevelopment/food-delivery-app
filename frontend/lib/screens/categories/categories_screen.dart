@@ -8,6 +8,7 @@ import '../../core/constants/app_text_styles.dart';
 import '../../data/dummy_category_data.dart';
 import '../../data/dummy_food_data.dart';
 import '../../models/category_model.dart';
+import '../../models/meal_time_model.dart';
 import '../../providers/cart_provider.dart';
 import '../../widgets/cart/cart_item_card.dart';
 import '../../widgets/common/custom_empty_state.dart';
@@ -147,16 +148,26 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text(heading, style: AppTextStyles.h2),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Text(
+              MealTimeCatalog.currentServingSummary(),
+              style: AppTextStyles.caption.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
           Expanded(
             child: filteredFoods.isEmpty
                 ? CustomEmptyState(
                     icon: Icons.no_meals_rounded,
-                    title: 'No $typeLabel items in $_selectedCategory',
+                    title: 'No $typeLabel items in $_selectedCategory right now',
                     subtitle:
-                        'Switch between All, Veg, Non-Veg, or pick another category.',
+                        '${MealTimeCatalog.currentServingSummary()}. Dishes outside current meal hours are hidden.',
                     actionLabel: 'Show All Products',
                     onAction: () {
                       setState(() {

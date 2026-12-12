@@ -10,6 +10,7 @@ import '../../data/dummy_food_data.dart';
 import '../../models/address_model.dart';
 import '../../models/category_model.dart';
 import '../../models/food_model.dart';
+import '../../models/meal_time_model.dart';
 import '../../providers/cart_provider.dart';
 import '../../widgets/cart/cart_item_card.dart';
 import '../../widgets/cart/coupon_card.dart';
@@ -466,6 +467,56 @@ class _HomeScreenState extends State<HomeScreen> {
               child: PromoBanner(onOrderNow: _scrollToPopular),
             ),
 
+            // 3b. Active Meal Time Indicator
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: MealTimeCatalog.activeSlotsAt().isNotEmpty
+                        ? AppColors.primarySoft
+                        : AppColors.secondary,
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+                    border: Border.all(
+                      color: MealTimeCatalog.activeSlotsAt().isNotEmpty
+                          ? AppColors.primary.withValues(alpha: 0.28)
+                          : AppColors.border,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 16,
+                        color: MealTimeCatalog.activeSlotsAt().isNotEmpty
+                            ? AppColors.primary
+                            : AppColors.textMuted,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          MealTimeCatalog.currentServingSummary(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: MealTimeCatalog.activeSlotsAt().isNotEmpty
+                                ? AppColors.primaryDark
+                                : AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
             // 4. Food Categories (independent categories + product-level Veg/Non-Veg filter)
             SliverToBoxAdapter(
               child: CategoryList(
@@ -632,6 +683,43 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ],
+
+            if (popular.isEmpty && bestSellers.isEmpty && recommended.isEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                  child: Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: AppColors.secondary,
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusLg,
+                      ),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      children: [
+                        const Icon(
+                          Icons.restaurant_menu_rounded,
+                          size: 32,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'No Dishes Open Right Now',
+                          style: AppTextStyles.h3,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          MealTimeCatalog.currentServingSummary(),
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.bodyMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
 
             // 8. Special Offers
             SliverToBoxAdapter(

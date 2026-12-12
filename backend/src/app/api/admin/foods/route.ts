@@ -89,13 +89,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const hasExplicitMealTimes =
+      (Array.isArray(body.mealTimeIds) && body.mealTimeIds.length > 0) ||
+      (Array.isArray(body.meal_time_ids) && body.meal_time_ids.length > 0) ||
+      (Array.isArray(body.mealTimes) && body.mealTimes.length > 0);
+
     const resolvedMealTimes = resolveMealTimeRefs({
-      mealTimeIds: Array.isArray(body.mealTimeIds)
-        ? body.mealTimeIds
-        : Array.isArray(body.meal_time_ids)
-          ? body.meal_time_ids
-          : undefined,
-      mealTimes: Array.isArray(body.mealTimes) ? body.mealTimes : undefined,
+      mealTimeIds: hasExplicitMealTimes
+        ? Array.isArray(body.mealTimeIds)
+          ? body.mealTimeIds
+          : Array.isArray(body.meal_time_ids)
+            ? body.meal_time_ids
+            : undefined
+        : resolvedCategory.mealTimeIds,
+      mealTimes: hasExplicitMealTimes && Array.isArray(body.mealTimes)
+        ? body.mealTimes
+        : undefined,
     });
     if (resolvedMealTimes.length === 0) {
       return NextResponse.json(

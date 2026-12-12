@@ -3,6 +3,7 @@ import { connection, NextRequest, NextResponse } from "next/server";
 import {
   createMealTime,
   deleteMealTime,
+  isMealTimeOpenNow,
   listFoods,
   listMealTimes,
   updateMealTime,
@@ -16,6 +17,7 @@ export async function GET() {
   return NextResponse.json({
     mealTimes: mealTimes.map((mt) => ({
       ...mt,
+      isOpenNow: isMealTimeOpenNow(mt),
       productCount: foods.filter((f) => f.mealTimeIds.includes(mt.id)).length,
     })),
   });
@@ -26,10 +28,22 @@ export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const name = typeof body.name === "string" ? body.name : "";
+    const startTime =
+      typeof body.startTime === "string"
+        ? body.startTime
+        : typeof body.start_time === "string"
+          ? body.start_time
+          : undefined;
+    const endTime =
+      typeof body.endTime === "string"
+        ? body.endTime
+        : typeof body.end_time === "string"
+          ? body.end_time
+          : undefined;
     const isActive =
       typeof body.isActive === "boolean" ? body.isActive : true;
 
-    const result = createMealTime({ name, isActive });
+    const result = createMealTime({ name, startTime, endTime, isActive });
     if (result.error) {
       return NextResponse.json(
         { error: result.error },
@@ -60,6 +74,16 @@ export async function PATCH(request: NextRequest) {
 
     const result = updateMealTime(id, {
       ...(typeof body.name === "string" ? { name: body.name } : {}),
+      ...(typeof body.startTime === "string"
+        ? { startTime: body.startTime }
+        : typeof body.start_time === "string"
+          ? { startTime: body.start_time }
+          : {}),
+      ...(typeof body.endTime === "string"
+        ? { endTime: body.endTime }
+        : typeof body.end_time === "string"
+          ? { endTime: body.end_time }
+          : {}),
       ...(typeof body.isActive === "boolean"
         ? { isActive: body.isActive }
         : {}),

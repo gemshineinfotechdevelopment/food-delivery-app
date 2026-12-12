@@ -30,12 +30,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const mealTimeIds = Array.isArray(body.mealTimeIds)
+      ? body.mealTimeIds.filter((v): v is string => typeof v === "string")
+      : Array.isArray(body.meal_time_ids)
+        ? body.meal_time_ids.filter((v): v is string => typeof v === "string")
+        : undefined;
+    const mealTimes = Array.isArray(body.mealTimes)
+      ? body.mealTimes.filter((v): v is string => typeof v === "string")
+      : undefined;
+
     const created = createCategory({
       name,
       subtitle: subtitle || "Freshly curated dishes",
       imageUrl:
         imageUrl ||
         "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=400&q=80",
+      mealTimeIds,
+      mealTimes,
       isActive,
     });
 
@@ -59,10 +70,21 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
+    const mealTimeIds = Array.isArray(body.mealTimeIds)
+      ? body.mealTimeIds.filter((v): v is string => typeof v === "string")
+      : Array.isArray(body.meal_time_ids)
+        ? body.meal_time_ids.filter((v): v is string => typeof v === "string")
+        : undefined;
+    const mealTimes = Array.isArray(body.mealTimes)
+      ? body.mealTimes.filter((v): v is string => typeof v === "string")
+      : undefined;
+
     const updated = updateCategory(id, {
       ...(typeof body.name === "string" ? { name: body.name } : {}),
       ...(typeof body.subtitle === "string" ? { subtitle: body.subtitle } : {}),
       ...(typeof body.imageUrl === "string" ? { imageUrl: body.imageUrl } : {}),
+      ...(mealTimeIds !== undefined ? { mealTimeIds } : {}),
+      ...(mealTimes !== undefined ? { mealTimes } : {}),
       ...(typeof body.isActive === "boolean" ? { isActive: body.isActive } : {}),
     });
 

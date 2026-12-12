@@ -65,12 +65,22 @@ export default function ProductPage() {
     const loadedCats = catsJson.categories ?? [];
     setCategories(loadedCats);
     setMealTimes(mealJson.mealTimes ?? []);
-    setCategoryId((prev) => {
-      if (loadedCats.length === 0) return "";
-      if (prev && loadedCats.some((c) => c.id === prev)) return prev;
-      return loadedCats[0].id;
-    });
-  }, []);
+    if (loadedCats.length > 0) {
+      setCategoryId((prev) => {
+        const nextCatId =
+          prev && loadedCats.some((c) => c.id === prev)
+            ? prev
+            : loadedCats[0].id;
+        const matchedCat = loadedCats.find((c) => c.id === nextCatId);
+        if (!editingId && matchedCat) {
+          setSelectedMealTimeIds((prevMeals) =>
+            prevMeals.length > 0 ? prevMeals : matchedCat.mealTimeIds ?? [],
+          );
+        }
+        return nextCatId;
+      });
+    }
+  }, [editingId]);
 
   const loadProducts = useCallback(async () => {
     const params = new URLSearchParams();
@@ -104,23 +114,36 @@ export default function ProductPage() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("add") === "1") {
       setEditingId(null);
+      const preselectedMealTime = params.get("meal_time_id");
+      if (preselectedMealTime) {
+        setSelectedMealTimeIds([preselectedMealTime]);
+      }
       setShowForm(true);
     }
   }, []);
 
   function resetForm() {
+    const defaultCat = categories[0];
     setEditingId(null);
     setName("");
     setFoodType("");
-    setSelectedMealTimeIds([]);
+    setSelectedMealTimeIds(defaultCat?.mealTimeIds ?? []);
     setPrice("");
     setImageUrl("");
     setIsPopular(true);
     setIsBestSeller(false);
     setIsRecommended(true);
     setFormError(null);
-    if (categories.length > 0) {
-      setCategoryId(categories[0].id);
+    if (defaultCat) {
+      setCategoryId(defaultCat.id);
+    }
+  }
+
+  function handleCategoryChange(nextCategoryId: string) {
+    setCategoryId(nextCategoryId);
+    const matched = categories.find((c) => c.id === nextCategoryId);
+    if (matched) {
+      setSelectedMealTimeIds(matched.mealTimeIds ?? []);
     }
   }
 
@@ -346,7 +369,7 @@ export default function ProductPage() {
                   id="product-category"
                   className="select"
                   value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
+                  onChange={(e) => handleCategoryChange(e.target.value)}
                   required
                 >
                   {categories.map((cat) => (
@@ -386,7 +409,10 @@ export default function ProductPage() {
                       fontSize: 12,
                     }}
                   >
-                    (Select one or more)
+                    (Auto-filled from{" "}
+                    {categories.find((c) => c.id === categoryId)?.name ??
+                      "category"}
+                    {" — adjust anytime"})
                   </span>
                 </span>
                 <div
@@ -449,7 +475,7 @@ export default function ProductPage() {
                       color: "var(--red-primary)",
                     }}
                   >
-                    No active meal times found. Enable one in Meal Times first.
+                    No active meal times found. Enable one in Categories first.
                   </p>
                 )}
               </div>
@@ -550,25 +576,36 @@ export default function ProductPage() {
         </section>
       ) : (
         <section className="card">
-        <div className="toolbar">
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 14,
+            marginBottom: 18,
+          }}
+        >
           <div>
             <h3 className="card-title">Products ({products.length})</h3>
             <p className="card-subtitle">
-              Filter by category and Veg / Non-Veg food type, edit details, or pause availability
+              Filter by category, meal time, or food type
             </p>
           </div>
 
-          <div className="toolbar-filters" style={{ justifyContent: "flex-end" }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+              gap: 10,
+            }}
+          >
             <input
               className="input"
-              style={{ maxWidth: 220 }}
               placeholder="Search products..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
             <select
               className="select"
-              style={{ maxWidth: 180 }}
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
             >
@@ -581,7 +618,6 @@ export default function ProductPage() {
             </select>
             <select
               className="select"
-              style={{ maxWidth: 150 }}
               value={dietFilter}
               onChange={(e) =>
                 setDietFilter(e.target.value as "all" | FoodType)
@@ -593,7 +629,6 @@ export default function ProductPage() {
             </select>
             <select
               className="select"
-              style={{ maxWidth: 165 }}
               value={mealTimeFilter}
               onChange={(e) => setMealTimeFilter(e.target.value)}
             >
@@ -613,7 +648,7 @@ export default function ProductPage() {
               <tr>
                 <th>Product</th>
                 <th>Category</th>
-                <th>Meal Time</th>
+                <th style={{ textAlign: "center" }}>Meal Time</th>
                 <th>Food Type</th>
                 <th>Price</th>
                 <th>Status</th>
@@ -660,8 +695,16 @@ export default function ProductPage() {
                   <td>
                     <span className="badge-red">{product.category}</span>
                   </td>
-                  <td>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                  <td style={{ textAlign: "center" }}>
+                    <div
+                      style={{
+                        display: "inline-flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 6,
+                      }}
+                    >
                       {(product.mealTimes ?? []).map((mt) => (
                         <span key={mt} className="badge-white">
                           {mt}

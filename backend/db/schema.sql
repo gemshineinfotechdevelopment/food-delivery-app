@@ -36,8 +36,16 @@ CREATE INDEX IF NOT EXISTS idx_products_category_food_type
 CREATE TABLE IF NOT EXISTS meal_times (
   id VARCHAR(120) PRIMARY KEY,
   name VARCHAR(120) NOT NULL UNIQUE,
+  start_time VARCHAR(5) NOT NULL DEFAULT '08:00',
+  end_time VARCHAR(5) NOT NULL DEFAULT '11:30',
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS category_meal_times (
+  category_id VARCHAR(120) NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+  meal_time_id VARCHAR(120) NOT NULL REFERENCES meal_times(id) ON DELETE CASCADE,
+  PRIMARY KEY (category_id, meal_time_id)
 );
 
 CREATE TABLE IF NOT EXISTS product_meal_times (
