@@ -7,6 +7,10 @@ import {
   listOrders,
 } from "@/lib/admin-store";
 import {
+  isCustomerBlockedByPhone,
+  syncCustomerFromOrder,
+} from "@/lib/customer-store";
+import {
   validateOrderMealAvailability,
   type OrderItemInput,
 } from "@/lib/meal-service";
@@ -39,6 +43,14 @@ export async function POST(request: NextRequest) {
     const id = typeof body.id === "string" ? body.id.trim() : undefined;
     const orderDate =
       typeof body.orderDate === "string" ? body.orderDate.trim() : undefined;
+    const customerEmail =
+      typeof body.customerEmail === "string"
+        ? body.customerEmail.trim()
+        : undefined;
+    const deliveryAddress =
+      typeof body.deliveryAddress === "string"
+        ? body.deliveryAddress.trim()
+        : undefined;
     const items = Array.isArray(body.items)
       ? (body.items as OrderItemInput[])
       : undefined;
@@ -56,6 +68,13 @@ export async function POST(request: NextRequest) {
             "customerName, customerPhone, itemsSummary, and valid totalAmount are required.",
         },
         { status: 400 },
+      );
+    }
+
+    if (await isCustomerBlockedByPhone(customerPhone)) {
+      return NextResponse.json(
+        { error: "Customer account is blocked by the restaurant." },
+        { status: 403 },
       );
     }
 
@@ -88,6 +107,15 @@ export async function POST(request: NextRequest) {
       totalAmount,
       paymentMethod,
       orderDate,
+      customerEmail,
+      deliveryAddress,
+    });
+
+    await syncCustomerFromOrder({
+      customerName,
+      customerPhone,
+      customerEmail,
+      deliveryAddress,
     });
 
     return NextResponse.json({ order }, { status: 201 });

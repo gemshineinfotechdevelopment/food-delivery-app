@@ -131,7 +131,7 @@ void main() {
 
     // Tap a dish card to open Food Details Screen
     await tester.scrollUntilVisible(
-      find.text('Chicken Biryani'),
+      find.text('Popular Dishes'),
       -250,
       scrollable: verticalScrollable,
     );

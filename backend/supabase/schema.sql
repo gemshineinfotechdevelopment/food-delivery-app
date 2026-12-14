@@ -101,6 +101,46 @@ CREATE TABLE IF NOT EXISTS restaurant_settings (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS admin_users (
+  id VARCHAR(120) PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(160) NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  role VARCHAR(20) NOT NULL CHECK (role IN ('super-admin', 'admin')),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_users_email_role
+  ON admin_users (email, role);
+
+CREATE TABLE IF NOT EXISTS customers (
+  id VARCHAR(120) PRIMARY KEY,
+  phone_key VARCHAR(40) NOT NULL UNIQUE,
+  name VARCHAR(160) NOT NULL,
+  phone VARCHAR(40) NOT NULL,
+  email VARCHAR(160) NOT NULL DEFAULT '',
+  addresses JSONB NOT NULL DEFAULT '[]'::jsonb,
+  account_status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (
+    account_status IN ('active', 'blocked')
+  ),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_customers_phone_key ON customers (phone_key);
+CREATE INDEX IF NOT EXISTS idx_customers_status ON customers (account_status);
+
+CREATE TABLE IF NOT EXISTS customer_category_rules (
+  id VARCHAR(60) PRIMARY KEY DEFAULT 'default',
+  regular_min_orders INTEGER NOT NULL DEFAULT 2 CHECK (regular_min_orders >= 1),
+  vip_min_orders INTEGER NOT NULL DEFAULT 5 CHECK (vip_min_orders >= 1),
+  vip_min_spent NUMERIC(10, 2) NOT NULL DEFAULT 2000 CHECK (vip_min_spent >= 0),
+  inactive_days INTEGER NOT NULL DEFAULT 30 CHECK (inactive_days >= 1),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Enable Row Level Security (Next.js server uses service_role key; anon gets public menu read access)
 ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE meal_times ENABLE ROW LEVEL SECURITY;
@@ -110,6 +150,9 @@ ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE product_meal_times ENABLE ROW LEVEL SECURITY;
 ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE restaurant_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE admin_users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE customers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE customer_category_rules ENABLE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN

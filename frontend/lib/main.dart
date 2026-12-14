@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +7,7 @@ import 'core/routes/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'data/dummy_food_data.dart';
 import 'providers/cart_provider.dart';
+import 'providers/meal_availability_provider.dart';
 import 'providers/menu_provider.dart';
 import 'services/session_store.dart';
 
@@ -66,16 +68,21 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider.value(value: _cartProvider),
-        ChangeNotifierProvider.value(value: _menuProvider),
+    return ProviderScope(
+      overrides: [
+        menuProviderInstanceProvider.overrideWithValue(_menuProvider),
       ],
-      child: MaterialApp.router(
-        title: RestaurantProfile.name,
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        routerConfig: _router,
+      child: MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: _cartProvider),
+          ChangeNotifierProvider.value(value: _menuProvider),
+        ],
+        child: MaterialApp.router(
+          title: RestaurantProfile.name,
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          routerConfig: _router,
+        ),
       ),
     );
   }

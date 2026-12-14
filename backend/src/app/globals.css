@@ -2007,3 +2007,178 @@ textarea {
     padding: 14px 16px;
   }
 }
+
+/* ============================================================================
+ * Customer Management (Simple White Background & Minimal Category Badges)
+ * ==========================================================================*/
+.cust-filters-bar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.8fr) repeat(3, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.cust-clickable-row {
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.cust-clickable-row:hover td {
+  background: #fafafa;
+}
+
+.cust-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.cust-badge-new {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #dbeafe;
+}
+
+.cust-badge-regular {
+  background: #f0fdf4;
+  color: #15803d;
+  border-color: #dcfce7;
+}
+
+.cust-badge-vip {
+  background: #fefce8;
+  color: #a16207;
+  border-color: #fef08a;
+}
+
+.cust-badge-inactive {
+  background: #f3f4f6;
+  color: #4b5563;
+  border-color: #e5e7eb;
+}
+
+.cust-badge-blocked {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.cust-status-active {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #d1fae5;
+}
+
+.cust-status-blocked {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.cust-actions-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.cust-action-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: var(--text-dark);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.cust-action-btn:hover {
+  background: #f9fafb;
+  border-color: #d1d5db;
+}
+
+.cust-action-btn-danger {
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.cust-action-btn-danger:hover {
+  background: #fef2f2;
+}
+
+.cust-action-btn-success {
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.cust-action-btn-success:hover {
+  background: #ecfdf5;
+}
+
+.cust-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.cust-info-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+
+.cust-info-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin: 0 0 3px;
+}
+
+.cust-info-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-dark);
+  margin: 0;
+  word-break: break-word;
+}
+
+.cust-address-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+@media (max-width: 1024px) {
+  .cust-filters-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cust-details-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .cust-filters-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .cust-info-list {
+    grid-template-columns: 1fr;
+  }
+}

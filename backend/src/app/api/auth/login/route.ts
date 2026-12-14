@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import {
-  authenticateCredentials,
   createSessionToken,
   PANEL_SESSION_COOKIE,
 } from "@/lib/admin-auth";
+import { authenticatePanelUser } from "@/lib/admin-users-store";
 
 export async function POST(request: NextRequest) {
   try {
@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const check = authenticateCredentials(email, password);
+    const check = await authenticatePanelUser(email, password);
     if (!check.ok) {
       return NextResponse.json({ error: check.error }, { status: 401 });
     }

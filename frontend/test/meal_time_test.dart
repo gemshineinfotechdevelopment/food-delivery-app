@@ -109,7 +109,7 @@ void main() {
     expect(find.textContaining('Now Serving: Lunch'), findsOneWidget);
     expect(find.textContaining('Breakfast is currently closed'), findsOneWidget);
 
-    // Scroll to Menu Schedules showing Breakfast, Lunch, Dinner sections
+    // Scroll to Menu Schedules showing Breakfast, Lunch, Dinner always visible
     final verticalScrollable = find.byWidgetPredicate(
       (widget) => widget is Scrollable && widget.axis == Axis.vertical,
     );
@@ -120,30 +120,39 @@ void main() {
     );
     expect(find.text('Menu Schedules'), findsOneWidget);
     expect(find.text('Breakfast'), findsOneWidget);
-    expect(find.text('UNAVAILABLE'), findsWidgets);
+    expect(find.text('Next available: 7:00 AM'), findsOneWidget);
 
-    // Expanding inactive Breakfast section displays Idly with disabled Unavailable button
-    await tester.tap(find.text('Breakfast'));
-    await tester.pumpAndSettle();
+    // Unavailable Breakfast section stays visible (not hidden) with Idly & disabled Unavailable button
     expect(find.text('Idly'), findsOneWidget);
     expect(find.text('Unavailable'), findsWidgets);
 
-    // Lunch section shows green OPEN badge
+    // Order Now button for closed Breakfast card is disabled
+    final firstOrderButton = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Order Now').first,
+    );
+    expect(firstOrderButton.onPressed, isNull);
+
+    // Lunch section shows green Available badge and enabled Order Now button
     await tester.scrollUntilVisible(
       find.text('Lunch'),
       200,
       scrollable: verticalScrollable,
     );
     expect(find.text('Lunch'), findsOneWidget);
-    expect(find.text('OPEN'), findsOneWidget);
+    expect(find.text('Available'), findsOneWidget);
+    final lunchOrderButton = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Order Now').at(1),
+    );
+    expect(lunchOrderButton.onPressed, isNotNull);
 
-    // Dinner section shows UNAVAILABLE badge
+    // Dinner section shows Unavailable badge & Next available time
     await tester.scrollUntilVisible(
       find.text('Dinner'),
       200,
       scrollable: verticalScrollable,
     );
     expect(find.text('Dinner'), findsOneWidget);
+    expect(find.text('Next available: 7:00 PM'), findsOneWidget);
 
     // Search for Idly -> shown with closed status and disabled ordering
     await tester.tap(find.text('Search for dishes...'));

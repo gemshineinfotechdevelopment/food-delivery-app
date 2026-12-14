@@ -54,6 +54,7 @@ class MenuProvider extends ChangeNotifier {
   String? _serverTimeIst;
   bool _isLoading = false;
   bool _isBackendConnected = false;
+  String? _errorMessage;
 
   List<CategoryModel> get categories => _categories;
   List<FoodModel> get allFoods => _foods;
@@ -61,6 +62,7 @@ class MenuProvider extends ChangeNotifier {
   String? get serverTimeIst => _serverTimeIst;
   bool get isLoading => _isLoading;
   bool get isBackendConnected => _isBackendConnected;
+  String? get errorMessage => _errorMessage;
 
   DateTime get currentTime => _currentTime;
 
@@ -78,6 +80,27 @@ class MenuProvider extends ChangeNotifier {
       return a.startMinutes.compareTo(b.startMinutes);
     });
     return sorted;
+  }
+
+  /// Always returns the three primary menus (Breakfast, Lunch, Dinner) in display order.
+  List<MealTimeSlot> get primaryMealSections {
+    const targetIds = ['breakfast', 'lunch', 'dinner'];
+    final byId = <String, MealTimeSlot>{};
+    for (final slot in _mealTimes) {
+      final key = slot.id.trim().toLowerCase();
+      if (targetIds.contains(key)) {
+        byId[key] = slot;
+      } else {
+        final nameKey = slot.name.trim().toLowerCase();
+        if (targetIds.contains(nameKey)) {
+          byId[nameKey] = slot;
+        }
+      }
+    }
+    return [
+      for (final id in targetIds)
+        if (byId.containsKey(id)) byId[id]!,
+    ];
   }
 
   List<FoodModel> foodsForMealTime(
@@ -228,9 +251,12 @@ class MenuProvider extends ChangeNotifier {
       }
       _serverTimeIst = availability.serverTimeIst;
       _isBackendConnected = true;
+      _errorMessage = null;
       notifyListeners();
     } catch (_) {
       // Re-evaluate local IST clock even if backend is offline
+      _errorMessage =
+          'Could not refresh live menu hours. Showing latest saved schedule.';
       notifyListeners();
     }
   }
@@ -253,9 +279,12 @@ class MenuProvider extends ChangeNotifier {
       }
       _serverTimeIst = payload.serverTimeIst;
       _isBackendConnected = true;
+      _errorMessage = null;
     } catch (_) {
       // Keep local IST fallback when backend server is unreachable
       _isBackendConnected = false;
+      _errorMessage =
+          'Unable to reach kitchen server. Showing latest saved menu hours.';
     } finally {
       if (showLoader) {
         _isLoading = false;

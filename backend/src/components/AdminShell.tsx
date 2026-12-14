@@ -8,6 +8,7 @@ import {
   ArrowLeftIcon,
   BrandIcon,
   CategoriesIcon,
+  CustomersIcon,
   DashboardIcon,
   FoodIcon,
   MealTimeIcon,
@@ -35,6 +36,7 @@ interface AdminShellProps {
 const SUPER_ADMIN_NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: DashboardIcon },
   { href: "/orders", label: "Orders", icon: OrdersIcon },
+  { href: "/customers", label: "Customers", icon: CustomersIcon },
   { href: "/categories", label: "Categories", icon: CategoriesIcon },
   { href: "/meal-management", label: "Meal Management", icon: MealTimeIcon },
   { href: "/products", label: "Product", icon: FoodIcon },
@@ -46,6 +48,7 @@ const SUPER_ADMIN_NAV_ITEMS = [
 const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: DashboardIcon },
   { href: "/admin/orders", label: "Orders", icon: OrdersIcon },
+  { href: "/admin/customers", label: "Customers", icon: CustomersIcon },
   { href: "/admin/categories", label: "Categories", icon: CategoriesIcon },
   {
     href: "/admin/meal-management",

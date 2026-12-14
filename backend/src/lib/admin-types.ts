@@ -93,6 +93,63 @@ export interface AdminOrderSummary {
   status: OrderStatus;
   paymentMethod: string;
   orderDate: string;
+  createdAt?: string;
+  customerEmail?: string;
+  deliveryAddress?: string;
+}
+
+export type CustomerCategory =
+  | "new"
+  | "regular"
+  | "vip"
+  | "inactive"
+  | "blocked";
+
+export type CustomerAccountStatus = "active" | "blocked";
+
+export interface CustomerCategoryRules {
+  regularMinOrders: number;
+  vipMinOrders: number;
+  vipMinSpent: number;
+  inactiveDays: number;
+}
+
+export interface CustomerProfileRecord {
+  id: string;
+  phoneKey: string;
+  name: string;
+  phone: string;
+  email: string;
+  addresses: string[];
+  accountStatus: CustomerAccountStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomerPaymentRecord {
+  orderId: string;
+  paymentMethod: string;
+  amount: number;
+  status: OrderStatus;
+  date: string;
+}
+
+export interface CustomerSummary {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  deliveryAddress: string;
+  addresses: string[];
+  totalOrders: number;
+  totalSpent: number;
+  lastOrderDate: string;
+  lastOrderTimestamp: string | null;
+  category: CustomerCategory;
+  categoryLabel: string;
+  accountStatus: CustomerAccountStatus;
+  orders: AdminOrderSummary[];
+  paymentHistory: CustomerPaymentRecord[];
 }
 
 export interface PaymentSalesBreakdown {

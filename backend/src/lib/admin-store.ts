@@ -21,6 +21,7 @@ import {
   parseTimeToMinutes,
   validateScheduleWindow,
 } from "./meal-service";
+import { seedSupabaseAdminUsers } from "./admin-users-store";
 import { getSupabaseServerClient, isSupabaseConfigured } from "./supabase";
 
 export { formatTime12h, parseManualOverride, parseTimeToMinutes };
@@ -955,6 +956,12 @@ async function seedSupabaseIfEmpty(): Promise<void> {
     },
     { onConflict: "id" },
   );
+
+  try {
+    await seedSupabaseAdminUsers();
+  } catch {
+    // Ignore if admin_users migration has not been applied yet
+  }
 }
 
 async function readDb(): Promise<AdminDatabase> {
@@ -1084,6 +1091,7 @@ async function readDb(): Promise<AdminDatabase> {
       status: (row.status as OrderStatus) ?? "placed",
       paymentMethod: String(row.payment_method ?? "Cash on Delivery"),
       orderDate: String(row.order_date ?? ""),
+      ...(row.created_at ? { createdAt: String(row.created_at) } : {}),
     }));
 
     const s = settingsRes.data;
@@ -2186,11 +2194,14 @@ export async function createOrder(input: {
   totalAmount: number;
   paymentMethod?: string;
   orderDate?: string;
+  customerEmail?: string;
+  deliveryAddress?: string;
 }): Promise<AdminOrderSummary> {
   const db = await readDb();
   const initialStatus: OrderStatus = db.settings.autoConfirmOrders
     ? "confirmed"
     : "placed";
+  const nowIso = new Date().toISOString();
   const order: AdminOrderSummary = {
     id: input.id?.trim() || `SC-${Math.floor(10000 + Math.random() * 90000)}`,
     customerName: input.customerName.trim(),
@@ -2207,6 +2218,13 @@ export async function createOrder(input: {
         hour: "numeric",
         minute: "2-digit",
       }),
+    createdAt: nowIso,
+    ...(input.customerEmail?.trim()
+      ? { customerEmail: input.customerEmail.trim() }
+      : {}),
+    ...(input.deliveryAddress?.trim()
+      ? { deliveryAddress: input.deliveryAddress.trim() }
+      : {}),
   };
 
   const supabase = (await isSupabaseSchemaReady())
