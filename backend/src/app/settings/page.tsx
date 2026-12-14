@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { AdminShell } from "@/components/AdminShell";
+import { EditIcon } from "@/components/Icons";
 import type { AdminSettings } from "@/lib/admin-types";
 
 const DEFAULT_SETTINGS: AdminSettings = {
@@ -21,7 +22,10 @@ const DEFAULT_SETTINGS: AdminSettings = {
 };
 
 export default function SettingsPage() {
+  const [savedSettings, setSavedSettings] =
+    useState<AdminSettings>(DEFAULT_SETTINGS);
   const [settings, setSettings] = useState<AdminSettings>(DEFAULT_SETTINGS);
+  const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +36,7 @@ export default function SettingsPage() {
       .then((res) => res.json())
       .then((json: { settings: AdminSettings }) => {
         if (active && json.settings) {
+          setSavedSettings(json.settings);
           setSettings(json.settings);
         }
       })
@@ -41,8 +46,23 @@ export default function SettingsPage() {
     };
   }, []);
 
+  function handleStartEdit() {
+    setNotice(null);
+    setError(null);
+    setSettings(savedSettings);
+    setIsEditing(true);
+  }
+
+  function handleCancelEdit() {
+    setSettings(savedSettings);
+    setError(null);
+    setIsEditing(false);
+  }
+
   async function handleSave(e: FormEvent) {
     e.preventDefault();
+    if (!isEditing) return;
+
     setSaving(true);
     setNotice(null);
     setError(null);
@@ -60,7 +80,13 @@ export default function SettingsPage() {
       if (!res.ok) {
         setError(json.error ?? "Failed to update settings.");
       } else {
-        if (json.settings) setSettings(json.settings);
+        if (json.settings) {
+          setSavedSettings(json.settings);
+          setSettings(json.settings);
+        } else {
+          setSavedSettings(settings);
+        }
+        setIsEditing(false);
         setNotice("Restaurant and delivery settings saved successfully.");
       }
     } catch {
@@ -73,7 +99,32 @@ export default function SettingsPage() {
   return (
     <AdminShell
       title="Settings"
-      subtitle="Configure restaurant profile, delivery charges, taxes, and order controls"
+      subtitle={
+        isEditing
+          ? "Editing restaurant profile, delivery charges, taxes, and order controls"
+          : "View restaurant profile, delivery charges, taxes, and order controls"
+      }
+      action={
+        isEditing ? (
+          <button
+            type="button"
+            className="btn-outline"
+            onClick={handleCancelEdit}
+            disabled={saving}
+          >
+            Cancel Edit
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={handleStartEdit}
+          >
+            <EditIcon />
+            <span>Edit Settings</span>
+          </button>
+        )
+      }
     >
       {notice && (
         <div className="alert-banner">
@@ -101,7 +152,10 @@ export default function SettingsPage() {
         </div>
       )}
 
-      <form onSubmit={handleSave} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <form
+        onSubmit={handleSave}
+        style={{ display: "flex", flexDirection: "column", gap: 20 }}
+      >
         <section className="card">
           <div className="card-header">
             <div>
@@ -110,6 +164,9 @@ export default function SettingsPage() {
                 Brand details displayed in customer headers and support dialogs
               </p>
             </div>
+            <span className={isEditing ? "badge-solid-red" : "badge-white"}>
+              {isEditing ? "Editing Enabled" : "Read Only"}
+            </span>
           </div>
 
           <div className="form-grid">
@@ -120,6 +177,7 @@ export default function SettingsPage() {
               <input
                 id="set-name"
                 className="input"
+                disabled={!isEditing}
                 value={settings.restaurantName}
                 onChange={(e) =>
                   setSettings({ ...settings, restaurantName: e.target.value })
@@ -135,6 +193,7 @@ export default function SettingsPage() {
               <input
                 id="set-tagline"
                 className="input"
+                disabled={!isEditing}
                 value={settings.tagline}
                 onChange={(e) =>
                   setSettings({ ...settings, tagline: e.target.value })
@@ -149,6 +208,7 @@ export default function SettingsPage() {
               <input
                 id="set-phone"
                 className="input"
+                disabled={!isEditing}
                 value={settings.supportPhone}
                 onChange={(e) =>
                   setSettings({ ...settings, supportPhone: e.target.value })
@@ -164,6 +224,7 @@ export default function SettingsPage() {
                 id="set-email"
                 type="email"
                 className="input"
+                disabled={!isEditing}
                 value={settings.supportEmail}
                 onChange={(e) =>
                   setSettings({ ...settings, supportEmail: e.target.value })
@@ -178,6 +239,7 @@ export default function SettingsPage() {
               <textarea
                 id="set-about"
                 className="textarea"
+                disabled={!isEditing}
                 value={settings.about}
                 onChange={(e) =>
                   setSettings({ ...settings, about: e.target.value })
@@ -205,6 +267,7 @@ export default function SettingsPage() {
               <input
                 id="set-eta"
                 className="input"
+                disabled={!isEditing}
                 value={settings.deliveryTime}
                 onChange={(e) =>
                   setSettings({ ...settings, deliveryTime: e.target.value })
@@ -221,6 +284,7 @@ export default function SettingsPage() {
                 type="number"
                 min="0"
                 className="input"
+                disabled={!isEditing}
                 value={settings.freeDeliveryMinOrder}
                 onChange={(e) =>
                   setSettings({
@@ -240,6 +304,7 @@ export default function SettingsPage() {
                 type="number"
                 min="0"
                 className="input"
+                disabled={!isEditing}
                 value={settings.deliveryFee}
                 onChange={(e) =>
                   setSettings({
@@ -260,6 +325,7 @@ export default function SettingsPage() {
                 min="0"
                 step="0.5"
                 className="input"
+                disabled={!isEditing}
                 value={settings.taxPercent}
                 onChange={(e) =>
                   setSettings({
@@ -306,6 +372,7 @@ export default function SettingsPage() {
                 type="button"
                 role="switch"
                 aria-checked={settings.acceptingOrders}
+                disabled={!isEditing}
                 onClick={() =>
                   setSettings({
                     ...settings,
@@ -341,6 +408,7 @@ export default function SettingsPage() {
                 type="button"
                 role="switch"
                 aria-checked={settings.autoConfirmOrders}
+                disabled={!isEditing}
                 onClick={() =>
                   setSettings({
                     ...settings,
@@ -376,6 +444,7 @@ export default function SettingsPage() {
                 type="button"
                 role="switch"
                 aria-checked={settings.showUnavailableItems}
+                disabled={!isEditing}
                 onClick={() =>
                   setSettings({
                     ...settings,
@@ -389,17 +458,28 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              marginTop: 18,
-            }}
-          >
-            <button type="submit" className="btn-primary" disabled={saving}>
-              {saving ? "Saving Settings..." : "Save Settings"}
-            </button>
-          </div>
+          {isEditing && (
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: 10,
+                marginTop: 18,
+              }}
+            >
+              <button
+                type="button"
+                className="btn-outline"
+                onClick={handleCancelEdit}
+                disabled={saving}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="btn-primary" disabled={saving}>
+                {saving ? "Saving Settings..." : "Save Settings"}
+              </button>
+            </div>
+          )}
         </section>
       </form>
     </AdminShell>

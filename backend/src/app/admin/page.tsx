@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { DashboardView } from "@/components/views/DashboardView";
 
-export default function AdminRedirectPage() {
-  redirect("/");
+export default function AdminDashboardPage() {
+  return <DashboardView role="admin" />;
 }

@@ -418,6 +418,42 @@ textarea {
   align-items: stretch;
 }
 
+.meal-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+
+.meal-card {
+  background: #ffffff;
+  border: 1px solid var(--border-light);
+  border-top: 3px solid var(--red-border);
+  border-radius: 16px;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.meal-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card);
+  border-color: var(--red-border);
+}
+
+.meal-card-live {
+  border-top-color: var(--red-primary);
+}
+
+.meal-card-disabled {
+  border-top-color: #d1d5db;
+  background: #fcfcfc;
+}
+
 /* Buttons */
 .btn-primary {
   display: inline-flex;
@@ -557,6 +593,20 @@ textarea {
 .textarea:focus {
   border-color: var(--red-primary);
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+.input:disabled,
+.select:disabled,
+.textarea:disabled {
+  background: #fafafa;
+  color: var(--text-muted);
+  border-color: var(--border-light);
+  cursor: not-allowed;
+}
+
+.toggle-switch:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .textarea {
@@ -952,6 +1002,7 @@ textarea {
   .form-grid,
   .cards-grid-3,
   .cards-grid-4,
+  .meal-cards-grid,
   .kpi-grid {
     grid-template-columns: 1fr;
   }

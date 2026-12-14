@@ -37,16 +37,51 @@ void main() {
       // Top-of-page visible image loads immediately.
       expect(_findNetworkImage(DummyFoodData.promoBannerImage), findsOneWidget);
 
-      // Recommended-only dish image at the bottom of the page has not loaded yet.
+      // Best-seller-only & recommended-only images below the fold have not loaded yet.
+      final muttonBiryani = DummyFoodData.findById('f18')!;
+      final butterChicken = DummyFoodData.findById('f4')!;
       final avocadoToast = DummyFoodData.findById('f5')!;
       final lavaCake = DummyFoodData.findById('f11')!;
+      expect(_findNetworkImage(muttonBiryani.imageUrl), findsNothing);
+      expect(_findNetworkImage(butterChicken.imageUrl), findsNothing);
       expect(_findNetworkImage(avocadoToast.imageUrl), findsNothing);
       expect(_findNetworkImage(lavaCake.imageUrl), findsNothing);
 
-      // Scroll down to Recommended For You at the bottom of the page.
+      // Scroll down to Best Sellers and confirm its visible image loads once in view.
       final verticalScrollable = find.byWidgetPredicate(
         (widget) => widget is Scrollable && widget.axis == Axis.vertical,
       );
+      await tester.scrollUntilVisible(
+        find.text(muttonBiryani.name),
+        200,
+        scrollable: verticalScrollable,
+      );
+      await tester.pumpAndSettle();
+
+      expect(_findNetworkImage(muttonBiryani.imageUrl), findsWidgets);
+
+      // Scroll Best Sellers horizontally to bring Butter Chicken into view.
+      final bestSellersHorizontal = find
+          .descendant(
+            of: find.ancestor(
+              of: find.text('Best Sellers'),
+              matching: find.byType(Column),
+            ),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Scrollable && widget.axis == Axis.horizontal,
+            ),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text(butterChicken.name),
+        200,
+        scrollable: bestSellersHorizontal,
+      );
+      await tester.pumpAndSettle();
+
+      expect(_findNetworkImage(butterChicken.imageUrl), findsWidgets);
+
+      // Scroll down to Recommended For You at the bottom of the page.
       await tester.scrollUntilVisible(
         find.text(lavaCake.name),
         250,

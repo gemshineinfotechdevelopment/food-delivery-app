@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/app_colors.dart';
@@ -221,7 +222,8 @@ class FoodImageWidget extends StatefulWidget {
   State<FoodImageWidget> createState() => _FoodImageWidgetState();
 }
 
-class _FoodImageWidgetState extends State<FoodImageWidget> {
+class _FoodImageWidgetState extends State<FoodImageWidget>
+    with WidgetsBindingObserver {
   final List<ScrollableState> _scrollables = [];
   final List<ScrollPosition> _attachedPositions = [];
   bool _shouldLoad = false;
@@ -230,6 +232,7 @@ class _FoodImageWidgetState extends State<FoodImageWidget> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _shouldLoad = !widget.lazyLoad;
   }
 
@@ -252,12 +255,22 @@ class _FoodImageWidgetState extends State<FoodImageWidget> {
       return;
     }
     if (!_shouldLoad) {
+      _collectAncestorScrollables();
+      _attachScrollListeners();
+      _scheduleVisibilityCheck();
+    }
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (!_shouldLoad) {
       _scheduleVisibilityCheck();
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _detachScrollListeners();
     super.dispose();
   }
@@ -277,6 +290,7 @@ class _FoodImageWidgetState extends State<FoodImageWidget> {
     for (final scrollable in _scrollables) {
       final position = scrollable.position;
       position.addListener(_onScroll);
+      position.isScrollingNotifier.addListener(_onScrollStateChanged);
       _attachedPositions.add(position);
     }
   }
@@ -284,13 +298,25 @@ class _FoodImageWidgetState extends State<FoodImageWidget> {
   void _detachScrollListeners() {
     for (final position in _attachedPositions) {
       position.removeListener(_onScroll);
+      position.isScrollingNotifier.removeListener(_onScrollStateChanged);
     }
     _attachedPositions.clear();
   }
 
   void _onScroll() {
     if (_shouldLoad) return;
+    // Check immediately if transforms already updated, and always schedule a
+    // post-frame check so widgets newly scrolled or laid out into view load.
     _checkVisibility();
+    if (!_shouldLoad) {
+      _scheduleVisibilityCheck();
+    }
+  }
+
+  void _onScrollStateChanged() {
+    if (!_shouldLoad) {
+      _scheduleVisibilityCheck();
+    }
   }
 
   void _scheduleVisibilityCheck() {
@@ -315,6 +341,7 @@ class _FoodImageWidgetState extends State<FoodImageWidget> {
   bool _isWithinScrollableViewports() {
     final renderObject = context.findRenderObject();
     if (renderObject is! RenderBox ||
+        !renderObject.attached ||
         !renderObject.hasSize ||
         renderObject.size.isEmpty) {
       return false;
@@ -326,7 +353,9 @@ class _FoodImageWidgetState extends State<FoodImageWidget> {
     for (final scrollable in _scrollables) {
       if (!scrollable.mounted) continue;
       final viewportObject = scrollable.context.findRenderObject();
-      if (viewportObject is! RenderBox || !viewportObject.hasSize) {
+      if (viewportObject is! RenderBox ||
+          !viewportObject.attached ||
+          !viewportObject.hasSize) {
         return false;
       }
       final topLeft = renderObject.localToGlobal(
@@ -344,11 +373,19 @@ class _FoodImageWidgetState extends State<FoodImageWidget> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_shouldLoad) {
+    final trimmedUrl = widget.imageUrl.trim();
+    if (trimmedUrl.isEmpty) {
       return _ImagePlaceholder(icon: widget.fallbackIcon, alpha: 0.45);
     }
 
-    final resolvedUrl = ApiService.resolveMediaUrl(widget.imageUrl);
+    if (!_shouldLoad) {
+      return _ViewportPaintNotifier(
+        onPaint: _scheduleVisibilityCheck,
+        child: _ImagePlaceholder(icon: widget.fallbackIcon, alpha: 0.45),
+      );
+    }
+
+    final resolvedUrl = ApiService.resolveMediaUrl(trimmedUrl);
     final isValidNetworkUrl =
         resolvedUrl.startsWith('http://') || resolvedUrl.startsWith('https://');
     if (!isValidNetworkUrl) {
@@ -380,6 +417,40 @@ class _FoodImageWidgetState extends State<FoodImageWidget> {
         return _ImagePlaceholder(icon: widget.fallbackIcon, alpha: 0.75);
       },
     );
+  }
+}
+
+class _ViewportPaintNotifier extends SingleChildRenderObjectWidget {
+  const _ViewportPaintNotifier({
+    required this.onPaint,
+    required super.child,
+  });
+
+  final VoidCallback onPaint;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    return _RenderViewportPaintNotifier(onPaint: onPaint);
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderViewportPaintNotifier renderObject,
+  ) {
+    renderObject.onPaint = onPaint;
+  }
+}
+
+class _RenderViewportPaintNotifier extends RenderProxyBox {
+  _RenderViewportPaintNotifier({required this.onPaint});
+
+  VoidCallback onPaint;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    onPaint();
   }
 }
 
