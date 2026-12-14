@@ -40,7 +40,7 @@ class CartItemCard extends StatelessWidget {
               height: 74,
               child: FoodImageWidget(
                 imageUrl: item.food.imageUrl,
-                cacheWidth: 220,
+                cacheWidth: 480,
               ),
             ),
           ),

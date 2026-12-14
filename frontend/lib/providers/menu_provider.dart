@@ -23,14 +23,30 @@ class MenuProvider extends ChangeNotifier {
     }
     if (enablePolling) {
       _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-        refreshAvailabilityOnly();
+        refreshMenu(showLoader: false);
       });
+      _scheduleNextMinuteTick();
     }
+  }
+
+  void _scheduleNextMinuteTick() {
+    _clockTimer?.cancel();
+    if (_disposed) return;
+    final now = DateTime.now();
+    final secondsUntilNextMinute = 60 - now.second + 1;
+    _clockTimer = Timer(Duration(seconds: secondsUntilNextMinute), () {
+      if (_disposed) return;
+      notifyListeners();
+      refreshAvailabilityOnly();
+      _scheduleNextMinuteTick();
+    });
   }
 
   final bool enforceMealTime;
   final DateTime Function()? nowProvider;
   Timer? _refreshTimer;
+  Timer? _clockTimer;
+  bool _disposed = false;
 
   List<CategoryModel> _categories = List.of(DummyCategoryData.categories);
   List<FoodModel> _foods = List.of(DummyFoodData.foods);
@@ -46,8 +62,37 @@ class MenuProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get isBackendConnected => _isBackendConnected;
 
+  DateTime get currentTime => _currentTime;
+
   DateTime get _currentTime =>
       nowProvider != null ? nowProvider!() : MealTimeSlot.currentIstTime();
+
+  /// Returns all configured menu windows with Breakfast, Lunch, Dinner prioritized in order.
+  List<MealTimeSlot> get menuSections {
+    const priority = {'breakfast': 0, 'lunch': 1, 'dinner': 2};
+    final sorted = List<MealTimeSlot>.from(_mealTimes);
+    sorted.sort((a, b) {
+      final pa = priority[a.id.toLowerCase()] ?? 10;
+      final pb = priority[b.id.toLowerCase()] ?? 10;
+      if (pa != pb) return pa.compareTo(pb);
+      return a.startMinutes.compareTo(b.startMinutes);
+    });
+    return sorted;
+  }
+
+  List<FoodModel> foodsForMealTime(
+    String mealTimeId, {
+    FoodType? foodType,
+  }) {
+    final normalizedId = mealTimeId.trim().toLowerCase();
+    return _foods.where((food) {
+      if (foodType != null && food.foodType != foodType) return false;
+      final effectiveIds = food.mealTimeIds.isNotEmpty
+          ? food.mealTimeIds
+          : MealTimeCatalog.mealTimeIdsForCategory(food.categoryId);
+      return effectiveIds.any((id) => id.trim().toLowerCase() == normalizedId);
+    }).toList(growable: false);
+  }
 
   bool isFoodAvailable(FoodModel food) {
     if (!enforceMealTime) return true;
@@ -190,9 +235,11 @@ class MenuProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> refreshMenu() async {
-    _isLoading = true;
-    notifyListeners();
+  Future<void> refreshMenu({bool showLoader = true}) async {
+    if (showLoader) {
+      _isLoading = true;
+      notifyListeners();
+    }
     try {
       final payload = await ApiService.fetchMenuCatalog(includeOutOfTime: true);
       if (payload.categories.isNotEmpty) {
@@ -210,14 +257,18 @@ class MenuProvider extends ChangeNotifier {
       // Keep local IST fallback when backend server is unreachable
       _isBackendConnected = false;
     } finally {
-      _isLoading = false;
+      if (showLoader) {
+        _isLoading = false;
+      }
       notifyListeners();
     }
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _refreshTimer?.cancel();
+    _clockTimer?.cancel();
     super.dispose();
   }
 }

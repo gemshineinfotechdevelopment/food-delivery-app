@@ -39,6 +39,13 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp> {
   @override
   void initState() {
     super.initState();
+    final imageCache = PaintingBinding.instance.imageCache;
+    if (imageCache.maximumSize < 200) {
+      imageCache.maximumSize = 200;
+    }
+    if (imageCache.maximumSizeBytes < (100 << 20)) {
+      imageCache.maximumSizeBytes = 100 << 20;
+    }
     _cartProvider = CartProvider(sessionStore: widget.sessionStore);
     _menuProvider = MenuProvider(
       autoLoad: widget.enforceMealTime,

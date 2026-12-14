@@ -3,7 +3,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { AdminShell } from "@/components/AdminShell";
-import { ArrowLeftIcon, PlusIcon } from "@/components/Icons";
+import {
+  CloseIcon,
+  EditIcon,
+  PlusIcon,
+  SearchIcon,
+  TrashIcon,
+} from "@/components/Icons";
+import { ProductImageUpload } from "@/components/ProductImageUpload";
 import type {
   AdminCategory,
   AdminFoodItem,
@@ -51,7 +58,13 @@ export default function ProductPage() {
   const [isBestSeller, setIsBestSeller] = useState(false);
   const [isRecommended, setIsRecommended] = useState(true);
 
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [confirmDeleteProduct, setConfirmDeleteProduct] =
+    useState<AdminFoodItem | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -83,23 +96,28 @@ export default function ProductPage() {
   }, [editingId]);
 
   const loadProducts = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (categoryFilter !== "All") {
-      params.set("category_id", categoryFilter);
+    setLoadingProducts(true);
+    try {
+      const params = new URLSearchParams();
+      if (categoryFilter !== "All") {
+        params.set("category_id", categoryFilter);
+      }
+      if (dietFilter !== "all") {
+        params.set("food_type", dietFilter);
+      }
+      if (mealTimeFilter !== "All") {
+        params.set("meal_time_id", mealTimeFilter);
+      }
+      if (search.trim()) {
+        params.set("search", search.trim());
+      }
+      const qs = params.toString();
+      const foodsRes = await fetch(`/api/admin/foods${qs ? `?${qs}` : ""}`);
+      const foodsJson = (await foodsRes.json()) as { foods: AdminFoodItem[] };
+      setProducts(foodsJson.foods ?? []);
+    } finally {
+      setLoadingProducts(false);
     }
-    if (dietFilter !== "all") {
-      params.set("food_type", dietFilter);
-    }
-    if (mealTimeFilter !== "All") {
-      params.set("meal_time_id", mealTimeFilter);
-    }
-    if (search.trim()) {
-      params.set("search", search.trim());
-    }
-    const qs = params.toString();
-    const foodsRes = await fetch(`/api/admin/foods${qs ? `?${qs}` : ""}`);
-    const foodsJson = (await foodsRes.json()) as { foods: AdminFoodItem[] };
-    setProducts(foodsJson.foods ?? []);
   }, [categoryFilter, dietFilter, mealTimeFilter, search]);
 
   useEffect(() => {
@@ -149,6 +167,7 @@ export default function ProductPage() {
 
   function closeForm() {
     setShowForm(false);
+    setImageUploading(false);
     resetForm();
   }
 
@@ -156,6 +175,7 @@ export default function ProductPage() {
     resetForm();
     setNotice(null);
     setShowForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function startEdit(product: AdminFoodItem) {
@@ -172,6 +192,7 @@ export default function ProductPage() {
     setNotice(null);
     setFormError(null);
     setShowForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function toggleMealTime(mealTimeId: string) {
@@ -208,6 +229,11 @@ export default function ProductPage() {
       return;
     }
 
+    if (imageUploading) {
+      setFormError("Please wait for the image upload to finish.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const payload = {
@@ -218,7 +244,7 @@ export default function ProductPage() {
         mealTimeIds: selectedMealTimeIds,
         price: parsedPrice,
         imageUrl,
-        isAvailable: true,
+        ...(editingId ? {} : { isAvailable: true }),
         isPopular,
         isBestSeller,
         isRecommended,
@@ -254,49 +280,106 @@ export default function ProductPage() {
     }
   }
 
-  async function handleToggleAvailability(product: AdminFoodItem) {
-    await fetch("/api/admin/foods", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: product.id, isAvailable: !product.isAvailable }),
-    });
-    await loadProducts();
-  }
+  async function handleAvailabilityChange(
+    product: AdminFoodItem,
+    nextAvailable: boolean,
+  ) {
+    if (product.isAvailable === nextAvailable) return;
+    const previousAvailable = product.isAvailable;
 
-  async function handleDeleteProduct(product: AdminFoodItem) {
-    const res = await fetch(
-      `/api/admin/foods?id=${encodeURIComponent(product.id)}`,
-      { method: "DELETE" },
+    setUpdatingStatusId(product.id);
+    setProducts((prev) =>
+      prev.map((item) =>
+        item.id === product.id ? { ...item, isAvailable: nextAvailable } : item,
+      ),
     );
-    if (res.ok) {
-      if (editingId === product.id) {
-        closeForm();
+
+    try {
+      const res = await fetch("/api/admin/foods", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: product.id, isAvailable: nextAvailable }),
+      });
+      const json = (await res.json()) as {
+        food?: AdminFoodItem;
+        error?: string;
+      };
+      if (!res.ok) {
+        setProducts((prev) =>
+          prev.map((item) =>
+            item.id === product.id
+              ? { ...item, isAvailable: previousAvailable }
+              : item,
+          ),
+        );
+        setNotice(json.error ?? "Unable to update product status.");
+      } else if (json.food) {
+        setProducts((prev) =>
+          prev.map((item) => (item.id === product.id ? json.food! : item)),
+        );
       }
-      setNotice(`Removed "${product.name}" from products.`);
-      await loadProducts();
+    } catch {
+      setProducts((prev) =>
+        prev.map((item) =>
+          item.id === product.id
+            ? { ...item, isAvailable: previousAvailable }
+            : item,
+        ),
+      );
+      setNotice("Network error while updating product status.");
+    } finally {
+      setUpdatingStatusId(null);
     }
   }
 
+  async function handleConfirmDeleteProduct() {
+    if (!confirmDeleteProduct) return;
+    const target = confirmDeleteProduct;
+    setDeletingId(target.id);
+    try {
+      const res = await fetch(
+        `/api/admin/foods?id=${encodeURIComponent(target.id)}`,
+        { method: "DELETE" },
+      );
+      if (res.ok) {
+        if (editingId === target.id) {
+          closeForm();
+        }
+        setConfirmDeleteProduct(null);
+        setNotice(`Removed "${target.name}" from products.`);
+        await loadProducts();
+      }
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  const hasActiveFilters =
+    search.trim().length > 0 ||
+    categoryFilter !== "All" ||
+    mealTimeFilter !== "All" ||
+    dietFilter !== "all";
+
   return (
     <AdminShell
-      title="Product"
+      title={showForm || editingId ? "Product" : "Products"}
+      fullPage={Boolean(showForm || editingId)}
+      onBack={showForm || editingId ? closeForm : undefined}
+      backLabel="Back to Products"
       subtitle={
         showForm || editingId
           ? editingId
-            ? "Update product category, food type, and pricing"
+            ? "Update product details, category, food type, and pricing"
             : "Fill in the product details to publish directly to the menu"
-          : "View all menu products or click Add Product to publish a new dish"
+          : "Manage your food items"
       }
       action={
         showForm || editingId ? (
-          <button type="button" className="btn-outline" onClick={closeForm}>
-            <ArrowLeftIcon />
-            <span>Back to Products</span>
-          </button>
+          <></>
         ) : (
           <button type="button" className="btn-primary" onClick={openAddForm}>
             <PlusIcon />
-            <span>Add Product</span>
+            <span>Add New Product</span>
           </button>
         )
       }
@@ -315,7 +398,7 @@ export default function ProductPage() {
       )}
 
       {showForm || editingId ? (
-        <section className="card">
+        <section className="card product-form-card">
           <div className="card-header">
             <div>
               <h3 className="card-title">
@@ -323,17 +406,14 @@ export default function ProductPage() {
               </h3>
               <p className="card-subtitle">
                 {editingId
-                  ? "Update product category, food type, and pricing"
+                  ? "Update product details, image, and availability"
                   : "Fill in the product details to publish directly to the menu"}
               </p>
             </div>
-            <button type="button" className="btn-outline" onClick={closeForm}>
-              Cancel
-            </button>
           </div>
 
           {formError && (
-            <div className="alert-banner">
+            <div className="alert-banner" style={{ marginBottom: 12, padding: "9px 12px", fontSize: 13 }}>
               <span>{formError}</span>
               <button
                 type="button"
@@ -345,267 +425,237 @@ export default function ProductPage() {
             </div>
           )}
 
-          <form onSubmit={handleSaveProduct}>
-            <div className="form-grid">
-              <div className="form-field form-field-full">
-                <label className="form-label" htmlFor="product-name">
-                  Product Name *
-                </label>
-                <input
-                  id="product-name"
-                  className="input"
-                  placeholder="e.g. Chicken Biryani, Veg Biryani, Idly"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                />
-              </div>
+          <form onSubmit={handleSaveProduct} className="product-form-stack">
+            <div className="form-field">
+              <label className="form-label" htmlFor="product-name">
+                Product Name *
+              </label>
+              <input
+                id="product-name"
+                className="input"
+                placeholder="e.g. Chicken Biryani, Veg Biryani, Idly"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+            </div>
 
-              <div className="form-field">
-                <label className="form-label" htmlFor="product-category">
-                  Category *
-                </label>
-                <select
-                  id="product-category"
-                  className="select"
-                  value={categoryId}
-                  onChange={(e) => handleCategoryChange(e.target.value)}
-                  required
-                >
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-field">
-                <label className="form-label" htmlFor="product-food-type">
-                  Food Type *
-                </label>
-                <select
-                  id="product-food-type"
-                  className="select"
-                  value={foodType}
-                  onChange={(e) => setFoodType(e.target.value as FoodType | "")}
-                  required
-                >
-                  <option value="" disabled>
-                    Select food type
+            <div className="form-field">
+              <label className="form-label" htmlFor="product-category">
+                Category *
+              </label>
+              <select
+                id="product-category"
+                className="select"
+                value={categoryId}
+                onChange={(e) => handleCategoryChange(e.target.value)}
+                required
+              >
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
                   </option>
-                  <option value="veg">Veg</option>
-                  <option value="non-veg">Non-Veg</option>
-                </select>
-              </div>
+                ))}
+              </select>
+            </div>
 
-              <div className="form-field form-field-full">
-                <span className="form-label">
-                  Meal Time *{" "}
-                  <span
-                    style={{
-                      fontWeight: 500,
-                      color: "var(--text-muted)",
-                      fontSize: 12,
-                    }}
-                  >
-                    (Auto-filled from{" "}
-                    {categories.find((c) => c.id === categoryId)?.name ??
-                      "category"}
-                    {" — adjust anytime"})
-                  </span>
-                </span>
-                <div
+            <div className="form-field">
+              <label className="form-label" htmlFor="product-food-type">
+                Food Type *
+              </label>
+              <select
+                id="product-food-type"
+                className="select"
+                value={foodType}
+                onChange={(e) => setFoodType(e.target.value as FoodType | "")}
+                required
+              >
+                <option value="" disabled>
+                  Select food type
+                </option>
+                <option value="veg">Veg</option>
+                <option value="non-veg">Non-Veg</option>
+              </select>
+            </div>
+
+            <div className="form-field">
+              <span className="form-label">
+                Menu Time *{" "}
+                <span
                   style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: 10,
-                    marginTop: 2,
+                    fontWeight: 500,
+                    color: "var(--text-muted)",
+                    fontSize: 11.5,
                   }}
                 >
-                  {mealTimes
-                    .filter(
-                      (mt) => mt.isActive || selectedMealTimeIds.includes(mt.id),
-                    )
-                    .map((mt) => {
-                      const checked = selectedMealTimeIds.includes(mt.id);
-                      return (
-                        <label
-                          key={mt.id}
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 8,
-                            padding: "9px 14px",
-                            borderRadius: 10,
-                            border: checked
-                              ? "1.5px solid var(--red-primary)"
-                              : "1.5px solid #e5d5d5",
-                            background: checked
-                              ? "var(--bg-red-soft)"
-                              : "#ffffff",
-                            color: checked
-                              ? "var(--red-primary)"
-                              : "var(--text-dark)",
-                            fontSize: 13.5,
-                            fontWeight: 700,
-                            cursor: "pointer",
-                            transition: "all 0.15s ease",
-                          }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleMealTime(mt.id)}
-                            style={{ accentColor: "#dc2626", cursor: "pointer" }}
-                          />
-                          <span>
-                            {mt.name}
-                            {!mt.isActive ? " (Disabled)" : ""}
-                          </span>
-                        </label>
-                      );
-                    })}
-                </div>
-                {mealTimes.filter((mt) => mt.isActive).length === 0 && (
-                  <p
-                    style={{
-                      margin: "4px 0 0",
-                      fontSize: 12,
-                      color: "var(--red-primary)",
-                    }}
-                  >
-                    No active meal times found. Enable one in Categories first.
-                  </p>
-                )}
-              </div>
-
-              <div className="form-field form-field-full">
-                <label className="form-label" htmlFor="product-price">
-                  Price (₹) *
-                </label>
-                <input
-                  id="product-price"
-                  type="number"
-                  min="1"
-                  className="input"
-                  placeholder="299"
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="form-field form-field-full">
-                <label className="form-label" htmlFor="product-image">
-                  Product Image URL
-                </label>
-                <input
-                  id="product-image"
-                  className="input"
-                  placeholder="https://images.unsplash.com/..."
-                  value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: 14,
-                marginTop: 14,
-                paddingTop: 14,
-                borderTop: "1px solid var(--border-light)",
-              }}
-            >
-              <label className="form-check-label">
-                <input
-                  type="checkbox"
-                  checked={isPopular}
-                  onChange={(e) => setIsPopular(e.target.checked)}
-                />
-                Popular Product
-              </label>
-              <label className="form-check-label">
-                <input
-                  type="checkbox"
-                  checked={isBestSeller}
-                  onChange={(e) => setIsBestSeller(e.target.checked)}
-                />
-                Best Seller
-              </label>
-              <label className="form-check-label">
-                <input
-                  type="checkbox"
-                  checked={isRecommended}
-                  onChange={(e) => setIsRecommended(e.target.checked)}
-                />
-                Recommended
-              </label>
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: 10,
-                marginTop: 18,
-              }}
-            >
-              <button type="button" className="btn-outline" onClick={closeForm}>
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="btn-primary"
-                disabled={submitting}
-              >
-                <PlusIcon />
-                <span>
-                  {submitting
-                    ? "Saving..."
-                    : editingId
-                      ? "Update Product"
-                      : "Add Product"}
+                  (Auto-filled from{" "}
+                  {categories.find((c) => c.id === categoryId)?.name ??
+                    "category"}
+                  )
                 </span>
-              </button>
+              </span>
+              <div className="product-meal-pills">
+                {mealTimes
+                  .filter(
+                    (mt) => mt.isActive || selectedMealTimeIds.includes(mt.id),
+                  )
+                  .map((mt) => {
+                    const checked = selectedMealTimeIds.includes(mt.id);
+                    return (
+                      <label
+                        key={mt.id}
+                        className={`product-meal-pill ${checked ? "product-meal-pill-active" : ""}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleMealTime(mt.id)}
+                          style={{ accentColor: "#dc2626", cursor: "pointer" }}
+                        />
+                        <span>
+                          {mt.name}
+                          {!mt.isActive ? " (Disabled)" : ""}
+                        </span>
+                      </label>
+                    );
+                  })}
+              </div>
+              {mealTimes.filter((mt) => mt.isActive).length === 0 && (
+                <p
+                  style={{
+                    margin: "2px 0 0",
+                    fontSize: 12,
+                    color: "var(--red-primary)",
+                  }}
+                >
+                  No active meal times found. Enable one in Categories first.
+                </p>
+              )}
+            </div>
+
+            <div className="form-field">
+              <label className="form-label" htmlFor="product-price">
+                Price (₹) *
+              </label>
+              <input
+                id="product-price"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                className="input"
+                placeholder="299"
+                value={price}
+                onChange={(e) => {
+                  const sanitized = e.target.value.replace(/[^0-9.]/g, "");
+                  const parts = sanitized.split(".");
+                  const nextValue =
+                    parts.length > 2
+                      ? `${parts[0]}.${parts.slice(1).join("")}`
+                      : sanitized;
+                  setPrice(nextValue);
+                }}
+                required
+              />
+            </div>
+
+            <div className="form-field">
+              <label className="form-label" htmlFor="product-image-upload">
+                Product Image
+              </label>
+              <ProductImageUpload
+                value={imageUrl}
+                onChange={setImageUrl}
+                onUploadingChange={setImageUploading}
+                disabled={submitting}
+              />
+            </div>
+
+            <div className="product-form-footer">
+              <div className="product-form-flags">
+                <label className="form-check-label">
+                  <input
+                    type="checkbox"
+                    checked={isPopular}
+                    onChange={(e) => setIsPopular(e.target.checked)}
+                  />
+                  Popular Product
+                </label>
+                <label className="form-check-label">
+                  <input
+                    type="checkbox"
+                    checked={isBestSeller}
+                    onChange={(e) => setIsBestSeller(e.target.checked)}
+                  />
+                  Best Seller
+                </label>
+                <label className="form-check-label">
+                  <input
+                    type="checkbox"
+                    checked={isRecommended}
+                    onChange={(e) => setIsRecommended(e.target.checked)}
+                  />
+                  Recommended
+                </label>
+              </div>
+
+              <div className="product-form-actions">
+                <button type="button" className="btn-outline" onClick={closeForm}>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  disabled={submitting || imageUploading}
+                >
+                  <PlusIcon />
+                  <span>
+                    {imageUploading
+                      ? "Uploading Image..."
+                      : submitting
+                        ? "Saving..."
+                        : editingId
+                          ? "Update Product"
+                          : "Save Product"}
+                  </span>
+                </button>
+              </div>
             </div>
           </form>
         </section>
       ) : (
-        <section className="card">
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 14,
-            marginBottom: 18,
-          }}
-        >
-          <div>
-            <h3 className="card-title">Products ({products.length})</h3>
-            <p className="card-subtitle">
-              Filter by category, meal time, or food type
-            </p>
+        <section className="products-board">
+          <div className="products-board-top">
+            <div>
+              <h3 className="card-title" style={{ color: "#0f172a" }}>
+                Menu Products
+              </h3>
+              <p className="card-subtitle" style={{ color: "#64748b" }}>
+                Manage availability, meal schedules, and pricing across dishes
+              </p>
+            </div>
+            <span className="products-total-pill">
+              Total Products: {products.length}
+            </span>
           </div>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
-              gap: 10,
-            }}
-          >
-            <input
-              className="input"
-              placeholder="Search products..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+          <div className="products-filters-bar">
+            <div className="products-search-wrap">
+              <span className="products-search-icon" aria-hidden="true">
+                <SearchIcon />
+              </span>
+              <input
+                type="search"
+                className="input products-search-input"
+                placeholder="Search Products..."
+                aria-label="Search Products"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+
             <select
-              className="select"
+              className="select products-filter-select"
+              aria-label="Filter by category"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
             >
@@ -616,19 +666,10 @@ export default function ProductPage() {
                 </option>
               ))}
             </select>
+
             <select
-              className="select"
-              value={dietFilter}
-              onChange={(e) =>
-                setDietFilter(e.target.value as "all" | FoodType)
-              }
-            >
-              <option value="all">All Food Types</option>
-              <option value="veg">Veg Only</option>
-              <option value="non-veg">Non-Veg Only</option>
-            </select>
-            <select
-              className="select"
+              className="select products-filter-select"
+              aria-label="Filter by meal time"
               value={mealTimeFilter}
               onChange={(e) => setMealTimeFilter(e.target.value)}
             >
@@ -639,135 +680,255 @@ export default function ProductPage() {
                 </option>
               ))}
             </select>
-          </div>
-        </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Product</th>
-                <th>Category</th>
-                <th style={{ minWidth: 290 }}>Meal Time</th>
-                <th>Food Type</th>
-                <th>Price</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
+            <select
+              className="select products-filter-select"
+              aria-label="Filter by food type"
+              value={dietFilter}
+              onChange={(e) =>
+                setDietFilter(e.target.value as "all" | FoodType)
+              }
+            >
+              <option value="all">All Food Types</option>
+              <option value="veg">Veg</option>
+              <option value="non-veg">Non-Veg</option>
+            </select>
+
+            <div className="products-filters-right">
+              {hasActiveFilters ? (
+                <button
+                  type="button"
+                  className="btn-outline"
+                  style={{ padding: "8px 14px", fontSize: 13 }}
+                  onClick={() => {
+                    setSearch("");
+                    setCategoryFilter("All");
+                    setMealTimeFilter("All");
+                    setDietFilter("all");
+                  }}
+                >
+                  Reset
+                </button>
+              ) : (
+                <span className="products-showing-count">
+                  Showing {products.length} item{products.length === 1 ? "" : "s"}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {!loadingProducts && products.length > 0 && (
+            <div className="products-col-header">
+              <span>Product</span>
+              <span>Category</span>
+              <span>Meal Time</span>
+              <span>Food Type</span>
+              <span style={{ textAlign: "right" }}>Price</span>
+              <span style={{ textAlign: "center" }}>Status</span>
+              <span style={{ textAlign: "right" }}>Action</span>
+            </div>
+          )}
+
+          {loadingProducts ? (
+            <div className="products-state-box">
+              <span className="upload-spinner" aria-hidden="true" />
+              <p className="products-state-title">Loading products...</p>
+              <p className="products-state-sub">
+                Fetching the latest menu items from the database.
+              </p>
+            </div>
+          ) : products.length === 0 ? (
+            <div className="products-state-box">
+              <p className="products-state-title">No products found</p>
+              <p className="products-state-sub">
+                {hasActiveFilters
+                  ? "No food items match your search or selected filters."
+                  : "You haven't added any food items yet. Click Add New Product to create your first dish."}
+              </p>
+              {hasActiveFilters ? (
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={() => {
+                    setSearch("");
+                    setCategoryFilter("All");
+                    setMealTimeFilter("All");
+                    setDietFilter("all");
+                  }}
+                >
+                  Clear Filters
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={openAddForm}
+                >
+                  <PlusIcon />
+                  <span>Add New Product</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="products-rows">
               {products.map((product) => (
-                <tr key={product.id}>
-                  <td>
-                    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={product.imageUrl}
-                        alt={product.name}
-                        className="thumb-img"
-                      />
-                      <div>
-                        <div className="table-cell-title">
-                          {product.name}{" "}
-                          {product.badge && (
-                            <span
-                              className="badge-red"
-                              style={{ marginLeft: 6 }}
-                            >
-                              {product.badge}
-                            </span>
-                          )}
-                        </div>
-                        <div
-                          className="table-cell-sub"
-                          style={{
-                            maxWidth: 320,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {product.description}
-                        </div>
-                      </div>
+                <article key={product.id} className="product-row">
+                  <div className="product-row-left">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={product.imageUrl}
+                      alt={product.name}
+                      className="product-row-img"
+                    />
+                    <div className="product-row-info">
+                      <h4 className="product-row-name">{product.name}</h4>
                     </div>
-                  </td>
-                  <td>
-                    <span className="badge-red">{product.category}</span>
-                  </td>
-                  <td>
-                    <div className="meal-pill-group">
+                  </div>
+
+                  <div className="product-row-category">
+                    <span className="product-cat-badge">
+                      {product.category}
+                    </span>
+                  </div>
+
+                  <div className="product-row-meal-times">
+                    <div className="product-meal-badges">
                       {(product.mealTimes ?? []).map((mt) => (
-                        <span key={mt} className="badge-white">
+                        <span key={mt} className="product-meal-badge">
                           {mt}
                         </span>
                       ))}
                     </div>
-                  </td>
-                  <td>
+                  </div>
+
+                  <div className="product-row-food-type">
                     <FoodTypeBadge foodType={product.food_type} />
-                  </td>
-                  <td>
-                    <strong>₹{product.price}</strong>
-                    {product.originalPrice && (
-                      <span
-                        style={{
-                          marginLeft: 6,
-                          fontSize: 12,
-                          color: "var(--text-muted)",
-                          textDecoration: "line-through",
-                        }}
-                      >
-                        ₹{product.originalPrice}
-                      </span>
-                    )}
-                  </td>
-                  <td>
+                  </div>
+
+                  <span className="product-row-price">₹{product.price}</span>
+
+                  <div className="product-row-status">
+                    <select
+                      aria-label={`Availability status for ${product.name}`}
+                      value={product.isAvailable ? "available" : "unavailable"}
+                      disabled={updatingStatusId === product.id}
+                      onChange={(e) =>
+                        void handleAvailabilityChange(
+                          product,
+                          e.target.value === "available",
+                        )
+                      }
+                      className={`product-status-select ${
+                        product.isAvailable
+                          ? "product-status-select-available"
+                          : "product-status-select-unavailable"
+                      }`}
+                    >
+                      <option value="available">Available</option>
+                      <option value="unavailable">Unavailable</option>
+                    </select>
+                  </div>
+
+                  <div className="product-icon-actions">
                     <button
                       type="button"
-                      onClick={() => handleToggleAvailability(product)}
-                      className={
-                        product.isAvailable ? "badge-solid-red" : "badge-white"
-                      }
-                      style={{ cursor: "pointer" }}
+                      className="product-icon-btn"
+                      aria-label={`Edit ${product.name}`}
+                      title="Edit product"
+                      onClick={() => startEdit(product)}
                     >
-                      {product.isAvailable ? "Available" : "Paused"}
+                      <EditIcon />
                     </button>
-                  </td>
-                  <td>
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <button
-                        type="button"
-                        className="btn-outline"
-                        onClick={() => startEdit(product)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-danger-ghost"
-                        onClick={() => handleDeleteProduct(product)}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+                    <button
+                      type="button"
+                      className="product-icon-btn product-icon-btn-danger"
+                      aria-label={`Delete ${product.name}`}
+                      title="Delete product"
+                      onClick={() => setConfirmDeleteProduct(product)}
+                    >
+                      <TrashIcon />
+                    </button>
+                  </div>
+                </article>
               ))}
-              {products.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={7}
-                    style={{ textAlign: "center", color: "var(--text-muted)" }}
-                  >
-                    No products match your current filter.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {confirmDeleteProduct && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-product-title"
+        >
+          <div className="modal-card" style={{ maxWidth: 440 }}>
+            <div className="modal-header">
+              <div>
+                <h3
+                  id="delete-product-title"
+                  className="card-title"
+                  style={{ color: "#0f172a" }}
+                >
+                  Delete Product
+                </h3>
+                <p className="card-subtitle" style={{ color: "#64748b" }}>
+                  This action cannot be undone.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                aria-label="Close confirmation dialog"
+                onClick={() => setConfirmDeleteProduct(null)}
+                disabled={Boolean(deletingId)}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+            <div className="modal-body">
+              <p
+                style={{
+                  margin: "0 0 18px",
+                  fontSize: 14,
+                  lineHeight: 1.5,
+                  color: "#334155",
+                }}
+              >
+                Are you sure you want to delete{" "}
+                <strong style={{ color: "#0f172a" }}>
+                  {confirmDeleteProduct.name}
+                </strong>{" "}
+                from the menu?
+              </p>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  gap: 10,
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={() => setConfirmDeleteProduct(null)}
+                  disabled={Boolean(deletingId)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => void handleConfirmDeleteProduct()}
+                  disabled={Boolean(deletingId)}
+                >
+                  {deletingId ? "Deleting..." : "Delete Product"}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
-      </section>
       )}
     </AdminShell>
   );

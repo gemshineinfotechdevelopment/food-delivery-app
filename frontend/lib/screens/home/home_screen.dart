@@ -20,6 +20,7 @@ import '../../widgets/home/app_header.dart';
 import '../../widgets/home/category_card.dart';
 import '../../widgets/home/food_card.dart';
 import '../../widgets/home/food_list_section.dart';
+import '../../widgets/home/menu_time_sections.dart';
 import '../../widgets/home/promo_banner.dart';
 import '../../widgets/profile/profile_sheet.dart';
 
@@ -659,6 +660,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+
+            // 6b. Menu Time Sections (Breakfast / Lunch / Dinner with OPEN / UNAVAILABLE status)
+            SliverToBoxAdapter(
+              child: MenuTimeSections(
+                selectedFoodType: _selectedFoodType,
+                sortAndFilterFoods: _filterAndSortFoods,
+                onFoodTap: (food) =>
+                    context.push('/food/${food.id}', extra: food),
+              ),
+            ),
 
             // 7. Recommended For You (2-Column Grid)
             if (recommended.isNotEmpty) ...[

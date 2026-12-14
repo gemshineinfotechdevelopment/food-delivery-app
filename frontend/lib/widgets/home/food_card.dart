@@ -20,6 +20,7 @@ class FoodCard extends StatelessWidget {
     required this.onDecrement,
     this.width,
     this.isAvailable = true,
+    this.unavailableBadgeLabel = 'Closed',
   });
 
   final FoodModel food;
@@ -30,6 +31,7 @@ class FoodCard extends StatelessWidget {
   final VoidCallback onDecrement;
   final double? width;
   final bool isAvailable;
+  final String unavailableBadgeLabel;
 
   static const double defaultWidth = 304;
 
@@ -65,7 +67,7 @@ class FoodCard extends StatelessWidget {
                     width: double.infinity,
                     child: FoodImageWidget(
                       imageUrl: food.imageUrl,
-                      cacheWidth: 440,
+                      cacheWidth: 480,
                     ),
                   ),
                 ),
@@ -139,10 +141,20 @@ class FoodCard extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        PriceWidget(
-                          price: food.price,
-                          originalPrice: food.originalPrice,
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: PriceWidget(
+                                price: food.price,
+                                originalPrice: food.originalPrice,
+                              ),
+                            ),
+                          ),
                         ),
+                        const SizedBox(width: 6),
                         if (isAvailable)
                           AddToCartButton(
                             quantity: quantity,
@@ -152,7 +164,7 @@ class FoodCard extends StatelessWidget {
                             compact: true,
                           )
                         else
-                          const _ClosedMealBadge(),
+                          _ClosedMealBadge(label: unavailableBadgeLabel),
                       ],
                     ),
                   ],
@@ -221,7 +233,7 @@ class BestSellerCard extends StatelessWidget {
                 height: 92,
                 child: FoodImageWidget(
                   imageUrl: food.imageUrl,
-                  cacheWidth: 260,
+                  cacheWidth: 480,
                 ),
               ),
             ),
@@ -312,6 +324,7 @@ class RecommendedFoodCard extends StatelessWidget {
     required this.onIncrement,
     required this.onDecrement,
     this.isAvailable = true,
+    this.unavailableBadgeLabel = 'Closed',
   });
 
   final FoodModel food;
@@ -321,6 +334,7 @@ class RecommendedFoodCard extends StatelessWidget {
   final VoidCallback onIncrement;
   final VoidCallback onDecrement;
   final bool isAvailable;
+  final String unavailableBadgeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -352,7 +366,7 @@ class RecommendedFoodCard extends StatelessWidget {
                     aspectRatio: 1.45,
                     child: FoodImageWidget(
                       imageUrl: food.imageUrl,
-                      cacheWidth: 380,
+                      cacheWidth: 480,
                     ),
                   ),
                 ),
@@ -406,7 +420,7 @@ class RecommendedFoodCard extends StatelessWidget {
                             compact: true,
                           )
                         else
-                          const _ClosedMealBadge(),
+                          _ClosedMealBadge(label: unavailableBadgeLabel),
                       ],
                     ),
                   ],
@@ -421,23 +435,34 @@ class RecommendedFoodCard extends StatelessWidget {
 }
 
 class _ClosedMealBadge extends StatelessWidget {
-  const _ClosedMealBadge();
+  const _ClosedMealBadge({this.label = 'Closed'});
+
+  final String label;
 
   @override
   Widget build(BuildContext context) {
+    final isGreyUnavailable = label.toLowerCase() == 'unavailable';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: AppColors.primarySoft,
+        color: isGreyUnavailable
+            ? const Color(0xFFF3F4F6)
+            : AppColors.primarySoft,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: isGreyUnavailable
+              ? const Color(0xFFD1D5DB)
+              : AppColors.primary.withValues(alpha: 0.35),
+        ),
       ),
-      child: const Text(
-        'Closed',
+      child: Text(
+        label,
         style: TextStyle(
-          fontSize: 11.5,
+          fontSize: 10.5,
           fontWeight: FontWeight.w700,
-          color: AppColors.primaryDark,
+          color: isGreyUnavailable
+              ? const Color(0xFF6B7280)
+              : AppColors.primaryDark,
         ),
       ),
     );

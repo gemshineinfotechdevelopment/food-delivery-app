@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
+import '../../services/api_service.dart';
 
 /// Displays a consistent floating SnackBar across screens.
 void showAppSnackBar(
@@ -206,7 +207,7 @@ class FoodImageWidget extends StatefulWidget {
     required this.imageUrl,
     this.fallbackIcon = Icons.fastfood_rounded,
     this.fit = BoxFit.cover,
-    this.cacheWidth = 520,
+    this.cacheWidth = 480,
     this.lazyLoad = true,
   });
 
@@ -347,8 +348,15 @@ class _FoodImageWidgetState extends State<FoodImageWidget> {
       return _ImagePlaceholder(icon: widget.fallbackIcon, alpha: 0.45);
     }
 
+    final resolvedUrl = ApiService.resolveMediaUrl(widget.imageUrl);
+    final isValidNetworkUrl =
+        resolvedUrl.startsWith('http://') || resolvedUrl.startsWith('https://');
+    if (!isValidNetworkUrl) {
+      return _ImagePlaceholder(icon: widget.fallbackIcon, alpha: 0.75);
+    }
+
     return Image.network(
-      widget.imageUrl,
+      resolvedUrl,
       fit: widget.fit,
       cacheWidth: widget.cacheWidth,
       gaplessPlayback: true,
@@ -362,7 +370,11 @@ class _FoodImageWidgetState extends State<FoodImageWidget> {
       },
       loadingBuilder: (context, child, loadingProgress) {
         if (loadingProgress == null) return child;
-        return _ImagePlaceholder(icon: widget.fallbackIcon, alpha: 0.45);
+        return _ImagePlaceholder(
+          icon: widget.fallbackIcon,
+          alpha: 0.45,
+          isLoading: true,
+        );
       },
       errorBuilder: (context, error, stackTrace) {
         return _ImagePlaceholder(icon: widget.fallbackIcon, alpha: 0.75);
@@ -375,21 +387,32 @@ class _ImagePlaceholder extends StatelessWidget {
   const _ImagePlaceholder({
     required this.icon,
     required this.alpha,
+    this.isLoading = false,
   });
 
   final IconData icon;
   final double alpha;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.background,
+      color: AppColors.divider,
       child: Center(
-        child: Icon(
-          icon,
-          color: AppColors.primary.withValues(alpha: alpha),
-          size: 28,
-        ),
+        child: isLoading
+            ? SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.primary.withValues(alpha: 0.55),
+                ),
+              )
+            : Icon(
+                icon,
+                color: AppColors.primary.withValues(alpha: alpha),
+                size: 28,
+              ),
       ),
     );
   }

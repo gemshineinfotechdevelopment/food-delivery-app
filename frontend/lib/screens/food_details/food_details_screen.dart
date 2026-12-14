@@ -182,7 +182,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                     FoodImageWidget(
                       imageUrl: food.imageUrl,
                       fit: BoxFit.cover,
-                      cacheWidth: 900,
+                      cacheWidth: 960,
                     ),
                     if (food.badge != null)
                       Positioned(

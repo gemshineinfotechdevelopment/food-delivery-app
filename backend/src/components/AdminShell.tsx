@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import {
+  ArrowLeftIcon,
   BrandIcon,
   CategoriesIcon,
   DashboardIcon,
@@ -23,6 +24,9 @@ interface AdminShellProps {
   subtitle: string;
   children: ReactNode;
   action?: ReactNode;
+  fullPage?: boolean;
+  onBack?: () => void;
+  backLabel?: string;
 }
 
 const NAV_ITEMS = [
@@ -41,6 +45,9 @@ export function AdminShell({
   subtitle,
   children,
   action,
+  fullPage = false,
+  onBack,
+  backLabel = "Back",
 }: AdminShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -109,6 +116,17 @@ export function AdminShell({
             >
               <MenuIcon />
             </button>
+            {onBack && (
+              <button
+                type="button"
+                className="topbar-back-btn"
+                onClick={onBack}
+                aria-label={backLabel}
+                title={backLabel}
+              >
+                <ArrowLeftIcon />
+              </button>
+            )}
             <div>
               <h2 className="page-title">{title}</h2>
               <p className="page-subtitle">{subtitle}</p>
@@ -129,7 +147,9 @@ export function AdminShell({
           </div>
         </header>
 
-        <main className="admin-content">{children}</main>
+        <main className={`admin-content${fullPage ? " admin-content-full" : ""}`}>
+          {children}
+        </main>
       </div>
     </div>
   );

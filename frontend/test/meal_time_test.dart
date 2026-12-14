@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:food_delivery_app/main.dart';
 import 'package:food_delivery_app/models/meal_time_model.dart';
+import 'package:food_delivery_app/providers/menu_provider.dart';
 
 void main() {
   test('MealTimeSlot evaluates schedule, midnight crossing, and manual overrides', () {
@@ -59,7 +60,31 @@ void main() {
     expect(forcedOn.isOpenAt(DateTime(2026, 12, 12, 14, 0)), isTrue);
   });
 
-  testWidgets('Unavailable meals show closed message and disable Add to Cart', (
+  test('MenuProvider recalculates availability automatically as time changes', () {
+    var simulatedTime = DateTime(2026, 12, 12, 10, 59);
+    final provider = MenuProvider(
+      autoLoad: false,
+      enablePolling: false,
+      nowProvider: () => simulatedTime,
+    );
+    addTearDown(provider.dispose);
+
+    final idly = provider.findFoodById('f15')!; // Breakfast only
+    expect(provider.isFoodAvailable(idly), isTrue);
+    expect(provider.openMealTimes.map((m) => m.name), contains('Breakfast'));
+
+    // Crosses 11:00 AM -> Breakfast closes automatically without restart
+    simulatedTime = DateTime(2026, 12, 12, 11, 0);
+    expect(provider.isFoodAvailable(idly), isFalse);
+    expect(provider.openMealTimes, isEmpty);
+
+    // Crosses 12:00 PM -> Lunch opens automatically
+    simulatedTime = DateTime(2026, 12, 12, 12, 30);
+    expect(provider.openMealTimes.map((m) => m.name), contains('Lunch'));
+    expect(provider.isFoodAvailable(idly), isFalse);
+  });
+
+  testWidgets('Home displays Breakfast, Lunch, Dinner with OPEN/UNAVAILABLE badges and disables closed items', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -69,7 +94,7 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    // At 1:00 PM IST: Lunch is open, Breakfast (7 AM - 11 AM) is closed
+    // At 1:00 PM IST: Lunch is OPEN, Breakfast (7 AM - 11 AM) & Dinner are UNAVAILABLE
     await tester.pumpWidget(
       FoodDeliveryApp(nowProvider: () => DateTime(2026, 12, 12, 13, 0)),
     );
@@ -84,8 +109,41 @@ void main() {
     expect(find.textContaining('Now Serving: Lunch'), findsOneWidget);
     expect(find.textContaining('Breakfast is currently closed'), findsOneWidget);
 
-    // Breakfast-only item (Idly) is hidden on Home during Lunch
-    expect(find.text('Idly'), findsNothing);
+    // Scroll to Menu Schedules showing Breakfast, Lunch, Dinner sections
+    final verticalScrollable = find.byWidgetPredicate(
+      (widget) => widget is Scrollable && widget.axis == Axis.vertical,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Breakfast'),
+      200,
+      scrollable: verticalScrollable,
+    );
+    expect(find.text('Menu Schedules'), findsOneWidget);
+    expect(find.text('Breakfast'), findsOneWidget);
+    expect(find.text('UNAVAILABLE'), findsWidgets);
+
+    // Expanding inactive Breakfast section displays Idly with disabled Unavailable button
+    await tester.tap(find.text('Breakfast'));
+    await tester.pumpAndSettle();
+    expect(find.text('Idly'), findsOneWidget);
+    expect(find.text('Unavailable'), findsWidgets);
+
+    // Lunch section shows green OPEN badge
+    await tester.scrollUntilVisible(
+      find.text('Lunch'),
+      200,
+      scrollable: verticalScrollable,
+    );
+    expect(find.text('Lunch'), findsOneWidget);
+    expect(find.text('OPEN'), findsOneWidget);
+
+    // Dinner section shows UNAVAILABLE badge
+    await tester.scrollUntilVisible(
+      find.text('Dinner'),
+      200,
+      scrollable: verticalScrollable,
+    );
+    expect(find.text('Dinner'), findsOneWidget);
 
     // Search for Idly -> shown with closed status and disabled ordering
     await tester.tap(find.text('Search for dishes...'));

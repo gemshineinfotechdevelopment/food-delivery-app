@@ -63,6 +63,14 @@ class ApiService {
     return 'http://localhost:3000';
   }
 
+  static String resolveMediaUrl(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.startsWith('/')) {
+      return '$baseUrl$trimmed';
+    }
+    return trimmed;
+  }
+
   static Dio? _customDio;
 
   static Dio get client => _customDio ?? _defaultDio;
@@ -95,12 +103,31 @@ class ApiService {
 
     final rawProducts = (decoded['products'] as List<dynamic>? ?? const [])
         .whereType<Map<String, dynamic>>()
-        .map(FoodModel.fromJson)
+        .map((item) {
+          final rawImage = (item['imageUrl'] ?? '').toString();
+          if (rawImage.trim().startsWith('/')) {
+            return FoodModel.fromJson({
+              ...item,
+              'imageUrl': resolveMediaUrl(rawImage),
+            });
+          }
+          return FoodModel.fromJson(item);
+        })
         .toList();
 
     final rawCategories = (decoded['categories'] as List<dynamic>? ?? const [])
         .whereType<Map<String, dynamic>>()
-        .map(CategoryModel.fromJson)
+        .map((item) {
+          final rawImage =
+              (item['imageUrl'] ?? item['image_url'] ?? '').toString();
+          if (rawImage.trim().startsWith('/')) {
+            return CategoryModel.fromJson({
+              ...item,
+              'imageUrl': resolveMediaUrl(rawImage),
+            });
+          }
+          return CategoryModel.fromJson(item);
+        })
         .toList();
 
     final rawMealTimes = (decoded['mealTimes'] as List<dynamic>? ?? const [])

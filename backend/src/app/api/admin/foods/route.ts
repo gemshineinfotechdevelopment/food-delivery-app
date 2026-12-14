@@ -10,6 +10,7 @@ import {
   updateFood,
   type UpdateFoodPatch,
 } from "@/lib/admin-store";
+import { deleteStoredProductImage, isDataUrl } from "@/lib/image-storage";
 
 const DEFAULT_FOOD_IMAGE =
   "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80";
@@ -116,6 +117,13 @@ export async function POST(request: NextRequest) {
     if (!name || !Number.isFinite(price) || price <= 0) {
       return NextResponse.json(
         { error: "Product name and a valid selling price are required." },
+        { status: 400 },
+      );
+    }
+
+    if (isDataUrl(body.imageUrl)) {
+      return NextResponse.json(
+        { error: "Base64 image data is not allowed. Please upload an image file." },
         { status: 400 },
       );
     }
@@ -262,6 +270,12 @@ export async function PATCH(request: NextRequest) {
     }
 
     if ("imageUrl" in body && typeof body.imageUrl === "string") {
+      if (isDataUrl(body.imageUrl)) {
+        return NextResponse.json(
+          { error: "Base64 image data is not allowed. Please upload an image file." },
+          { status: 400 },
+        );
+      }
       patch.imageUrl = body.imageUrl.trim() || DEFAULT_FOOD_IMAGE;
     }
 
@@ -289,12 +303,25 @@ export async function PATCH(request: NextRequest) {
       patch.isRecommended = body.isRecommended;
     }
 
+    const existingFood =
+      patch.imageUrl !== undefined
+        ? (await listFoods()).find((f) => f.id === id)
+        : undefined;
+
     const updated = await updateFood(id, patch);
     if (!updated) {
       return NextResponse.json(
         { error: "Food item not found." },
         { status: 404 },
       );
+    }
+
+    if (
+      existingFood &&
+      patch.imageUrl !== undefined &&
+      existingFood.imageUrl !== updated.imageUrl
+    ) {
+      await deleteStoredProductImage(existingFood.imageUrl);
     }
 
     return NextResponse.json({ food: updated });
@@ -316,12 +343,16 @@ export async function DELETE(request: NextRequest) {
       { status: 400 },
     );
   }
+  const existingFood = (await listFoods()).find((f) => f.id === id);
   const removed = await deleteFood(id);
   if (!removed) {
     return NextResponse.json(
       { error: "Food item not found." },
       { status: 404 },
     );
+  }
+  if (existingFood) {
+    await deleteStoredProductImage(existingFood.imageUrl);
   }
   return NextResponse.json({ deleted: true });
 }
