@@ -1,5 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 
+import { getRequestPanelSession } from "@/lib/admin-auth";
 import {
   createCategory,
   deleteCategory,
@@ -60,6 +61,13 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
+  const session = await getRequestPanelSession(request, ["super-admin"]);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Only Super Admin can edit categories." },
+      { status: 403 },
+    );
+  }
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const id = typeof body.id === "string" ? body.id : "";
@@ -104,6 +112,13 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const session = await getRequestPanelSession(request, ["super-admin"]);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Only Super Admin can delete categories." },
+      { status: 403 },
+    );
+  }
   const id = request.nextUrl.searchParams.get("id") ?? "";
   if (!id) {
     return NextResponse.json(

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 
-import { AdminShell } from "@/components/AdminShell";
+import { AdminShell, type PanelRole } from "@/components/AdminShell";
 import { ArrowLeftIcon, MealTimeIcon, PlusIcon } from "@/components/Icons";
 import type {
   AdminFoodItem,
@@ -43,9 +43,16 @@ function FoodTypeBadge({ foodType }: { foodType: FoodType }) {
   );
 }
 
-function MealTimeDishesContent() {
+function MealTimeDishesContent({ role }: { role: PanelRole }) {
   const searchParams = useSearchParams();
   const mealTimeId = searchParams.get("id") ?? "";
+
+  const isSuperAdmin = role === "super-admin";
+  const mealManagementHref = isSuperAdmin
+    ? "/meal-management"
+    : "/admin/meal-management";
+  const mealTimeBaseHref = `${mealManagementHref}/dishes`;
+  const productsHref = isSuperAdmin ? "/products" : "/admin/products";
 
   const [mealTimes, setMealTimes] = useState<MealTimeWithMeta[]>([]);
   const [foods, setFoods] = useState<AdminFoodItem[]>([]);
@@ -80,6 +87,7 @@ function MealTimeDishesContent() {
   }, [loadData]);
 
   async function handleToggleAvailability(food: AdminFoodItem) {
+    if (!isSuperAdmin) return;
     await fetch("/api/admin/foods", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -117,7 +125,10 @@ function MealTimeDishesContent() {
 
   return (
     <AdminShell
-      title={currentMealTime ? `${currentMealTime.name} Dishes` : "Meal Time Dishes"}
+      role={role}
+      title={
+        currentMealTime ? `${currentMealTime.name} Dishes` : "Meal Time Dishes"
+      }
       subtitle={
         currentMealTime
           ? `Serving window: ${windowLabel} • ${statusLabel}`
@@ -125,15 +136,15 @@ function MealTimeDishesContent() {
       }
       action={
         <div style={{ display: "flex", gap: 10 }}>
-          <Link href="/categories" className="btn-outline">
+          <Link href={mealManagementHref} className="btn-outline">
             <ArrowLeftIcon />
-            <span>Back to Categories</span>
+            <span>Back to Meal Management</span>
           </Link>
           <Link
             href={
               currentMealTime
-                ? `/products?add=1&meal_time_id=${encodeURIComponent(currentMealTime.id)}`
-                : "/products?add=1"
+                ? `${productsHref}?add=1&meal_time_id=${encodeURIComponent(currentMealTime.id)}`
+                : `${productsHref}?add=1`
             }
             className="btn-primary"
           >
@@ -144,7 +155,6 @@ function MealTimeDishesContent() {
       }
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-        {/* Meal Time Summary & Quick Switcher */}
         <section className="card">
           <div
             style={{
@@ -204,7 +214,7 @@ function MealTimeDishesContent() {
                 return (
                   <Link
                     key={mt.id}
-                    href={`/categories/meal-time?id=${encodeURIComponent(mt.id)}`}
+                    href={`${mealTimeBaseHref}?id=${encodeURIComponent(mt.id)}`}
                     className={active ? "btn-primary" : "btn-outline"}
                     style={{ padding: "7px 12px", fontSize: 13 }}
                   >
@@ -218,7 +228,6 @@ function MealTimeDishesContent() {
           )}
         </section>
 
-        {/* Dishes Table */}
         <section className="card">
           <div className="toolbar">
             <div>
@@ -264,7 +273,7 @@ function MealTimeDishesContent() {
                   <th>Dish</th>
                   <th>Category</th>
                   <th>Food Type</th>
-                  <th style={{ minWidth: 290 }}>Meal Times</th>
+                  <th style={{ textAlign: "center" }}>Meal Times</th>
                   <th>Price</th>
                   <th>Availability</th>
                 </tr>
@@ -298,8 +307,16 @@ function MealTimeDishesContent() {
                     <td>
                       <FoodTypeBadge foodType={food.food_type} />
                     </td>
-                    <td>
-                      <div className="meal-pill-group">
+                    <td style={{ textAlign: "center" }}>
+                      <div
+                        style={{
+                          display: "inline-flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 6,
+                        }}
+                      >
                         {(food.mealTimes ?? []).map((mtName) => (
                           <span key={mtName} className="badge-white">
                             {mtName}
@@ -309,16 +326,26 @@ function MealTimeDishesContent() {
                     </td>
                     <td style={{ fontWeight: 700 }}>₹{food.price}</td>
                     <td>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleAvailability(food)}
-                        className={
-                          food.isAvailable ? "badge-solid-red" : "badge-white"
-                        }
-                        style={{ cursor: "pointer" }}
-                      >
-                        {food.isAvailable ? "Available" : "Paused"}
-                      </button>
+                      {isSuperAdmin ? (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleAvailability(food)}
+                          className={
+                            food.isAvailable ? "badge-solid-red" : "badge-white"
+                          }
+                          style={{ cursor: "pointer" }}
+                        >
+                          {food.isAvailable ? "Available" : "Paused"}
+                        </button>
+                      ) : (
+                        <span
+                          className={
+                            food.isAvailable ? "badge-solid-red" : "badge-white"
+                          }
+                        >
+                          {food.isAvailable ? "Available" : "Paused"}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -333,7 +360,8 @@ function MealTimeDishesContent() {
                         padding: 28,
                       }}
                     >
-                      No dishes found in {currentMealTime?.name ?? "this meal time"} yet.
+                      No dishes found in{" "}
+                      {currentMealTime?.name ?? "this meal time"} yet.
                     </td>
                   </tr>
                 )}
@@ -346,10 +374,14 @@ function MealTimeDishesContent() {
   );
 }
 
-export default function MealTimeDishesPage() {
+export function MealTimeDishesView({
+  role = "super-admin",
+}: {
+  role?: PanelRole;
+}) {
   return (
     <Suspense fallback={null}>
-      <MealTimeDishesContent />
+      <MealTimeDishesContent role={role} />
     </Suspense>
   );
 }

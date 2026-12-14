@@ -1,5 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 
+import { getRequestPanelSession } from "@/lib/admin-auth";
 import { getSalesReportData, updateOrderStatus } from "@/lib/admin-store";
 import type { OrderStatus } from "@/lib/admin-types";
 
@@ -11,13 +12,27 @@ const ALLOWED_STATUSES = new Set<OrderStatus>([
   "delivered",
 ]);
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   await connection();
+  const session = await getRequestPanelSession(request, ["super-admin"]);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Sales and reports are restricted to Super Admin." },
+      { status: 403 },
+    );
+  }
   return NextResponse.json(await getSalesReportData());
 }
 
 export async function PATCH(request: NextRequest) {
   await connection();
+  const session = await getRequestPanelSession(request, ["super-admin"]);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Sales and reports are restricted to Super Admin." },
+      { status: 403 },
+    );
+  }
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const id = typeof body.id === "string" ? body.id.trim() : "";

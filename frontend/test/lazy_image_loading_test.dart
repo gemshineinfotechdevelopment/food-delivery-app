@@ -38,15 +38,27 @@ void main() {
       expect(_findNetworkImage(DummyFoodData.promoBannerImage), findsOneWidget);
 
       // Recommended-only dish image at the bottom of the page has not loaded yet.
+      final butterChicken = DummyFoodData.findById('f4')!;
       final avocadoToast = DummyFoodData.findById('f5')!;
       final lavaCake = DummyFoodData.findById('f11')!;
+      expect(_findNetworkImage(butterChicken.imageUrl), findsNothing);
       expect(_findNetworkImage(avocadoToast.imageUrl), findsNothing);
       expect(_findNetworkImage(lavaCake.imageUrl), findsNothing);
 
-      // Scroll down to Recommended For You at the bottom of the page.
+      // Scroll down to Best Sellers and confirm its image loads once visible.
       final verticalScrollable = find.byWidgetPredicate(
         (widget) => widget is Scrollable && widget.axis == Axis.vertical,
       );
+      await tester.scrollUntilVisible(
+        find.text('Best Sellers'),
+        200,
+        scrollable: verticalScrollable,
+      );
+      await tester.pumpAndSettle();
+
+      expect(_findNetworkImage(butterChicken.imageUrl), findsWidgets);
+
+      // Scroll down to Recommended For You at the bottom of the page.
       await tester.scrollUntilVisible(
         find.text(lavaCake.name),
         250,

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import {
@@ -18,22 +18,37 @@ import {
   SettingsIcon,
 } from "./Icons";
 
+export type PanelRole = "super-admin" | "admin";
+
 interface AdminShellProps {
   title: string;
   subtitle: string;
   children: ReactNode;
   action?: ReactNode;
+  role?: PanelRole;
 }
 
-const NAV_ITEMS = [
+const SUPER_ADMIN_NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: DashboardIcon },
   { href: "/orders", label: "Orders", icon: OrdersIcon },
   { href: "/categories", label: "Categories", icon: CategoriesIcon },
-  { href: "/meal-times", label: "Meal Timings", icon: MealTimeIcon },
+  { href: "/meal-management", label: "Meal Management", icon: MealTimeIcon },
   { href: "/products", label: "Product", icon: FoodIcon },
   { href: "/sales", label: "Sales", icon: SalesReportIcon },
   { href: "/report", label: "Report", icon: ReportIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
+];
+
+const ADMIN_NAV_ITEMS = [
+  { href: "/admin", label: "Dashboard", icon: DashboardIcon },
+  { href: "/admin/orders", label: "Orders", icon: OrdersIcon },
+  { href: "/admin/categories", label: "Categories", icon: CategoriesIcon },
+  {
+    href: "/admin/meal-management",
+    label: "Meal Management",
+    icon: MealTimeIcon,
+  },
+  { href: "/admin/products", label: "Product", icon: FoodIcon },
 ];
 
 export function AdminShell({
@@ -41,9 +56,32 @@ export function AdminShell({
   subtitle,
   children,
   action,
+  role,
 }: AdminShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const resolvedRole: PanelRole =
+    role ?? (pathname.startsWith("/admin") ? "admin" : "super-admin");
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+    } finally {
+      setSigningOut(false);
+      router.push("/login");
+      router.refresh();
+    }
+  }
+  const navItems =
+    resolvedRole === "admin" ? ADMIN_NAV_ITEMS : SUPER_ADMIN_NAV_ITEMS;
+  const addProductHref =
+    resolvedRole === "admin" ? "/admin/products?add=1" : "/products?add=1";
 
   return (
     <div className="admin-shell">
@@ -64,16 +102,19 @@ export function AdminShell({
           </div>
           <div>
             <h1 className="brand-title">SpiceCraft</h1>
-            <p className="brand-subtitle">Admin Control</p>
+            <p className="brand-subtitle">
+              {resolvedRole === "super-admin" ? "Super Admin" : "Admin Control"}
+            </p>
           </div>
         </div>
 
         <nav className="nav-list" aria-label="Admin Navigation">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active =
-              item.href === "/"
-                ? pathname === "/" || pathname === "/dashboard"
+              item.href === "/" || item.href === "/admin"
+                ? pathname === item.href ||
+                  (item.href === "/" && pathname === "/dashboard")
                 : pathname.startsWith(item.href);
 
             return (
@@ -91,10 +132,31 @@ export function AdminShell({
         </nav>
 
         <div className="sidebar-footer">
-          <p className="sidebar-footer-title">Kitchen Online</p>
-          <p className="sidebar-footer-text">
-            Pure White &amp; Red Admin Panel connected to SpiceCraft menu data.
+          <p className="sidebar-footer-title">
+            {resolvedRole === "super-admin"
+              ? "Super Admin Mode"
+              : "Admin Mode"}
           </p>
+          <p className="sidebar-footer-text">
+            {resolvedRole === "super-admin"
+              ? "Full access to orders, menu, sales, reports, and settings."
+              : "Manage orders, categories, and add products."}
+          </p>
+          <button
+            type="button"
+            className="btn-outline"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            style={{
+              width: "100%",
+              justifyContent: "center",
+              marginTop: 10,
+              padding: "7px 12px",
+              fontSize: 13,
+            }}
+          >
+            {signingOut ? "Signing out..." : "Sign Out"}
+          </button>
         </div>
       </aside>
 
@@ -121,7 +183,7 @@ export function AdminShell({
               Live Kitchen
             </span>
             {action ?? (
-              <Link href="/products?add=1" className="btn-primary">
+              <Link href={addProductHref} className="btn-primary">
                 <PlusIcon />
                 <span>Add Product</span>
               </Link>

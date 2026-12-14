@@ -1,5 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 
+import { getRequestPanelSession } from "@/lib/admin-auth";
 import { getSettings, updateSettings } from "@/lib/admin-store";
 
 export async function GET() {
@@ -8,6 +9,13 @@ export async function GET() {
 }
 
 export async function PUT(request: NextRequest) {
+  const session = await getRequestPanelSession(request, ["super-admin"]);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Settings can only be updated by Super Admin." },
+      { status: 403 },
+    );
+  }
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const updated = await updateSettings({
