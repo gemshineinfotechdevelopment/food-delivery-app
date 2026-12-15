@@ -1,17 +1,35 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { AdminShell, type PanelRole } from "@/components/AdminShell";
-import { ArrowLeftIcon, PlusIcon } from "@/components/Icons";
-import type { AdminCategory } from "@/lib/admin-types";
+import { AvailabilitySwitch } from "@/components/AvailabilitySwitch";
+import {
+  ArrowLeftIcon,
+  CloseIcon,
+  EditIcon,
+  PlusIcon,
+  SearchIcon,
+  TrashIcon,
+} from "@/components/Icons";
+import type { AdminCategory, AdminFoodItem } from "@/lib/admin-types";
 
 export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
+  const router = useRouter();
   const canEditOrDelete = role === "super-admin";
-  const [categories, setCategories] = useState<AdminCategory[]>([]);
-  const [search, setSearch] = useState("");
+  const basePath = role === "admin" ? "/admin/categories" : "/categories";
 
-  // Inline form state (no popup modal)
+  const [categories, setCategories] = useState<AdminCategory[]>([]);
+  const [products, setProducts] = useState<AdminFoodItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "hidden">(
+    "all",
+  );
+
+  // Add / Edit Category form
   const [showForm, setShowForm] = useState(false);
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(
     null,
@@ -21,19 +39,54 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
   const [catImageUrl, setCatImageUrl] = useState("");
   const [catIsActive, setCatIsActive] = useState(true);
 
+  const [confirmDeleteCat, setConfirmDeleteCat] =
+    useState<AdminCategory | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [togglingCatId, setTogglingCatId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    const catsRes = await fetch("/api/admin/categories");
-    const catsJson = (await catsRes.json()) as { categories?: AdminCategory[] };
-    setCategories(catsJson.categories ?? []);
+    try {
+      const [catsRes, foodsRes] = await Promise.all([
+        fetch("/api/admin/categories"),
+        fetch("/api/admin/foods"),
+      ]);
+      const [catsJson, foodsJson] = (await Promise.all([
+        catsRes.json(),
+        foodsRes.json(),
+      ])) as [{ categories?: AdminCategory[] }, { foods?: AdminFoodItem[] }];
+      setCategories(catsJson.categories ?? []);
+      setProducts(foodsJson.foods ?? []);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const productCountByCategory = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of products) {
+      map.set(p.category_id, (map.get(p.category_id) ?? 0) + 1);
+    }
+    return map;
+  }, [products]);
+
+  const filteredCategories = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return categories.filter((c) => {
+      if (statusFilter === "active" && !c.isActive) return false;
+      if (statusFilter === "hidden" && c.isActive) return false;
+      if (!q) return true;
+      return (
+        c.name.toLowerCase().includes(q) || c.subtitle.toLowerCase().includes(q)
+      );
+    });
+  }, [categories, search, statusFilter]);
 
   function resetForm() {
     setShowForm(false);
@@ -61,6 +114,7 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
     setCatIsActive(category.isActive);
     setNotice(null);
     setShowForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function handleCategorySubmit(e: FormEvent) {
@@ -110,49 +164,83 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
     }
   }
 
-  async function handleToggleCategoryActive(category: AdminCategory) {
-    if (!canEditOrDelete) return;
-    await fetch("/api/admin/categories", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: category.id, isActive: !category.isActive }),
-    });
-    await loadData();
-  }
-
-  async function handleDeleteCategory(category: AdminCategory) {
-    if (!canEditOrDelete) return;
-    const res = await fetch(
-      `/api/admin/categories?id=${encodeURIComponent(category.id)}`,
-      { method: "DELETE" },
+  async function handleToggleCategoryActive(
+    category: AdminCategory,
+    nextActive: boolean,
+  ) {
+    setTogglingCatId(category.id);
+    setNotice(null);
+    setCategories((prev) =>
+      prev.map((c) =>
+        c.id === category.id ? { ...c, isActive: nextActive } : c,
+      ),
     );
-    if (res.ok) {
-      if (editingCategoryId === category.id) resetForm();
-      setNotice(`Removed category "${category.name}".`);
-      await loadData();
+    try {
+      const res = await fetch("/api/admin/categories", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: category.id, isActive: nextActive }),
+      });
+      if (!res.ok) {
+        const json = (await res.json()) as { error?: string };
+        setNotice(json.error ?? `Unable to update "${category.name}".`);
+        await loadData();
+      } else {
+        setNotice(
+          `Category "${category.name}" turned ${nextActive ? "ON" : "OFF"}${nextActive ? " (visible to customers)." : " (category & its dishes hidden from customers)."}`,
+        );
+      }
+    } finally {
+      setTogglingCatId(null);
     }
   }
 
-  const filteredCategories = categories.filter((c) => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      c.name.toLowerCase().includes(q) || c.subtitle.toLowerCase().includes(q)
-    );
-  });
+  async function handleConfirmDeleteCategory() {
+    if (!canEditOrDelete || !confirmDeleteCat) return;
+    const count = productCountByCategory.get(confirmDeleteCat.id) ?? 0;
+    if (count > 0) {
+      setNotice(
+        `Move or delete the ${count} product(s) inside "${confirmDeleteCat.name}" before deleting this category.`,
+      );
+      setConfirmDeleteCat(null);
+      return;
+    }
+
+    setDeletingId(confirmDeleteCat.id);
+    try {
+      const res = await fetch(
+        `/api/admin/categories?id=${encodeURIComponent(confirmDeleteCat.id)}`,
+        { method: "DELETE" },
+      );
+      if (res.ok) {
+        if (editingCategoryId === confirmDeleteCat.id) resetForm();
+        setNotice(`Deleted category "${confirmDeleteCat.name}".`);
+        setConfirmDeleteCat(null);
+        await loadData();
+      } else {
+        const json = (await res.json()) as { error?: string };
+        setNotice(
+          json.error ?? `Unable to delete category "${confirmDeleteCat.name}".`,
+        );
+        setConfirmDeleteCat(null);
+      }
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   return (
     <AdminShell
       role={role}
       title="Categories"
+      onBack={showForm ? resetForm : undefined}
+      backLabel="All Categories"
       subtitle={
         showForm
           ? editingCategoryId
-            ? "Update category details and menu visibility"
+            ? "Update category details and visibility"
             : "Create a new menu category"
-          : canEditOrDelete
-            ? "Organize menu categories, edit or remove items, and manage visibility"
-            : "View menu categories or add a new category"
+          : "All Categories • Click any category card to manage its dishes"
       }
       action={
         showForm ? (
@@ -194,7 +282,7 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
               </h3>
               <p className="card-subtitle">
                 {editingCategoryId
-                  ? "Update category details and visibility"
+                  ? "Update category details and menu visibility"
                   : "Enter the details for the new menu category"}
               </p>
             </div>
@@ -224,7 +312,7 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
               <input
                 id="cat-name"
                 className="input"
-                placeholder="e.g. Biryani, South Indian"
+                placeholder="e.g. Idly, Dosa, Biryani"
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
                 required
@@ -238,7 +326,7 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
               <input
                 id="cat-subtitle"
                 className="input"
-                placeholder="e.g. Veg, Chicken & Mutton dum biryani"
+                placeholder="Short description of this category"
                 value={catSubtitle}
                 onChange={(e) => setCatSubtitle(e.target.value)}
               />
@@ -246,12 +334,12 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
 
             <div className="form-field form-field-full">
               <label className="form-label" htmlFor="cat-img">
-                Image URL
+                Category Image URL
               </label>
               <input
                 id="cat-img"
                 className="input"
-                placeholder="https://images.unsplash.com/..."
+                placeholder="https://..."
                 value={catImageUrl}
                 onChange={(e) => setCatImageUrl(e.target.value)}
               />
@@ -270,7 +358,7 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
               }}
             >
               <div>
-                <div className="form-toggle-title">Visible on Menu</div>
+                <div className="form-toggle-title">Active on Menu</div>
                 <div className="form-toggle-subtitle">
                   Show this category to customers
                 </div>
@@ -316,135 +404,238 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
           </form>
         </section>
       ) : (
-        <section className="card">
-          <div className="toolbar">
-            <div>
-              <h3 className="card-title">
-                All Categories ({filteredCategories.length})
-              </h3>
-              <p className="card-subtitle">
-                Manage your restaurant menu categories and visibility
-              </p>
-            </div>
-            <div
-              className="toolbar-filters"
-              style={{ justifyContent: "flex-end" }}
-            >
-              <input
-                className="input"
-                style={{ maxWidth: 240 }}
-                placeholder="Search categories..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-          </div>
+        <>
+          <section className="card" style={{ marginBottom: 18 }}>
+            <div className="toolbar" style={{ marginBottom: 0 }}>
+              <div>
+                <h3 className="card-title">
+                  All Categories ({filteredCategories.length})
+                </h3>
+                <p className="card-subtitle">
+                  Select a category card to view, add, edit, or delete its products
+                </p>
+              </div>
+              <div
+                className="toolbar-filters"
+                style={{ justifyContent: "flex-end", gap: 10 }}
+              >
+                <div className="products-search-wrap" style={{ minWidth: 220 }}>
+                  <span className="products-search-icon" aria-hidden="true">
+                    <SearchIcon />
+                  </span>
+                  <input
+                    type="search"
+                    className="input products-search-input"
+                    placeholder="Search categories..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
 
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Category</th>
-                  <th style={{ width: 120 }}>Status</th>
-                  {canEditOrDelete && (
-                    <th style={{ width: 170, textAlign: "right" }}>Actions</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {filteredCategories.map((category) => (
-                  <tr key={category.id}>
-                    <td>
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 12,
-                        }}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                <select
+                  className="select"
+                  aria-label="Filter category status"
+                  style={{ maxWidth: 165 }}
+                  value={statusFilter}
+                  onChange={(e) =>
+                    setStatusFilter(
+                      e.target.value as "all" | "active" | "hidden",
+                    )
+                  }
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="active">Active</option>
+                  <option value="hidden">Hidden</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          {loading ? (
+            <section className="card">
+              <div className="products-state-box">
+                <span className="upload-spinner" aria-hidden="true" />
+                <p className="products-state-title">Loading categories...</p>
+              </div>
+            </section>
+          ) : filteredCategories.length === 0 ? (
+            <section className="card">
+              <div className="products-state-box">
+                <p className="products-state-title">No categories found</p>
+                <p className="products-state-sub">
+                  Try clearing your search or create a new category.
+                </p>
+              </div>
+            </section>
+          ) : (
+            <div className="cat-cards-grid">
+              {filteredCategories.map((category) => {
+                const count = productCountByCategory.get(category.id) ?? 0;
+                const targetHref = `${basePath}/${encodeURIComponent(category.id)}`;
+
+                return (
+                  <article
+                    key={category.id}
+                    className="cat-card"
+                    role="link"
+                    tabIndex={0}
+                    onClick={() => router.push(targetHref)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        router.push(targetHref);
+                      }
+                    }}
+                  >
+                    <div className="cat-card-media">
+                      {category.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={category.imageUrl}
                           alt={category.name}
-                          className="thumb-img"
+                          className="cat-card-img"
                         />
-                        <div>
-                          <div className="table-cell-title">
-                            {category.name}
-                          </div>
-                          <div className="table-cell-sub">
-                            {category.subtitle}
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      {canEditOrDelete ? (
-                        <button
-                          type="button"
-                          onClick={() => handleToggleCategoryActive(category)}
-                          className={
-                            category.isActive ? "badge-solid-red" : "badge-white"
-                          }
-                          style={{ cursor: "pointer" }}
-                        >
-                          {category.isActive ? "Active" : "Hidden"}
-                        </button>
                       ) : (
-                        <span
-                          className={
-                            category.isActive ? "badge-solid-red" : "badge-white"
-                          }
-                        >
-                          {category.isActive ? "Active" : "Hidden"}
-                        </span>
-                      )}
-                    </td>
-                    {canEditOrDelete && (
-                      <td>
                         <div
                           style={{
+                            width: "100%",
+                            height: "100%",
                             display: "flex",
-                            justifyContent: "flex-end",
-                            gap: 8,
+                            alignItems: "center",
+                            justifyContent: "center",
+                            color: "#6d28d9",
+                            fontWeight: 600,
+                            fontSize: 13,
                           }}
+                        >
+                          {category.name}
+                        </div>
+                      )}
+
+                      <div
+                        className="cat-card-status-float"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <AvailabilitySwitch
+                          checked={category.isActive}
+                          disabled={togglingCatId === category.id}
+                          label={`Toggle ${category.name} availability`}
+                          onChange={(nextActive) =>
+                            void handleToggleCategoryActive(category, nextActive)
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div className="cat-card-body">
+                      <div>
+                        <h3 className="card-title" style={{ margin: 0 }}>
+                          {category.name}
+                        </h3>
+                        {category.subtitle && (
+                          <p
+                            className="card-subtitle"
+                            style={{ marginTop: 4 }}
+                          >
+                            {category.subtitle}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="cat-card-meta-row">
+                        <span className="cat-card-count-badge">
+                          {count} {count === 1 ? "Product" : "Products"}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: 600,
+                            color: "#6d28d9",
+                          }}
+                        >
+                          View Products &rarr;
+                        </span>
+                      </div>
+
+                      {canEditOrDelete && (
+                        <div
+                          className="cat-card-footer"
+                          onClick={(e) => e.stopPropagation()}
                         >
                           <button
                             type="button"
-                            className="btn-outline"
+                            className="cust-action-btn"
                             onClick={() => startEditCategory(category)}
                           >
-                            Edit
+                            <EditIcon />
+                            <span style={{ marginLeft: 5 }}>Edit</span>
                           </button>
                           <button
                             type="button"
-                            className="btn-danger-ghost"
-                            onClick={() => handleDeleteCategory(category)}
+                            className="cust-action-btn cust-action-btn-danger"
+                            onClick={() => setConfirmDeleteCat(category)}
                           >
-                            Delete
+                            <TrashIcon />
+                            <span style={{ marginLeft: 5 }}>Delete</span>
                           </button>
                         </div>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-                {filteredCategories.length === 0 && (
-                  <tr>
-                  <td
-                    colSpan={canEditOrDelete ? 3 : 2}
-                    style={{
-                        textAlign: "center",
-                        color: "var(--text-muted)",
-                      }}
-                    >
-                      No matching categories found.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {canEditOrDelete && confirmDeleteCat && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-cat-title"
+        >
+          <div className="modal-card modal-card-sm">
+            <div className="modal-header">
+              <div>
+                <h3 id="delete-cat-title" className="card-title">
+                  Delete Category?
+                </h3>
+                <p className="card-subtitle">
+                  Are you sure you want to delete{" "}
+                  <strong>{confirmDeleteCat.name}</strong>?
+                </p>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                aria-label="Cancel delete category"
+                onClick={() => setConfirmDeleteCat(null)}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+            <div className="confirm-modal-actions">
+              <button
+                type="button"
+                className="btn-outline"
+                disabled={Boolean(deletingId)}
+                onClick={() => setConfirmDeleteCat(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={Boolean(deletingId)}
+                onClick={() => void handleConfirmDeleteCategory()}
+              >
+                {deletingId ? "Deleting..." : "Delete Category"}
+              </button>
+            </div>
           </div>
-        </section>
+        </div>
       )}
     </AdminShell>
   );

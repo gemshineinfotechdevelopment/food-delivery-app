@@ -57,7 +57,8 @@ class MenuProvider extends ChangeNotifier {
   bool _hasLoadedOnce = false;
   String? _errorMessage;
 
-  List<CategoryModel> get categories => _categories;
+  List<CategoryModel> get categories =>
+      _categories.where((c) => c.isActive).toList(growable: false);
   List<FoodModel> get allFoods => _foods;
   List<MealTimeSlot> get mealTimes => _mealTimes;
   String? get serverTimeIst => _serverTimeIst;
@@ -105,12 +106,29 @@ class MenuProvider extends ChangeNotifier {
     ];
   }
 
+  bool isCategoryActive(FoodModel food) {
+    final catId = food.categoryId.trim().toLowerCase();
+    final catName = food.category.trim().toLowerCase();
+    for (final cat in _categories) {
+      if ((catId.isNotEmpty && cat.id.trim().toLowerCase() == catId) ||
+          (catName.isNotEmpty && cat.name.trim().toLowerCase() == catName)) {
+        return cat.isActive;
+      }
+    }
+    return true;
+  }
+
+  /// True only when both the dish itself and its parent category are ON/active.
+  bool isDishEnabled(FoodModel food) =>
+      food.isActive && food.isAvailable && isCategoryActive(food);
+
   List<FoodModel> foodsForMealTime(
     String mealTimeId, {
     FoodType? foodType,
   }) {
     final normalizedId = mealTimeId.trim().toLowerCase();
     return _foods.where((food) {
+      if (!isDishEnabled(food)) return false;
       if (foodType != null && food.foodType != foodType) return false;
       final effectiveIds = food.mealTimeIds.isNotEmpty
           ? food.mealTimeIds
@@ -140,10 +158,11 @@ class MenuProvider extends ChangeNotifier {
   }
 
   List<FoodModel> get activeFoods {
-    if (!enforceMealTime) {
-      return _foods;
-    }
-    return _foods.where(isFoodAvailable).toList(growable: false);
+    return _foods.where((f) {
+      if (!isDishEnabled(f)) return false;
+      if (!enforceMealTime) return true;
+      return isFoodAvailable(f);
+    }).toList(growable: false);
   }
 
   List<FoodModel> get popularFoods =>
@@ -152,14 +171,17 @@ class MenuProvider extends ChangeNotifier {
   /// Active popular dishes that have an uploaded/available dish image (Admin-managed).
   List<FoodModel> get activePopularDishes => _foods
       .where(
-        (f) => f.isPopular && f.isAvailable && f.imageUrl.trim().isNotEmpty,
+        (f) => f.isPopular && isDishEnabled(f) && f.imageUrl.trim().isNotEmpty,
       )
       .toList(growable: false);
 
   /// Active recommended dishes with an uploaded/available dish image (Admin-managed).
   List<FoodModel> get activeRecommendedDishes => _foods
       .where(
-        (f) => f.isRecommended && f.isAvailable && f.imageUrl.trim().isNotEmpty,
+        (f) =>
+            f.isRecommended &&
+            isDishEnabled(f) &&
+            f.imageUrl.trim().isNotEmpty,
       )
       .toList(growable: false);
 
@@ -207,7 +229,7 @@ class MenuProvider extends ChangeNotifier {
   CategoryModel? findCategoryByNameOrId(String? value) {
     if (value == null || value.trim().isEmpty) return null;
     final normalized = value.trim().toLowerCase();
-    for (final cat in _categories) {
+    for (final cat in categories) {
       if (cat.id.toLowerCase() == normalized ||
           cat.name.toLowerCase() == normalized) {
         return cat;
@@ -224,7 +246,9 @@ class MenuProvider extends ChangeNotifier {
   }) {
     final normalizedCategory = category.trim().toLowerCase();
     final normalizedQuery = query.trim().toLowerCase();
-    final source = includeClosed ? _foods : activeFoods;
+    final source = includeClosed
+        ? _foods.where(isDishEnabled).toList(growable: false)
+        : activeFoods;
 
     return source.where((food) {
       if (foodType != null && food.foodType != foodType) return false;

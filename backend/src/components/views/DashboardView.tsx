@@ -271,20 +271,7 @@ export function DashboardView({ role = "super-admin" }: { role?: PanelRole }) {
                         alt={food.name}
                         className="thumb-img"
                       />
-                      <div>
-                        <div className="table-cell-title">{food.name}</div>
-                        <div
-                          className="table-cell-sub"
-                          style={{
-                            maxWidth: 280,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {food.description}
-                        </div>
-                      </div>
+                      <div className="table-cell-title">{food.name}</div>
                     </div>
                   </td>
                   <td style={{ whiteSpace: "nowrap" }}>

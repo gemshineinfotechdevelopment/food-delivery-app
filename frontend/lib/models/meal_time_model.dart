@@ -153,11 +153,11 @@ class MealTimeCatalog {
   ];
 
   static const Map<String, List<String>> defaultCategoryMealTimes = {
-    'south_indian': ['breakfast', 'dinner'],
+    'idly': ['breakfast'],
+    'dosa': ['breakfast', 'dinner'],
     'biryani': ['lunch', 'dinner'],
     'rice': ['lunch', 'dinner'],
     'chicken_fried_rice': ['lunch', 'dinner'],
-    'north_indian': ['lunch', 'dinner'],
     'chicken': ['lunch', 'dinner'],
     'mutton': ['lunch', 'dinner'],
     'fish': ['lunch', 'dinner'],

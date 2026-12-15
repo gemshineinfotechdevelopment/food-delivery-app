@@ -94,6 +94,7 @@ class MealAvailabilityNotifier extends Notifier<MealAvailabilityState> {
   Future<void> refresh() async {
     final menu = ref.read(menuProviderInstanceProvider);
     await menu.refreshMenu(showLoader: true);
+    state = _snapshotFromMenu(menu);
   }
 }
 

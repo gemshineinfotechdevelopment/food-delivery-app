@@ -71,6 +71,7 @@ export interface AdminFoodItem {
   prepTime: string;
   badge?: string;
   isAvailable: boolean;
+  isActive?: boolean;
   isPopular: boolean;
   isBestSeller: boolean;
   isRecommended: boolean;
