@@ -292,58 +292,6 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
     }
   }
 
-  async function handleAvailabilityChange(
-    product: AdminFoodItem,
-    nextAvailable: boolean,
-  ) {
-    if (!canEditOrDelete || product.isAvailable === nextAvailable) return;
-    const previousAvailable = product.isAvailable;
-
-    setUpdatingStatusId(product.id);
-    setProducts((prev) =>
-      prev.map((item) =>
-        item.id === product.id ? { ...item, isAvailable: nextAvailable } : item,
-      ),
-    );
-
-    try {
-      const res = await fetch("/api/admin/foods", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: product.id, isAvailable: nextAvailable }),
-      });
-      const json = (await res.json()) as {
-        food?: AdminFoodItem;
-        error?: string;
-      };
-      if (!res.ok) {
-        setProducts((prev) =>
-          prev.map((item) =>
-            item.id === product.id
-              ? { ...item, isAvailable: previousAvailable }
-              : item,
-          ),
-        );
-        setNotice(json.error ?? "Unable to update product status.");
-      } else if (json.food) {
-        setProducts((prev) =>
-          prev.map((item) => (item.id === product.id ? json.food! : item)),
-        );
-      }
-    } catch {
-      setProducts((prev) =>
-        prev.map((item) =>
-          item.id === product.id
-            ? { ...item, isAvailable: previousAvailable }
-            : item,
-        ),
-      );
-      setNotice("Network error while updating product status.");
-    } finally {
-      setUpdatingStatusId(null);
-    }
-  }
-
   async function handleToggleFlag(
     product: AdminFoodItem,
     field: "isRecommended" | "isBestSeller",
@@ -841,8 +789,7 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
               <span>Category</span>
               <span>Meal Time</span>
               <span>Food Type</span>
-              <span style={{ textAlign: "right" }}>Price</span>
-              <span style={{ textAlign: "center" }}>Status</span>
+              <span>Price</span>
               <span style={{ textAlign: "right" }}>
                 {canEditOrDelete ? "Action" : ""}
               </span>
@@ -1023,41 +970,6 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
                   </div>
 
                   <span className="product-row-price">₹{product.price}</span>
-
-                  <div className="product-row-status">
-                    {canEditOrDelete ? (
-                      <select
-                        aria-label={`Availability status for ${product.name}`}
-                        value={product.isAvailable ? "available" : "unavailable"}
-                        disabled={updatingStatusId === product.id}
-                        onChange={(e) =>
-                          void handleAvailabilityChange(
-                            product,
-                            e.target.value === "available",
-                          )
-                        }
-                        className={`product-status-select ${
-                          product.isAvailable
-                            ? "product-status-select-available"
-                            : "product-status-select-unavailable"
-                        }`}
-                      >
-                        <option value="available">Available</option>
-                        <option value="unavailable">Unavailable</option>
-                      </select>
-                    ) : (
-                      <span
-                        className={
-                          product.isAvailable
-                            ? "badge-available"
-                            : "badge-unavailable"
-                        }
-                        style={{ cursor: "default" }}
-                      >
-                        {product.isAvailable ? "Available" : "Unavailable"}
-                      </span>
-                    )}
-                  </div>
 
                   <div className="product-icon-actions">
                     {canEditOrDelete && (

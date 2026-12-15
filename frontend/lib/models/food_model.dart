@@ -31,6 +31,7 @@ class FoodModel {
     required this.prepTime,
     this.mealTimeIds = const [],
     this.isAvailable = true,
+    this.isActive = true,
     this.isPopular = false,
     this.isBestSeller = false,
     this.isRecommended = false,
@@ -77,7 +78,14 @@ class FoodModel {
       mealTimeIds: rawMealTimeIds,
       isAvailable: json['isAvailable'] is bool
           ? json['isAvailable'] as bool
-          : true,
+          : (json['isActive'] is bool ? json['isActive'] as bool : true),
+      isActive: json['isActive'] is bool
+          ? json['isActive'] as bool
+          : (json['is_active'] is bool
+              ? json['is_active'] as bool
+              : (json['isAvailable'] is bool
+                  ? json['isAvailable'] as bool
+                  : true)),
       isPopular: json['isPopular'] == true,
       isBestSeller: json['isBestSeller'] == true,
       isRecommended: json['isRecommended'] == true,
@@ -99,6 +107,7 @@ class FoodModel {
   final String prepTime;
   final List<String> mealTimeIds;
   final bool isAvailable;
+  final bool isActive;
   final bool isPopular;
   final bool isBestSeller;
   final bool isRecommended;

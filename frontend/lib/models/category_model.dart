@@ -33,24 +33,29 @@ class CategoryModel {
     required this.imageUrl,
     required this.icon,
     required this.subtitle,
+    this.isActive = true,
   });
 
   factory CategoryModel.fromJson(Map<String, dynamic> json) {
     final id = (json['id'] ?? '').toString();
     final name = (json['name'] ?? '').toString();
+    final isActiveVal = json['isActive'] is bool
+        ? json['isActive'] as bool
+        : (json['is_active'] is bool ? json['is_active'] as bool : true);
     return CategoryModel(
       id: id,
       name: name,
       imageUrl: (json['imageUrl'] ?? json['image_url'] ?? '').toString(),
       icon: _iconForCategory(id, name),
       subtitle: (json['subtitle'] ?? '').toString(),
+      isActive: isActiveVal,
     );
   }
 
   static IconData _iconForCategory(String id, String name) {
     final key = '${id.toLowerCase()} ${name.toLowerCase()}';
-    if (key.contains('south')) return Icons.restaurant_rounded;
-    if (key.contains('north')) return Icons.dinner_dining_rounded;
+    if (key.contains('idly')) return Icons.breakfast_dining_rounded;
+    if (key.contains('dosa')) return Icons.restaurant_rounded;
     if (key.contains('biryani') || key.contains('briyani')) {
       return Icons.rice_bowl_rounded;
     }
@@ -71,4 +76,5 @@ class CategoryModel {
   final String imageUrl;
   final IconData icon;
   final String subtitle;
+  final bool isActive;
 }

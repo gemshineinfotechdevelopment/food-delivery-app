@@ -319,9 +319,23 @@ void main() {
     expect(
       find.descendant(
         of: categoryListFinder,
-        matching: find.text('South Indian'),
+        matching: find.text('Idly'),
       ),
       findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: categoryListFinder,
+        matching: find.text('Dosa'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: categoryListFinder,
+        matching: find.text('North Indian'),
+      ),
+      findsNothing,
     );
 
     // Filter Home by Veg -> only Veg dishes appear
@@ -384,10 +398,10 @@ void main() {
     );
     await tester.tap(find.text('Rice').first);
     await tester.pumpAndSettle();
-    expect(find.text('Rice • Non-Veg (1)'), findsOneWidget);
+    expect(find.text('Rice • Non-Veg (2)'), findsOneWidget);
     expect(find.text('Egg Fried Rice'), findsOneWidget);
 
-    // Switch to Veg + South Indian -> Idly & Dosa
+    // Switch to Veg + Idly -> shows only Idly
     await tester.tap(find.text('Veg').first);
     await tester.pumpAndSettle();
     tester
@@ -395,11 +409,16 @@ void main() {
         .position
         .jumpTo(0);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('South Indian').first);
+    await tester.tap(find.text('Idly').first);
     await tester.pumpAndSettle();
-    expect(find.text('South Indian • Veg (2)'), findsOneWidget);
-    expect(find.text('Idly'), findsOneWidget);
-    expect(find.text('Dosa'), findsOneWidget);
+    expect(find.text('Idly • Veg (1)'), findsOneWidget);
+    expect(find.text('Idly'), findsWidgets);
+    expect(find.text('Dosa'), findsWidgets);
+
+    // Switch to Veg + Dosa -> shows only Dosa
+    await tester.tap(find.text('Dosa').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Dosa • Veg (1)'), findsOneWidget);
 
     // Back button returns to Home Page
     await tester.tap(find.byTooltip('Back'));

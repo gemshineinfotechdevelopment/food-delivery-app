@@ -46,11 +46,11 @@ const DEFAULT_MEAL_TIME_WINDOWS: Record<
 };
 
 const DEFAULT_CATEGORY_MEAL_TIMES: Record<string, string[]> = {
-  south_indian: ["breakfast", "dinner"],
+  idly: ["breakfast"],
+  dosa: ["breakfast", "dinner"],
   biryani: ["lunch", "dinner"],
   rice: ["lunch", "dinner"],
   chicken_fried_rice: ["lunch", "dinner"],
-  north_indian: ["lunch", "dinner"],
   snacks: ["evening_snacks"],
   chicken: ["lunch", "dinner"],
   mutton: ["lunch", "dinner"],
@@ -79,24 +79,24 @@ export function isMealTimeOpenNow(
 const INITIAL_DATABASE: AdminDatabase = {
   categories: [
     {
-      id: "south_indian",
-      name: "South Indian",
-      subtitle: "Idly, Dosa & Chettinad classics",
+      id: "idly",
+      name: "Idly",
+      subtitle: "Steamed fluffy rice cakes & chutneys",
       imageUrl:
-        "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=400&q=80",
-      mealTimeIds: ["breakfast", "dinner"],
-      mealTimes: ["Breakfast", "Dinner"],
+        "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=400&q=80",
+      mealTimeIds: ["breakfast"],
+      mealTimes: ["Breakfast"],
       isActive: true,
       createdAt: "2026-12-01T10:00:00.000Z",
     },
     {
-      id: "north_indian",
-      name: "North Indian",
-      subtitle: "Paneer, Dal Makhani & Naan",
+      id: "dosa",
+      name: "Dosa",
+      subtitle: "Crispy golden ghee roast & masala dosa",
       imageUrl:
-        "https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=400&q=80",
-      mealTimeIds: ["lunch", "dinner"],
-      mealTimes: ["Lunch", "Dinner"],
+        "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=400&q=80",
+      mealTimeIds: ["breakfast", "dinner"],
+      mealTimes: ["Breakfast", "Dinner"],
       isActive: true,
       createdAt: "2026-12-01T10:05:00.000Z",
     },
@@ -329,51 +329,6 @@ const INITIAL_DATABASE: AdminDatabase = {
       createdAt: "2026-12-10T18:00:00.000Z",
     },
     {
-      id: "f3",
-      name: "Dosa",
-      description:
-        "Golden fermented rice-lentil crepe roasted with pure ghee, stuffed with spiced potato masala, coconut chutney, and sambar.",
-      price: 149,
-      rating: 4.7,
-      category_id: "south_indian",
-      category: "South Indian",
-      food_type: "veg",
-      isVeg: true,
-      mealTimeIds: ["breakfast", "dinner"],
-      mealTimes: ["Breakfast", "Dinner"],
-      imageUrl:
-        "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=800&q=80",
-      prepTime: "15 mins",
-      badge: "Morning Hit",
-      isAvailable: true,
-      isPopular: true,
-      isBestSeller: false,
-      isRecommended: false,
-      createdAt: "2026-12-09T08:00:00.000Z",
-    },
-    {
-      id: "f15",
-      name: "Idly",
-      description:
-        "Steamed fluffy rice cakes served warm with hot drumstick sambar and three signature freshly ground chutneys.",
-      price: 99,
-      rating: 4.8,
-      category_id: "south_indian",
-      category: "South Indian",
-      food_type: "veg",
-      isVeg: true,
-      mealTimeIds: ["breakfast"],
-      mealTimes: ["Breakfast"],
-      imageUrl:
-        "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=800&q=80",
-      prepTime: "12 mins",
-      isAvailable: true,
-      isPopular: true,
-      isBestSeller: false,
-      isRecommended: false,
-      createdAt: "2026-12-08T09:45:00.000Z",
-    },
-    {
       id: "f4",
       name: "Butter Chicken & Garlic Naan",
       description:
@@ -398,6 +353,51 @@ const INITIAL_DATABASE: AdminDatabase = {
       createdAt: "2026-12-07T13:15:00.000Z",
     },
     {
+      id: "f15",
+      name: "Idly",
+      description:
+        "Steamed fluffy rice cakes served warm with hot drumstick sambar and three signature freshly ground chutneys.",
+      price: 99,
+      rating: 4.8,
+      category_id: "idly",
+      category: "Idly",
+      food_type: "veg",
+      isVeg: true,
+      mealTimeIds: ["breakfast"],
+      mealTimes: ["Breakfast"],
+      imageUrl:
+        "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=800&q=80",
+      prepTime: "12 mins",
+      isAvailable: true,
+      isPopular: true,
+      isBestSeller: false,
+      isRecommended: false,
+      createdAt: "2026-12-08T09:45:00.000Z",
+    },
+    {
+      id: "f3",
+      name: "Dosa",
+      description:
+        "Golden fermented rice-lentil crepe roasted with pure ghee, stuffed with spiced potato masala, coconut chutney, and sambar.",
+      price: 149,
+      rating: 4.7,
+      category_id: "dosa",
+      category: "Dosa",
+      food_type: "veg",
+      isVeg: true,
+      mealTimeIds: ["breakfast", "dinner"],
+      mealTimes: ["Breakfast", "Dinner"],
+      imageUrl:
+        "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=800&q=80",
+      prepTime: "15 mins",
+      badge: "Morning Hit",
+      isAvailable: true,
+      isPopular: true,
+      isBestSeller: false,
+      isRecommended: false,
+      createdAt: "2026-12-09T08:00:00.000Z",
+    },
+    {
       id: "f2",
       name: "Paneer Tikka Makhani Bowl",
       description:
@@ -405,8 +405,8 @@ const INITIAL_DATABASE: AdminDatabase = {
       price: 269,
       originalPrice: 310,
       rating: 4.8,
-      category_id: "north_indian",
-      category: "North Indian",
+      category_id: "rice",
+      category: "Rice",
       food_type: "veg",
       isVeg: true,
       mealTimeIds: ["lunch", "dinner"],
@@ -675,7 +675,18 @@ function normalizeFoodItem(
       typeof raw.badge === "string" && raw.badge.trim()
         ? raw.badge.trim()
         : undefined,
-    isAvailable: typeof raw.isAvailable === "boolean" ? raw.isAvailable : true,
+    isAvailable:
+      typeof raw.isAvailable === "boolean"
+        ? raw.isAvailable
+        : typeof (raw as { isActive?: unknown }).isActive === "boolean"
+          ? Boolean((raw as { isActive?: unknown }).isActive)
+          : true,
+    isActive:
+      typeof (raw as { isActive?: unknown }).isActive === "boolean"
+        ? Boolean((raw as { isActive?: unknown }).isActive)
+        : typeof raw.isAvailable === "boolean"
+          ? raw.isAvailable
+          : true,
     isPopular: Boolean(raw.isPopular),
     isBestSeller: Boolean(raw.isBestSeller),
     isRecommended: Boolean(raw.isRecommended),
@@ -1695,6 +1706,9 @@ export async function listFoods(
   const normalizedMealTimeId = filters?.mealTimeId?.trim();
   const normalizedMealTimeName = filters?.mealTime?.trim().toLowerCase();
   const normalizedSearch = filters?.search?.trim().toLowerCase();
+  const activeCategoryIds = new Set(
+    db.categories.filter((c) => c.isActive).map((c) => c.id),
+  );
   const openMealTimeIds = filters?.activeMealTimeOnly
     ? new Set(
         db.mealTimes
@@ -1752,8 +1766,10 @@ export async function listFoods(
         );
         if (!isInOpenWindow) return false;
       }
-      if (filters?.availableOnly && !food.isAvailable) {
-        return false;
+      if (filters?.availableOnly) {
+        if (!food.isAvailable || !activeCategoryIds.has(food.category_id)) {
+          return false;
+        }
       }
       if (normalizedSearch) {
         const matches =
@@ -1816,6 +1832,7 @@ export async function createFood(
     prepTime: input.prepTime.trim() || "20 mins",
     badge: input.badge?.trim() ? input.badge.trim() : undefined,
     isAvailable: input.isAvailable,
+    isActive: input.isAvailable,
     isPopular: input.isPopular,
     isBestSeller: input.isBestSeller,
     isRecommended: input.isRecommended,
@@ -1921,7 +1938,7 @@ export async function updateFood(
       ? { badge: patch.badge?.trim() ? patch.badge.trim() : undefined }
       : {}),
     ...(typeof patch.isAvailable === "boolean"
-      ? { isAvailable: patch.isAvailable }
+      ? { isAvailable: patch.isAvailable, isActive: patch.isAvailable }
       : {}),
     ...(typeof patch.isPopular === "boolean"
       ? { isPopular: patch.isPopular }

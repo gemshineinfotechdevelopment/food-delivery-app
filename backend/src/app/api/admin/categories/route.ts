@@ -61,11 +61,14 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const session = await getRequestPanelSession(request, ["super-admin"]);
+  const session = await getRequestPanelSession(request, [
+    "super-admin",
+    "admin",
+  ]);
   if (!session) {
     return NextResponse.json(
-      { error: "Only Super Admin can edit categories." },
-      { status: 403 },
+      { error: "Authentication required to update categories." },
+      { status: 401 },
     );
   }
   try {
@@ -75,6 +78,17 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json(
         { error: "Category id is required." },
         { status: 400 },
+      );
+    }
+
+    const keys = Object.keys(body).filter((k) => k !== "id");
+    const isAvailabilityOnly =
+      keys.length === 1 && keys[0] === "isActive";
+
+    if (session.role !== "super-admin" && !isAvailabilityOnly) {
+      return NextResponse.json(
+        { error: "Only Super Admin can edit category details." },
+        { status: 403 },
       );
     }
 

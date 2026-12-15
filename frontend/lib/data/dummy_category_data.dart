@@ -8,20 +8,20 @@ class DummyCategoryData {
 
   static const List<CategoryModel> categories = [
     CategoryModel(
-      id: 'south_indian',
-      name: 'South Indian',
-      subtitle: 'Idly, Dosa & chutneys',
+      id: 'idly',
+      name: 'Idly',
+      subtitle: 'Steamed fluffy rice cakes & chutneys',
+      imageUrl:
+          'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=400&q=80',
+      icon: Icons.breakfast_dining_rounded,
+    ),
+    CategoryModel(
+      id: 'dosa',
+      name: 'Dosa',
+      subtitle: 'Crispy golden ghee roast & masala dosa',
       imageUrl:
           'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=400&q=80',
       icon: Icons.restaurant_rounded,
-    ),
-    CategoryModel(
-      id: 'north_indian',
-      name: 'North Indian',
-      subtitle: 'Paneer, Dal Makhani & Thali',
-      imageUrl:
-          'https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=400&q=80',
-      icon: Icons.dinner_dining_rounded,
     ),
     CategoryModel(
       id: 'biryani',

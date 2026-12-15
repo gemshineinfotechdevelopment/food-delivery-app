@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
-import '../../data/dummy_category_data.dart';
 import '../../models/category_model.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/menu_provider.dart';
@@ -55,8 +54,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     if (candidate == null || candidate.trim().isEmpty || candidate == 'All') {
       return 'All';
     }
-    final matched = DummyCategoryData.findByNameOrId(candidate);
-    return matched?.name ?? 'All';
+    final trimmed = candidate.trim();
+    final matched = context.read<MenuProvider>().findCategoryByNameOrId(
+      trimmed,
+    );
+    return matched?.name ?? trimmed;
   }
 
   void _selectFoodType(FoodType? foodType) {
@@ -76,6 +78,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final filteredFoods = menu.filterFoods(
       foodType: _selectedFoodType,
       category: _selectedCategory,
+      includeClosed: true,
     );
 
     final canPop = widget.showBackButton || context.canPop();
@@ -183,6 +186,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final food = filteredFoods[index];
+                      final isAvailable = menu.isFoodAvailable(food);
+                      final unavailableReason =
+                          menu.unavailableReasonForFood(food);
                       return Selector<CartProvider, int>(
                         selector: (_, cart) => cart.getQuantityForFood(food.id),
                         builder: (context, quantity, _) {
@@ -191,11 +197,19 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                             food: food,
                             width: double.infinity,
                             quantity: quantity,
+                            isAvailable: isAvailable,
+                            unavailableReason: unavailableReason,
                             onTap: () =>
                                 context.push('/food/${food.id}', extra: food),
-                            onAdd: () => cart.incrementFoodSimple(food),
-                            onIncrement: () => cart.incrementFoodSimple(food),
-                            onDecrement: () => cart.decrementFoodSimple(food),
+                            onAdd: isAvailable
+                                ? () => cart.incrementFoodSimple(food)
+                                : () {},
+                            onIncrement: isAvailable
+                                ? () => cart.incrementFoodSimple(food)
+                                : () {},
+                            onDecrement: isAvailable
+                                ? () => cart.decrementFoodSimple(food)
+                                : () {},
                           );
                         },
                       );

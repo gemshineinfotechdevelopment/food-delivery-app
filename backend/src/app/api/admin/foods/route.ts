@@ -147,7 +147,11 @@ export async function POST(request: NextRequest) {
           : "20 mins",
       badge: typeof body.badge === "string" ? body.badge : undefined,
       isAvailable:
-        typeof body.isAvailable === "boolean" ? body.isAvailable : true,
+        typeof body.isAvailable === "boolean"
+          ? body.isAvailable
+          : typeof body.isActive === "boolean"
+            ? body.isActive
+            : true,
       isPopular: Boolean(body.isPopular),
       isBestSeller: Boolean(body.isBestSeller),
       isRecommended: Boolean(body.isRecommended),
@@ -163,11 +167,14 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const session = await getRequestPanelSession(request, ["super-admin"]);
+  const session = await getRequestPanelSession(request, [
+    "super-admin",
+    "admin",
+  ]);
   if (!session) {
     return NextResponse.json(
-      { error: "Only Super Admin can edit products." },
-      { status: 403 },
+      { error: "Authentication required to update products." },
+      { status: 401 },
     );
   }
   try {
@@ -177,6 +184,18 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json(
         { error: "Food id is required." },
         { status: 400 },
+      );
+    }
+
+    const keys = Object.keys(body).filter((k) => k !== "id");
+    const isAvailabilityOnly =
+      keys.length > 0 &&
+      keys.every((k) => k === "isAvailable" || k === "isActive");
+
+    if (session.role !== "super-admin" && !isAvailabilityOnly) {
+      return NextResponse.json(
+        { error: "Only Super Admin can edit product details." },
+        { status: 403 },
       );
     }
 
@@ -294,6 +313,8 @@ export async function PATCH(request: NextRequest) {
 
     if (typeof body.isAvailable === "boolean") {
       patch.isAvailable = body.isAvailable;
+    } else if (typeof body.isActive === "boolean") {
+      patch.isAvailable = body.isActive;
     }
     if (typeof body.isPopular === "boolean") {
       patch.isPopular = body.isPopular;
