@@ -105,53 +105,9 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    // Top "Now Serving" banner is not shown on Home
+    // Top "Now Serving" banner and Menu Schedules are not shown on Home
     expect(find.textContaining('Now Serving: Lunch'), findsNothing);
-
-    // Scroll to Menu Schedules showing Breakfast, Lunch, Dinner always visible
-    final verticalScrollable = find.byWidgetPredicate(
-      (widget) => widget is Scrollable && widget.axis == Axis.vertical,
-    );
-    await tester.scrollUntilVisible(
-      find.text('Breakfast'),
-      200,
-      scrollable: verticalScrollable,
-    );
-    expect(find.text('Menu Schedules'), findsOneWidget);
-    expect(find.text('Breakfast'), findsOneWidget);
-    expect(find.text('Next available: 7:00 AM'), findsOneWidget);
-
-    // Unavailable Breakfast section stays visible (not hidden) with Idly & disabled Unavailable button
-    expect(find.text('Idly'), findsWidgets);
-    expect(find.text('Unavailable'), findsWidgets);
-
-    // Order Now button for closed Breakfast card is disabled
-    final firstOrderButton = tester.widget<ElevatedButton>(
-      find.widgetWithText(ElevatedButton, 'Order Now').first,
-    );
-    expect(firstOrderButton.onPressed, isNull);
-
-    // Lunch section shows green Available badge and enabled Order Now button
-    await tester.scrollUntilVisible(
-      find.text('Lunch'),
-      200,
-      scrollable: verticalScrollable,
-    );
-    expect(find.text('Lunch'), findsOneWidget);
-    expect(find.text('Available'), findsOneWidget);
-    final lunchOrderButton = tester.widget<ElevatedButton>(
-      find.widgetWithText(ElevatedButton, 'Order Now').at(1),
-    );
-    expect(lunchOrderButton.onPressed, isNotNull);
-
-    // Dinner section shows Unavailable badge & Next available time
-    await tester.scrollUntilVisible(
-      find.text('Dinner'),
-      200,
-      scrollable: verticalScrollable,
-    );
-    expect(find.text('Dinner'), findsOneWidget);
-    expect(find.text('Next available: 7:00 PM'), findsOneWidget);
+    expect(find.text('Menu Schedules'), findsNothing);
 
     // Search for Idly -> shown with closed status and disabled ordering
     await tester.tap(find.text('Search for dishes...'));

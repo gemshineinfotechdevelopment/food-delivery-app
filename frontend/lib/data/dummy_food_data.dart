@@ -114,7 +114,6 @@ class DummyFoodData {
           'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=800&q=80',
       prepTime: '25 mins',
       isPopular: true,
-      isBestSeller: true,
       badge: 'Bestseller',
     ),
     FoodModel(
@@ -151,7 +150,6 @@ class DummyFoodData {
       imageUrl:
           'https://images.unsplash.com/photo-1633945274405-b6c8069047b0?auto=format&fit=crop&w=800&q=80',
       prepTime: '28 mins',
-      isBestSeller: true,
       badge: 'Chef Special',
     ),
     FoodModel(
@@ -220,7 +218,6 @@ class DummyFoodData {
       prepTime: '15 mins',
       mealTimeIds: ['breakfast', 'dinner'],
       isPopular: true,
-      isBestSeller: true,
       badge: 'Morning Hit',
     ),
     FoodModel(
@@ -257,7 +254,6 @@ class DummyFoodData {
       imageUrl:
           'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=800&q=80',
       prepTime: '25 mins',
-      isBestSeller: true,
       isRecommended: true,
       badge: 'Must Try',
     ),
@@ -309,7 +305,6 @@ class DummyFoodData {
           'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80',
       prepTime: '22 mins',
       isPopular: true,
-      isBestSeller: true,
       badge: 'Value Meal',
     ),
     FoodModel(
@@ -326,7 +321,6 @@ class DummyFoodData {
       imageUrl:
           'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=800&q=80',
       prepTime: '10 mins',
-      isBestSeller: true,
     ),
     FoodModel(
       id: 'f8',
@@ -389,7 +383,6 @@ class DummyFoodData {
       imageUrl:
           'https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=800&q=80',
       prepTime: '8 mins',
-      isBestSeller: true,
       portionOptions: [
         FoodCustomizationOption(id: '300ml', label: '300 ml', extraPrice: 0),
         FoodCustomizationOption(id: '500ml', label: '500 ml', extraPrice: 50),
@@ -444,7 +437,6 @@ class DummyFoodData {
       imageUrl:
           'https://images.unsplash.com/photo-1624353365286-3f8d62daad51?auto=format&fit=crop&w=800&q=80',
       prepTime: '12 mins',
-      isBestSeller: true,
       isRecommended: true,
       badge: 'Sweet Pick',
       portionOptions: [

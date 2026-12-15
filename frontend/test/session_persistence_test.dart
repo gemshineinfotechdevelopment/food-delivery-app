@@ -40,12 +40,12 @@ void main() {
       expect(store.readCookie('sc_phone'), equals('+91 98765 43210'));
       expect(store.read('sc_app_cache_v1'), isNotNull);
 
-      // Scroll to Best Sellers and add a dish to cart so cart cache is populated
+      // Scroll to Recommended Dishes and add a dish to cart so cart cache is populated
       final verticalScrollable = find.byWidgetPredicate(
         (widget) => widget is Scrollable && widget.axis == Axis.vertical,
       );
       await tester.scrollUntilVisible(
-        find.text('Best Sellers'),
+        find.text('Recommended Dishes'),
         150,
         scrollable: verticalScrollable,
       );

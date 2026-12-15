@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:food_delivery_app/data/dummy_food_data.dart';
 import 'package:food_delivery_app/main.dart';
+import 'package:food_delivery_app/widgets/home/recommended_dishes_grid.dart';
 
 Finder _findNetworkImage(String url) {
   return find.byWidgetPredicate((widget) {
@@ -37,7 +38,7 @@ void main() {
       // Top-of-page visible image loads immediately.
       expect(_findNetworkImage(DummyFoodData.promoBannerImage), findsOneWidget);
 
-      // Best-seller-only & recommended-only images below the fold have not loaded yet.
+      // Recommended & dinner-only images below the fold have not loaded yet.
       final muttonBiryani = DummyFoodData.findById('f18')!;
       final butterChicken = DummyFoodData.findById('f4')!;
       final avocadoToast = DummyFoodData.findById('f5')!;
@@ -47,58 +48,27 @@ void main() {
       expect(_findNetworkImage(avocadoToast.imageUrl), findsNothing);
       expect(_findNetworkImage(lavaCake.imageUrl), findsNothing);
 
-      // Scroll down to Best Sellers and bring its cards into the vertical viewport.
-      final verticalScrollable = find.byWidgetPredicate(
-        (widget) => widget is Scrollable && widget.axis == Axis.vertical,
-      );
-      await tester.scrollUntilVisible(
-        find.text('Best Sellers'),
-        200,
-        scrollable: verticalScrollable,
-      );
-      await tester.drag(verticalScrollable, const Offset(0, -180));
-      await tester.pumpAndSettle();
-
-      // Scroll Best Sellers horizontally to bring Mutton Biryani and Butter Chicken into view.
-      final bestSellersHorizontal = find
-          .descendant(
-            of: find.ancestor(
-              of: find.text('Best Sellers'),
-              matching: find.byType(Column),
-            ),
-            matching: find.byWidgetPredicate(
-              (widget) => widget is Scrollable && widget.axis == Axis.horizontal,
-            ),
-          )
-          .first;
-      await tester.scrollUntilVisible(
-        find.text(muttonBiryani.name),
-        150,
-        scrollable: bestSellersHorizontal,
-      );
-      await tester.pumpAndSettle();
-
-      expect(_findNetworkImage(muttonBiryani.imageUrl), findsWidgets);
-
-      await tester.scrollUntilVisible(
-        find.text(butterChicken.name),
-        200,
-        scrollable: bestSellersHorizontal,
+      // Scroll down to Recommended Dishes row 2 (Butter Chicken & Egg Pepper Masala Roast).
+      await tester.ensureVisible(
+        find.ancestor(
+          of: find.text(butterChicken.name).first,
+          matching: find.byType(RecommendedDishCard),
+        ),
       );
       await tester.pumpAndSettle();
 
       expect(_findNetworkImage(butterChicken.imageUrl), findsWidgets);
+      expect(_findNetworkImage(avocadoToast.imageUrl), findsWidgets);
 
-      // Scroll up to Recommended Dishes to confirm lower recommended rows load when scrolled into view.
-      await tester.scrollUntilVisible(
-        find.text(lavaCake.name),
-        -250,
-        scrollable: verticalScrollable,
+      // Scroll down to lower Recommended row (Belgian Choco Lava Cake).
+      await tester.ensureVisible(
+        find.ancestor(
+          of: find.text(lavaCake.name).first,
+          matching: find.byType(RecommendedDishCard),
+        ),
       );
-      await tester.drag(verticalScrollable, const Offset(0, 120));
       await tester.pumpAndSettle();
 
-      expect(_findNetworkImage(avocadoToast.imageUrl), findsWidgets);
       expect(_findNetworkImage(lavaCake.imageUrl), findsWidgets);
     },
   );

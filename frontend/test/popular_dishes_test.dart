@@ -137,7 +137,7 @@ void main() {
   );
 
   testWidgets(
-    'Home Page orders Food Categories above Popular Dishes and reflects Admin product updates',
+    'Home Page hides Popular Dishes and renders only selected Best Sellers and Recommended Dishes from Admin',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -161,6 +161,8 @@ void main() {
           'prepTime': '20 mins',
           'isAvailable': true,
           'isPopular': true,
+          'isRecommended': true,
+          'isBestSeller': false,
         },
         {
           'id': 'a2',
@@ -175,6 +177,8 @@ void main() {
           'prepTime': '15 mins',
           'isAvailable': true,
           'isPopular': true,
+          'isRecommended': true,
+          'isBestSeller': true,
         },
       ];
 
@@ -226,15 +230,25 @@ void main() {
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
-      // Verify exact section order: Food Categories above Popular Dishes
+      // Verify Popular Dishes is removed, while Recommended Dishes & selected Best Sellers render
       final catY = tester.getTopLeft(find.text('Food Categories')).dy;
-      final popY = tester.getTopLeft(find.text('Popular Dishes')).dy;
-      expect(catY, lessThan(popY));
+      final recY = tester.getTopLeft(find.text('Recommended Dishes')).dy;
+      expect(catY, lessThan(recY));
+      expect(find.text('Popular Dishes'), findsNothing);
+      expect(find.byType(PopularDishCard), findsNothing);
 
-      // Fewer than 4 admin popular dishes -> only those 2 render (no dummy demo items)
-      expect(find.byType(PopularDishCard), findsNWidgets(2));
       expect(find.text('Admin Paneer Bowl'), findsOneWidget);
-      expect(find.text('Admin Masala Dosa'), findsOneWidget);
+      expect(find.text('Admin Masala Dosa'), findsWidgets);
+
+      final verticalScrollable = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axis == Axis.vertical,
+      );
+      await tester.scrollUntilVisible(
+        find.text('Best Sellers'),
+        150,
+        scrollable: verticalScrollable,
+      );
+      expect(find.text('Best Sellers'), findsOneWidget);
       expect(find.text('Chicken Biryani'), findsNothing);
 
       // Admin deletes a1, edits a2 price, and adds a3, a4, a5 -> reflects after refresh
@@ -251,7 +265,9 @@ void main() {
           'imageUrl': '/api/uploads/products/dosa_v2.jpg',
           'prepTime': '15 mins',
           'isAvailable': true,
-          'isPopular': true,
+          'isPopular': false,
+          'isRecommended': true,
+          'isBestSeller': true,
         },
         {
           'id': 'a3',
@@ -265,7 +281,9 @@ void main() {
           'imageUrl': '/api/uploads/products/3.jpg',
           'prepTime': '15 mins',
           'isAvailable': true,
-          'isPopular': true,
+          'isPopular': false,
+          'isRecommended': true,
+          'isBestSeller': false,
         },
         {
           'id': 'a4',
@@ -279,7 +297,9 @@ void main() {
           'imageUrl': '/api/uploads/products/4.jpg',
           'prepTime': '15 mins',
           'isAvailable': true,
-          'isPopular': true,
+          'isPopular': false,
+          'isRecommended': true,
+          'isBestSeller': false,
         },
         {
           'id': 'a5',
@@ -293,11 +313,13 @@ void main() {
           'imageUrl': '/api/uploads/products/5.jpg',
           'prepTime': '15 mins',
           'isAvailable': true,
-          'isPopular': true,
+          'isPopular': false,
+          'isRecommended': true,
+          'isBestSeller': false,
         },
         {
           'id': 'a6',
-          'name': 'Admin Dish 6 Over Cap',
+          'name': 'Admin Dish 6 Recommended',
           'description': 'Fresh',
           'price': 240,
           'rating': 4.8,
@@ -307,11 +329,15 @@ void main() {
           'imageUrl': '/api/uploads/products/6.jpg',
           'prepTime': '15 mins',
           'isAvailable': true,
-          'isPopular': true,
+          'isPopular': false,
+          'isRecommended': true,
+          'isBestSeller': false,
         },
       ];
 
-      // Pull down RefreshIndicator to trigger live refresh
+      // Jump back to top and pull down RefreshIndicator to trigger live refresh
+      tester.state<ScrollableState>(verticalScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
       await tester.fling(
         find.byType(CustomScrollView),
         const Offset(0, 350),
@@ -319,11 +345,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(PopularDishCard), findsNWidgets(4));
+      expect(find.text('Popular Dishes'), findsNothing);
       expect(find.text('Admin Paneer Bowl'), findsNothing);
-      expect(find.text('Admin Ghee Dosa'), findsOneWidget);
-      expect(find.text('₹160'), findsOneWidget);
-      expect(find.text('Admin Dish 6 Over Cap'), findsNothing);
+      expect(find.text('Admin Ghee Dosa'), findsWidgets);
+      expect(find.text('₹160'), findsWidgets);
+      expect(find.text('Admin Dish 6 Recommended'), findsOneWidget);
     },
   );
 }

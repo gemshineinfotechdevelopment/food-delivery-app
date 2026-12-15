@@ -39,7 +39,9 @@ class FoodCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: GrayscaleAvailabilityFilter(
+        isAvailable: isAvailable,
+        child: Container(
         width: width ?? defaultWidth,
         decoration: BoxDecoration(
           color: AppColors.secondary,
@@ -173,6 +175,7 @@ class FoodCard extends StatelessWidget {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -209,7 +212,9 @@ class BestSellerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: GrayscaleAvailabilityFilter(
+        isAvailable: isAvailable,
+        child: Container(
         width: width ?? defaultWidth,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
@@ -240,8 +245,8 @@ class BestSellerCard extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
                     children: [
@@ -260,7 +265,7 @@ class BestSellerCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
                     food.name,
                     maxLines: 2,
@@ -291,7 +296,7 @@ class BestSellerCard extends StatelessWidget {
                     ],
                   ),
                   if (!isAvailable && unavailableReason != null) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       unavailableReason!,
                       maxLines: 1,
@@ -307,6 +312,7 @@ class BestSellerCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -340,7 +346,9 @@ class RecommendedFoodCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: GrayscaleAvailabilityFilter(
+        isAvailable: isAvailable,
+        child: Container(
         decoration: BoxDecoration(
           color: AppColors.secondary,
           borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
@@ -428,6 +436,7 @@ class RecommendedFoodCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

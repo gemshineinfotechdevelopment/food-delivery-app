@@ -13,7 +13,7 @@ import '../food/veg_nonveg_indicator.dart';
 import 'food_list_section.dart';
 import 'two_column_dish_rows.dart';
 
-/// Displays up to 6 Admin-selected recommended dishes in a 2-column, 3-row grid.
+/// Displays up to 10 Admin-selected recommended dishes in a 2-column grid.
 class RecommendedDishesGrid extends StatelessWidget {
   const RecommendedDishesGrid({
     super.key,
@@ -30,10 +30,7 @@ class RecommendedDishesGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final visibleDishes = dishes
-        .where((f) => f.imageUrl.trim().isNotEmpty)
-        .take(6)
-        .toList(growable: false);
+    final visibleDishes = dishes.take(10).toList(growable: false);
 
     if (!isLoading && visibleDishes.isEmpty) {
       return const SizedBox.shrink();
@@ -111,7 +108,9 @@ class RecommendedDishCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: GrayscaleAvailabilityFilter(
+        isAvailable: isAvailable,
+        child: Container(
         decoration: BoxDecoration(
           color: AppColors.secondary,
           borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
@@ -217,6 +216,7 @@ class RecommendedDishCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

@@ -156,15 +156,28 @@ class MenuProvider extends ChangeNotifier {
       )
       .toList(growable: false);
 
-  /// Active recommended dishes with an uploaded/available dish image (Admin-managed).
-  List<FoodModel> get activeRecommendedDishes => _foods
-      .where(
-        (f) => f.isRecommended && f.isAvailable && f.imageUrl.trim().isNotEmpty,
-      )
-      .toList(growable: false);
+  List<FoodModel> _prioritizeAvailableFirst(Iterable<FoodModel> dishes) {
+    final available = <FoodModel>[];
+    final unavailable = <FoodModel>[];
+    for (final food in dishes) {
+      if (isFoodAvailable(food)) {
+        available.add(food);
+      } else {
+        unavailable.add(food);
+      }
+    }
+    return [...available, ...unavailable];
+  }
 
-  List<FoodModel> get bestSellerFoods =>
-      activeFoods.where((f) => f.isBestSeller).toList(growable: false);
+  /// Active recommended dishes (Admin-managed), with currently open meal-time dishes first.
+  List<FoodModel> get activeRecommendedDishes => _prioritizeAvailableFirst(
+    _foods.where((f) => f.isRecommended && f.isAvailable),
+  );
+
+  /// Active Best Seller dishes explicitly selected in the Admin panel, open meal-time dishes first.
+  List<FoodModel> get bestSellerFoods => _prioritizeAvailableFirst(
+    _foods.where((f) => f.isBestSeller && f.isAvailable),
+  );
 
   List<FoodModel> get recommendedFoods =>
       activeFoods.where((f) => f.isRecommended).toList(growable: false);

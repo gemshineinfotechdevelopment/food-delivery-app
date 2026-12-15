@@ -20,8 +20,6 @@ import '../../widgets/home/app_header.dart';
 import '../../widgets/home/category_card.dart';
 import '../../widgets/home/food_card.dart';
 import '../../widgets/home/food_list_section.dart';
-import '../../widgets/home/menu_time_sections.dart';
-import '../../widgets/home/popular_dishes_grid.dart';
 import '../../widgets/home/promo_banner.dart';
 import '../../widgets/home/recommended_dishes_grid.dart';
 import '../../widgets/profile/profile_sheet.dart';
@@ -72,7 +70,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final GlobalKey _popularSectionKey = GlobalKey();
+  final GlobalKey _recommendedSectionKey = GlobalKey();
   final ScrollController _scrollController = ScrollController();
   bool _isScrolled = false;
   HomeSortOption _sortOption = HomeSortOption.recommended;
@@ -99,8 +97,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _scrollToPopular() {
-    final target = _popularSectionKey.currentContext;
+  void _scrollToRecommended() {
+    final target = _recommendedSectionKey.currentContext;
     if (target != null) {
       Scrollable.ensureVisible(
         target,
@@ -335,7 +333,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final menu = context.watch<MenuProvider>();
-    final popular = _filterAndSortFoods(menu.activePopularDishes);
     final bestSellers = _filterAndSortFoods(menu.bestSellerFoods);
     final recommended = _filterAndSortFoods(menu.activeRecommendedDishes);
 
@@ -472,7 +469,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
             // 3. Promotional Banner
             SliverToBoxAdapter(
-              child: PromoBanner(onOrderNow: _scrollToPopular),
+              child: PromoBanner(onOrderNow: _scrollToRecommended),
             ),
 
             // 4. Food Categories (independent categories + product-level Veg/Non-Veg filter)
@@ -501,10 +498,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // 5. Recommended Dishes (2-column x 3-row grid directly below Food Categories)
+            // 5. Recommended Dishes (2-column grid of up to 10 dishes directly below Food Categories)
             if ((menu.isLoading && !menu.hasLoadedOnce) ||
                 recommended.isNotEmpty)
               SliverToBoxAdapter(
+                key: _recommendedSectionKey,
                 child: RecommendedDishesGrid(
                   dishes: recommended,
                   isLoading: menu.isLoading && !menu.hasLoadedOnce,
@@ -519,32 +517,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
 
-            // 6. Popular Dishes (2-column grid of up to 4 active admin-managed dishes)
-            if ((menu.isLoading && !menu.hasLoadedOnce) || popular.isNotEmpty)
-              SliverToBoxAdapter(
-                key: _popularSectionKey,
-                child: PopularDishesGrid(
-                  dishes: popular,
-                  isLoading: menu.isLoading && !menu.hasLoadedOnce,
-                  onDishTap: (food) =>
-                      context.push('/food/${food.id}', extra: food),
-                  onExploreTap: () {
-                    final foodTypeQuery = _selectedFoodType != null
-                        ? '?food_type=${_selectedFoodType!.apiValue}'
-                        : '';
-                    context.push('/categories$foodTypeQuery');
-                  },
-                ),
-              ),
-
-            // 6. Best Sellers
+            // 6. Best Sellers (explicitly selected via Best Seller checkbox/toggle)
             if (bestSellers.isNotEmpty)
               SliverToBoxAdapter(
                 child: FoodListSection(
                   title: 'Best Sellers',
                   subtitle: 'Signature recipes ordered every day',
                   child: SizedBox(
-                    height: 124,
+                    height: 144,
                     child: ListView.separated(
                       scrollCacheExtent: const ScrollCacheExtent.pixels(0),
                       scrollDirection: Axis.horizontal,
@@ -555,6 +535,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       separatorBuilder: (_, _) => const SizedBox(width: 12),
                       itemBuilder: (context, index) {
                         final food = bestSellers[index];
+                        final isAvailable = menu.isFoodAvailable(food);
+                        final unavailableReason =
+                            menu.unavailableReasonForFood(food);
                         return Selector<CartProvider, int>(
                           selector: (_, cart) =>
                               cart.getQuantityForFood(food.id),
@@ -563,11 +546,19 @@ class _HomeScreenState extends State<HomeScreen> {
                             return BestSellerCard(
                               food: food,
                               quantity: quantity,
+                              isAvailable: isAvailable,
+                              unavailableReason: unavailableReason,
                               onTap: () =>
                                   context.push('/food/${food.id}', extra: food),
-                              onAdd: () => cart.incrementFoodSimple(food),
-                              onIncrement: () => cart.incrementFoodSimple(food),
-                              onDecrement: () => cart.decrementFoodSimple(food),
+                              onAdd: isAvailable
+                                  ? () => cart.incrementFoodSimple(food)
+                                  : () {},
+                              onIncrement: isAvailable
+                                  ? () => cart.incrementFoodSimple(food)
+                                  : () {},
+                              onDecrement: isAvailable
+                                  ? () => cart.decrementFoodSimple(food)
+                                  : () {},
                             );
                           },
                         );
@@ -577,18 +568,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
 
-            // 6b. Menu Time Sections (Breakfast / Lunch / Dinner with OPEN / UNAVAILABLE status)
-            SliverToBoxAdapter(
-              child: MenuTimeSections(
-                selectedFoodType: _selectedFoodType,
-                sortAndFilterFoods: _filterAndSortFoods,
-                onFoodTap: (food) =>
-                    context.push('/food/${food.id}', extra: food),
-              ),
-            ),
-
-            // 7. Special Offers
-            if (popular.isEmpty && bestSellers.isEmpty && recommended.isEmpty)
+            // 7. Empty State
+            if (bestSellers.isEmpty && recommended.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),

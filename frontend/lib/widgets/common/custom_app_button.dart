@@ -201,6 +201,34 @@ class CustomAppButton extends StatelessWidget {
   }
 }
 
+/// Wraps a dish card in a black-and-white grayscale filter when unavailable.
+class GrayscaleAvailabilityFilter extends StatelessWidget {
+  const GrayscaleAvailabilityFilter({
+    super.key,
+    required this.isAvailable,
+    required this.child,
+  });
+
+  final bool isAvailable;
+  final Widget child;
+
+  static const ColorFilter _grayscaleFilter = ColorFilter.matrix(<double>[
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0, 0, 0, 1, 0,
+  ]);
+
+  @override
+  Widget build(BuildContext context) {
+    if (isAvailable) return child;
+    return ColorFiltered(
+      colorFilter: _grayscaleFilter,
+      child: child,
+    );
+  }
+}
+
 /// Reusable food image widget that strictly defers network loading until visible in viewport.
 class FoodImageWidget extends StatefulWidget {
   const FoodImageWidget({

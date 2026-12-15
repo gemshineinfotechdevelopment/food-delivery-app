@@ -129,21 +129,17 @@ void main() {
       equals(searchPosBefore),
     );
 
-    // Tap a dish card to open Food Details Screen
-    await tester.scrollUntilVisible(
-      find.text('Popular Dishes'),
-      -250,
-      scrollable: verticalScrollable,
-    );
+    // Tap a dish card from Recommended Dishes to open Food Details Screen
+    await tester.ensureVisible(find.text('Veg Biryani').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Chicken Biryani').first);
+    await tester.tap(find.text('Veg Biryani').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Choose Portion Size'), findsOneWidget);
-    expect(find.text('Add to Cart • ₹329'), findsOneWidget);
+    expect(find.text('Add to Cart • ₹249'), findsOneWidget);
 
     // Add to Cart from Food Details
-    await tester.tap(find.text('Add to Cart • ₹329'));
+    await tester.tap(find.text('Add to Cart • ₹249'));
     await tester.pumpAndSettle();
 
     // Navigate to Cart via SnackBar action
@@ -177,7 +173,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Order History'), findsOneWidget);
     expect(find.text('Order #SC-10433'), findsOneWidget);
-    expect(find.text('1x Chicken Biryani'), findsWidgets);
+    expect(find.text('1x Veg Biryani'), findsWidgets);
   });
 
   testWidgets('Categories, Search, and Home Header Profile -> My Orders & Logout', (
@@ -260,7 +256,7 @@ void main() {
     expect(find.text('Search Menu'), findsNothing);
     expect(find.text('Price: Low to High'), findsOneWidget);
 
-    // Choose Price: Low to High -> Saffron Gulab Jamun (₹99) moves to the front
+    // Choose Price: Low to High -> Belgian Choco Lava Cake (₹179) moves ahead of Butter Chicken (₹349)
     await tester.tap(find.text('Price: Low to High'));
     await tester.pumpAndSettle();
 
@@ -270,12 +266,12 @@ void main() {
     final verticalScrollable = find.byWidgetPredicate(
       (widget) => widget is Scrollable && widget.axis == Axis.vertical,
     );
-    await tester.scrollUntilVisible(
-      find.text('Saffron Gulab Jamun (2 pcs)'),
-      180,
-      scrollable: verticalScrollable,
-    );
-    expect(find.text('Saffron Gulab Jamun (2 pcs)'), findsOneWidget);
+    await tester.ensureVisible(find.text('Belgian Choco Lava Cake'));
+    await tester.pumpAndSettle();
+    expect(find.text('Belgian Choco Lava Cake'), findsOneWidget);
+    final lavaY = tester.getTopLeft(find.text('Belgian Choco Lava Cake')).dy;
+    final butterY = tester.getTopLeft(find.text('Butter Chicken & Garlic Naan')).dy;
+    expect(lavaY, lessThan(butterY));
 
     // Reset restores default order
     tester.state<ScrollableState>(verticalScrollable).position.jumpTo(0);
