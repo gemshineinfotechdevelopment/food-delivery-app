@@ -48,7 +48,6 @@ const SUPER_ADMIN_NAV_ITEMS = [
 const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: DashboardIcon },
   { href: "/admin/orders", label: "Orders", icon: OrdersIcon },
-  { href: "/admin/customers", label: "Customers", icon: CustomersIcon },
   { href: "/admin/categories", label: "Categories", icon: CategoriesIcon },
   {
     href: "/admin/meal-management",

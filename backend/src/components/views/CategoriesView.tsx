@@ -4,22 +4,11 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { AdminShell, type PanelRole } from "@/components/AdminShell";
 import { ArrowLeftIcon, PlusIcon } from "@/components/Icons";
-import type { AdminCategory, AdminMealTime } from "@/lib/admin-types";
-
-function formatTime12h(value: string): string {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value.trim());
-  if (!match) return value;
-  const hour24 = Number.parseInt(match[1], 10);
-  const minute = match[2];
-  const period = hour24 >= 12 ? "PM" : "AM";
-  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return `${hour12}:${minute} ${period}`;
-}
+import type { AdminCategory } from "@/lib/admin-types";
 
 export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
   const canEditOrDelete = role === "super-admin";
   const [categories, setCategories] = useState<AdminCategory[]>([]);
-  const [mealTimes, setMealTimes] = useState<AdminMealTime[]>([]);
   const [search, setSearch] = useState("");
 
   // Inline form state (no popup modal)
@@ -30,7 +19,6 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
   const [catName, setCatName] = useState("");
   const [catSubtitle, setCatSubtitle] = useState("");
   const [catImageUrl, setCatImageUrl] = useState("");
-  const [catMealTimeIds, setCatMealTimeIds] = useState<string[]>([]);
   const [catIsActive, setCatIsActive] = useState(true);
 
   const [saving, setSaving] = useState(false);
@@ -38,14 +26,9 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
   const [formError, setFormError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    const [catsRes, mealRes] = await Promise.all([
-      fetch("/api/admin/categories"),
-      fetch("/api/admin/meal-times"),
-    ]);
+    const catsRes = await fetch("/api/admin/categories");
     const catsJson = (await catsRes.json()) as { categories?: AdminCategory[] };
-    const mealJson = (await mealRes.json()) as { mealTimes?: AdminMealTime[] };
     setCategories(catsJson.categories ?? []);
-    setMealTimes(mealJson.mealTimes ?? []);
   }, []);
 
   useEffect(() => {
@@ -58,21 +41,12 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
     setCatName("");
     setCatSubtitle("");
     setCatImageUrl("");
-    setCatMealTimeIds([]);
     setCatIsActive(true);
     setFormError(null);
   }
 
   function openAddCategory() {
     resetForm();
-    const defaultMealIds = mealTimes
-      .filter((mt) => mt.id === "lunch" || mt.id === "dinner")
-      .map((mt) => mt.id);
-    setCatMealTimeIds(
-      defaultMealIds.length > 0
-        ? defaultMealIds
-        : mealTimes.slice(0, 1).map((mt) => mt.id),
-    );
     setNotice(null);
     setShowForm(true);
   }
@@ -84,18 +58,9 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
     setCatName(category.name);
     setCatSubtitle(category.subtitle);
     setCatImageUrl(category.imageUrl);
-    setCatMealTimeIds(category.mealTimeIds ?? []);
     setCatIsActive(category.isActive);
     setNotice(null);
     setShowForm(true);
-  }
-
-  function toggleCategoryMealTime(mealTimeId: string) {
-    setCatMealTimeIds((prev) =>
-      prev.includes(mealTimeId)
-        ? prev.filter((id) => id !== mealTimeId)
-        : [...prev, mealTimeId],
-    );
   }
 
   async function handleCategorySubmit(e: FormEvent) {
@@ -113,11 +78,6 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
       return;
     }
 
-    if (catMealTimeIds.length === 0) {
-      setFormError("Please select at least one meal time for this category.");
-      return;
-    }
-
     setSaving(true);
     try {
       const res = await fetch("/api/admin/categories", {
@@ -128,7 +88,6 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
           name: catName,
           subtitle: catSubtitle,
           imageUrl: catImageUrl,
-          mealTimeIds: catMealTimeIds,
           isActive: catIsActive,
         }),
       });
@@ -178,9 +137,7 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
-      c.name.toLowerCase().includes(q) ||
-      c.subtitle.toLowerCase().includes(q) ||
-      c.mealTimes.some((mt) => mt.toLowerCase().includes(q))
+      c.name.toLowerCase().includes(q) || c.subtitle.toLowerCase().includes(q)
     );
   });
 
@@ -191,10 +148,10 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
       subtitle={
         showForm
           ? editingCategoryId
-            ? "Update category details, meal times, and menu visibility"
-            : "Create a new menu category and assign its default meal times"
+            ? "Update category details and menu visibility"
+            : "Create a new menu category"
           : canEditOrDelete
-            ? "Organize menu categories, edit or remove items, and map default meal times"
+            ? "Organize menu categories, edit or remove items, and manage visibility"
             : "View menu categories or add a new category"
       }
       action={
@@ -237,8 +194,8 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
               </h3>
               <p className="card-subtitle">
                 {editingCategoryId
-                  ? "Update category details and default meal times"
-                  : "Products added under this category automatically inherit these meal times"}
+                  ? "Update category details and visibility"
+                  : "Enter the details for the new menu category"}
               </p>
             </div>
             <button type="button" className="btn-outline" onClick={resetForm}>
@@ -298,66 +255,6 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
                 value={catImageUrl}
                 onChange={(e) => setCatImageUrl(e.target.value)}
               />
-            </div>
-
-            <div className="form-field form-field-full">
-              <span className="form-label">
-                Default Meal Times *{" "}
-                <span
-                  style={{
-                    fontWeight: 500,
-                    color: "var(--text-muted)",
-                    fontSize: 12,
-                  }}
-                >
-                  (New products in this category automatically go into these meal times)
-                </span>
-              </span>
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 10,
-                  marginTop: 2,
-                }}
-              >
-                {mealTimes.map((mt) => {
-                  const checked = catMealTimeIds.includes(mt.id);
-                  return (
-                    <label
-                      key={mt.id}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 8,
-                        padding: "9px 14px",
-                        borderRadius: 10,
-                        border: checked
-                          ? "1.5px solid var(--red-primary)"
-                          : "1.5px solid #e5d5d5",
-                        background: checked ? "var(--bg-red-soft)" : "#ffffff",
-                        color: checked
-                          ? "var(--red-primary)"
-                          : "var(--text-dark)",
-                        fontSize: 13.5,
-                        fontWeight: 700,
-                        cursor: "pointer",
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleCategoryMealTime(mt.id)}
-                        style={{ accentColor: "#dc2626", cursor: "pointer" }}
-                      />
-                      <span>
-                        {mt.name} ({formatTime12h(mt.startTime)} –{" "}
-                        {formatTime12h(mt.endTime)})
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
             </div>
 
             <div
@@ -426,7 +323,7 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
                 All Categories ({filteredCategories.length})
               </h3>
               <p className="card-subtitle">
-                Each category automatically assigns its default meal times to new products
+                Manage your restaurant menu categories and visibility
               </p>
             </div>
             <div
@@ -448,7 +345,6 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
               <thead>
                 <tr>
                   <th>Category</th>
-                  <th style={{ minWidth: 290 }}>Default Meal Times</th>
                   <th style={{ width: 120 }}>Status</th>
                   {canEditOrDelete && (
                     <th style={{ width: 170, textAlign: "right" }}>Actions</th>
@@ -480,15 +376,6 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
                             {category.subtitle}
                           </div>
                         </div>
-                      </div>
-                    </td>
-                    <td>
-                      <div className="meal-pill-group">
-                        {(category.mealTimes ?? []).map((mtName) => (
-                          <span key={mtName} className="badge-red">
-                            {mtName}
-                          </span>
-                        ))}
                       </div>
                     </td>
                     <td>
@@ -543,9 +430,9 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
                 ))}
                 {filteredCategories.length === 0 && (
                   <tr>
-                    <td
-                      colSpan={canEditOrDelete ? 4 : 3}
-                      style={{
+                  <td
+                    colSpan={canEditOrDelete ? 3 : 2}
+                    style={{
                         textAlign: "center",
                         color: "var(--text-muted)",
                       }}

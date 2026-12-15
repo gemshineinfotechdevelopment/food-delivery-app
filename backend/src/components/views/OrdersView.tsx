@@ -134,12 +134,7 @@ export function OrdersView({ role = "super-admin" }: { role?: PanelRole }) {
       )}
 
       <div
-        className="kpi-grid"
-        style={
-          isSuperAdmin
-            ? undefined
-            : { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }
-        }
+        className={isSuperAdmin ? "kpi-grid" : "kpi-grid kpi-grid-3"}
       >
         <div className="kpi-card">
           <div>

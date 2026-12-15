@@ -14,6 +14,13 @@ import {
 
 export async function GET(request: NextRequest) {
   await connection();
+  const session = await getRequestPanelSession(request, ["super-admin"]);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Customers management is restricted to Super Admin." },
+      { status: 403 },
+    );
+  }
 
   const { customers, rules } = await listCustomersWithRules();
   const params = request.nextUrl.searchParams;
@@ -62,14 +69,11 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   await connection();
-  const session = await getRequestPanelSession(request, [
-    "super-admin",
-    "admin",
-  ]);
+  const session = await getRequestPanelSession(request, ["super-admin"]);
   if (!session) {
     return NextResponse.json(
-      { error: "Authentication required to manage customers." },
-      { status: 401 },
+      { error: "Customers management is restricted to Super Admin." },
+      { status: 403 },
     );
   }
 
