@@ -47,20 +47,19 @@ void main() {
       expect(_findNetworkImage(avocadoToast.imageUrl), findsNothing);
       expect(_findNetworkImage(lavaCake.imageUrl), findsNothing);
 
-      // Scroll down to Best Sellers and confirm its visible image loads once in view.
+      // Scroll down to Best Sellers and bring its cards into the vertical viewport.
       final verticalScrollable = find.byWidgetPredicate(
         (widget) => widget is Scrollable && widget.axis == Axis.vertical,
       );
       await tester.scrollUntilVisible(
-        find.text(muttonBiryani.name),
+        find.text('Best Sellers'),
         200,
         scrollable: verticalScrollable,
       );
+      await tester.drag(verticalScrollable, const Offset(0, -180));
       await tester.pumpAndSettle();
 
-      expect(_findNetworkImage(muttonBiryani.imageUrl), findsWidgets);
-
-      // Scroll Best Sellers horizontally to bring Butter Chicken into view.
+      // Scroll Best Sellers horizontally to bring Mutton Biryani and Butter Chicken into view.
       final bestSellersHorizontal = find
           .descendant(
             of: find.ancestor(
@@ -73,6 +72,15 @@ void main() {
           )
           .first;
       await tester.scrollUntilVisible(
+        find.text(muttonBiryani.name),
+        150,
+        scrollable: bestSellersHorizontal,
+      );
+      await tester.pumpAndSettle();
+
+      expect(_findNetworkImage(muttonBiryani.imageUrl), findsWidgets);
+
+      await tester.scrollUntilVisible(
         find.text(butterChicken.name),
         200,
         scrollable: bestSellersHorizontal,
@@ -81,12 +89,13 @@ void main() {
 
       expect(_findNetworkImage(butterChicken.imageUrl), findsWidgets);
 
-      // Scroll down to Recommended For You at the bottom of the page.
+      // Scroll up to Recommended Dishes to confirm lower recommended rows load when scrolled into view.
       await tester.scrollUntilVisible(
         find.text(lavaCake.name),
-        250,
+        -250,
         scrollable: verticalScrollable,
       );
+      await tester.drag(verticalScrollable, const Offset(0, 120));
       await tester.pumpAndSettle();
 
       expect(_findNetworkImage(avocadoToast.imageUrl), findsWidgets);

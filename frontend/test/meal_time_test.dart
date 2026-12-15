@@ -105,9 +105,8 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    // Home shows active Lunch serving summary and closed Breakfast notice
-    expect(find.textContaining('Now Serving: Lunch'), findsOneWidget);
-    expect(find.textContaining('Breakfast is currently closed'), findsOneWidget);
+    // Top "Now Serving" banner is not shown on Home
+    expect(find.textContaining('Now Serving: Lunch'), findsNothing);
 
     // Scroll to Menu Schedules showing Breakfast, Lunch, Dinner always visible
     final verticalScrollable = find.byWidgetPredicate(
@@ -123,7 +122,7 @@ void main() {
     expect(find.text('Next available: 7:00 AM'), findsOneWidget);
 
     // Unavailable Breakfast section stays visible (not hidden) with Idly & disabled Unavailable button
-    expect(find.text('Idly'), findsOneWidget);
+    expect(find.text('Idly'), findsWidgets);
     expect(find.text('Unavailable'), findsWidgets);
 
     // Order Now button for closed Breakfast card is disabled

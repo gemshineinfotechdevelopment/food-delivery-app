@@ -16,6 +16,7 @@ import '../../screens/food_details/food_details_screen.dart';
 import '../../screens/home/home_screen.dart';
 import '../../screens/orders/order_history_screen.dart';
 import '../../screens/orders/order_tracking_screen.dart';
+import '../../screens/recommended/recommended_dishes_screen.dart';
 import '../../screens/search/search_screen.dart';
 import '../../widgets/common/custom_bottom_navigation.dart';
 
@@ -88,6 +89,17 @@ class AppRoutes {
               initialCategory: category,
               showBackButton: true,
             );
+          },
+        ),
+        GoRoute(
+          parentNavigatorKey: _rootNavigatorKey,
+          path: '/recommended',
+          builder: (context, state) {
+            final foodType = FoodType.fromQuery(
+              state.uri.queryParameters['food_type'] ??
+                  state.uri.queryParameters['diet'],
+            );
+            return RecommendedDishesScreen(initialFoodType: foodType);
           },
         ),
         GoRoute(

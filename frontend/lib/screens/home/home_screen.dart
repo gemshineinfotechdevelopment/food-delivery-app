@@ -21,7 +21,9 @@ import '../../widgets/home/category_card.dart';
 import '../../widgets/home/food_card.dart';
 import '../../widgets/home/food_list_section.dart';
 import '../../widgets/home/menu_time_sections.dart';
+import '../../widgets/home/popular_dishes_grid.dart';
 import '../../widgets/home/promo_banner.dart';
+import '../../widgets/home/recommended_dishes_grid.dart';
 import '../../widgets/profile/profile_sheet.dart';
 
 enum HomeSortOption {
@@ -333,9 +335,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final menu = context.watch<MenuProvider>();
-    final popular = _filterAndSortFoods(menu.popularFoods);
+    final popular = _filterAndSortFoods(menu.activePopularDishes);
     final bestSellers = _filterAndSortFoods(menu.bestSellerFoods);
-    final recommended = _filterAndSortFoods(menu.recommendedFoods);
+    final recommended = _filterAndSortFoods(menu.activeRecommendedDishes);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -473,79 +475,6 @@ class _HomeScreenState extends State<HomeScreen> {
               child: PromoBanner(onOrderNow: _scrollToPopular),
             ),
 
-            // 3b. Active Meal Time Indicator
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: menu.openMealTimes.isNotEmpty
-                        ? AppColors.successSoft
-                        : AppColors.primarySoft,
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-                    border: Border.all(
-                      color: menu.openMealTimes.isNotEmpty
-                          ? AppColors.success.withValues(alpha: 0.35)
-                          : AppColors.primary.withValues(alpha: 0.32),
-                    ),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Icon(
-                          Icons.schedule_rounded,
-                          size: 16,
-                          color: menu.openMealTimes.isNotEmpty
-                              ? AppColors.success
-                              : AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              menu.servingSummary,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: menu.openMealTimes.isNotEmpty
-                                    ? AppColors.success
-                                    : AppColors.primaryDark,
-                              ),
-                            ),
-                            if (menu.openMealTimes.isNotEmpty &&
-                                menu.closedMealsNotice != null) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                menu.closedMealsNotice!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textMuted,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
             // 4. Food Categories (independent categories + product-level Veg/Non-Veg filter)
             SliverToBoxAdapter(
               child: CategoryList(
@@ -572,52 +501,39 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // 5. Popular Dishes
-            if (popular.isNotEmpty)
+            // 5. Recommended Dishes (2-column x 3-row grid directly below Food Categories)
+            if ((menu.isLoading && !menu.hasLoadedOnce) ||
+                recommended.isNotEmpty)
+              SliverToBoxAdapter(
+                child: RecommendedDishesGrid(
+                  dishes: recommended,
+                  isLoading: menu.isLoading && !menu.hasLoadedOnce,
+                  onDishTap: (food) =>
+                      context.push('/food/${food.id}', extra: food),
+                  onSeeAllTap: () {
+                    final foodTypeQuery = _selectedFoodType != null
+                        ? '?food_type=${_selectedFoodType!.apiValue}'
+                        : '';
+                    context.push('/recommended$foodTypeQuery');
+                  },
+                ),
+              ),
+
+            // 6. Popular Dishes (2-column grid of up to 4 active admin-managed dishes)
+            if ((menu.isLoading && !menu.hasLoadedOnce) || popular.isNotEmpty)
               SliverToBoxAdapter(
                 key: _popularSectionKey,
-                child: FoodListSection(
-                  title: 'Popular Dishes',
-                  subtitle: 'Most loved dishes from our kitchen',
-                  actionLabel: 'Explore',
-                  onActionTap: () {
+                child: PopularDishesGrid(
+                  dishes: popular,
+                  isLoading: menu.isLoading && !menu.hasLoadedOnce,
+                  onDishTap: (food) =>
+                      context.push('/food/${food.id}', extra: food),
+                  onExploreTap: () {
                     final foodTypeQuery = _selectedFoodType != null
                         ? '?food_type=${_selectedFoodType!.apiValue}'
                         : '';
                     context.push('/categories$foodTypeQuery');
                   },
-                  child: SizedBox(
-                    height: 242,
-                    child: ListView.separated(
-                      scrollCacheExtent: const ScrollCacheExtent.pixels(0),
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimensions.lg,
-                      ),
-                      itemCount: popular.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 14),
-                      itemBuilder: (context, index) {
-                        final food = popular[index];
-                        return Selector<CartProvider, int>(
-                          selector: (_, cart) =>
-                              cart.getQuantityForFood(food.id),
-                          builder: (context, quantity, _) {
-                            final cart = context.read<CartProvider>();
-                            return FoodCard(
-                              food: food,
-                              width: 218,
-                              quantity: quantity,
-                              onTap: () =>
-                                  context.push('/food/${food.id}', extra: food),
-                              onAdd: () => cart.incrementFoodSimple(food),
-                              onIncrement: () => cart.incrementFoodSimple(food),
-                              onDecrement: () => cart.decrementFoodSimple(food),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ),
                 ),
               ),
 
@@ -671,58 +587,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // 7. Recommended For You (2-Column Grid)
-            if (recommended.isNotEmpty) ...[
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(16, 22, 16, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Recommended For You', style: AppTextStyles.h2),
-                      SizedBox(height: 2),
-                      Text(
-                        'Handpicked dishes crafted for your cravings',
-                        style: AppTextStyles.bodyMuted,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg),
-                sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 14,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 0.67,
-                  ),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final food = recommended[index];
-                      return Selector<CartProvider, int>(
-                        selector: (_, cart) => cart.getQuantityForFood(food.id),
-                        builder: (context, quantity, _) {
-                          final cart = context.read<CartProvider>();
-                          return RecommendedFoodCard(
-                            food: food,
-                            quantity: quantity,
-                            onTap: () =>
-                                context.push('/food/${food.id}', extra: food),
-                            onAdd: () => cart.incrementFoodSimple(food),
-                            onIncrement: () => cart.incrementFoodSimple(food),
-                            onDecrement: () => cart.decrementFoodSimple(food),
-                          );
-                        },
-                      );
-                    },
-                    childCount: recommended.length,
-                  ),
-                ),
-              ),
-            ],
-
+            // 7. Special Offers
             if (popular.isEmpty && bestSellers.isEmpty && recommended.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(

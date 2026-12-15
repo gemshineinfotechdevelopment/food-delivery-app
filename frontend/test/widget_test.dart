@@ -58,7 +58,7 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Food Categories'), findsOneWidget);
-    expect(find.text('Popular Dishes'), findsOneWidget);
+    expect(find.text('Recommended Dishes'), findsOneWidget);
   });
 
   testWidgets('Full single-restaurant ordering flow across screens', (
@@ -80,7 +80,7 @@ void main() {
     // Home screen checks
     expect(find.text('SpiceCraft Kitchen'), findsOneWidget);
     expect(find.text('Food Categories'), findsOneWidget);
-    expect(find.text('Popular Dishes'), findsOneWidget);
+    expect(find.text('Recommended Dishes'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('History'), findsOneWidget);
     expect(
@@ -197,7 +197,7 @@ void main() {
     await _loginWithMobile(tester, mobile: '9123456789');
 
     // See All -> Categories page -> Back
-    await tester.tap(find.text('See All'));
+    await tester.tap(find.text('See All').first);
     await tester.pumpAndSettle();
     expect(find.text('Menu Categories'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
@@ -342,14 +342,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Veg Biryani'), findsNothing);
-    expect(find.text('Chicken Biryani'), findsWidgets);
+    expect(find.text('Butter Chicken & Garlic Naan'), findsWidgets);
 
     // Tap All -> allows browsing all products again
     await tester.tap(
       find.descendant(of: categoryListFinder, matching: find.text('All')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Chicken Biryani'), findsWidgets);
+    expect(find.text('Butter Chicken & Garlic Naan'), findsWidgets);
     expect(find.text('Veg Biryani'), findsWidgets);
 
     // Open Biryani category -> shows both Veg and Non-Veg Biryani under one category
@@ -427,8 +427,8 @@ void main() {
     await tester.pumpAndSettle();
     await _loginWithMobile(tester);
 
-    // 1. Tap "See All" -> navigates to dedicated Categories Page with back button
-    await tester.tap(find.text('See All'));
+    // 1. Tap "See All" on Food Categories -> navigates to dedicated Categories Page with back button
+    await tester.tap(find.text('See All').first);
     await tester.pumpAndSettle();
     expect(find.text('Menu Categories'), findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
@@ -436,7 +436,7 @@ void main() {
     // Back returns to Home Page
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('Popular Dishes'), findsOneWidget);
+    expect(find.text('Recommended Dishes'), findsOneWidget);
 
     // 2. Tap top Search Bar -> navigates to dedicated Search Page with back button
     await tester.tap(find.text('Search for dishes...'));
@@ -458,6 +458,6 @@ void main() {
     // Back returns to Home Page
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('Popular Dishes'), findsOneWidget);
+    expect(find.text('Recommended Dishes'), findsOneWidget);
   });
 }

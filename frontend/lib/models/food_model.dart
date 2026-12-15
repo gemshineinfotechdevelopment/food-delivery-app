@@ -30,6 +30,7 @@ class FoodModel {
     required this.imageUrl,
     required this.prepTime,
     this.mealTimeIds = const [],
+    this.isAvailable = true,
     this.isPopular = false,
     this.isBestSeller = false,
     this.isRecommended = false,
@@ -74,6 +75,9 @@ class FoodModel {
       imageUrl: (json['imageUrl'] ?? '').toString(),
       prepTime: (json['prepTime'] ?? '20 mins').toString(),
       mealTimeIds: rawMealTimeIds,
+      isAvailable: json['isAvailable'] is bool
+          ? json['isAvailable'] as bool
+          : true,
       isPopular: json['isPopular'] == true,
       isBestSeller: json['isBestSeller'] == true,
       isRecommended: json['isRecommended'] == true,
@@ -94,6 +98,7 @@ class FoodModel {
   final String imageUrl;
   final String prepTime;
   final List<String> mealTimeIds;
+  final bool isAvailable;
   final bool isPopular;
   final bool isBestSeller;
   final bool isRecommended;

@@ -46,6 +46,7 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [dietFilter, setDietFilter] = useState<"all" | FoodType>("all");
   const [mealTimeFilter, setMealTimeFilter] = useState("All");
+  const [recommendedOnly, setRecommendedOnly] = useState(false);
 
   // Inline form state (no popup modal)
   const [showForm, setShowForm] = useState(false);
@@ -342,6 +343,63 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
     }
   }
 
+  async function handleToggleRecommended(product: AdminFoodItem) {
+    if (!canEditOrDelete) return;
+    const previousRecommended = product.isRecommended;
+    const nextRecommended = !previousRecommended;
+    setUpdatingStatusId(product.id);
+    setNotice(null);
+    setProducts((prev) =>
+      prev.map((item) =>
+        item.id === product.id
+          ? { ...item, isRecommended: nextRecommended }
+          : item,
+      ),
+    );
+    try {
+      const res = await fetch("/api/admin/foods", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: product.id,
+          isRecommended: nextRecommended,
+        }),
+      });
+      const json = (await res.json()) as {
+        food?: AdminFoodItem;
+        error?: string;
+      };
+      if (!res.ok) {
+        setProducts((prev) =>
+          prev.map((item) =>
+            item.id === product.id
+              ? { ...item, isRecommended: previousRecommended }
+              : item,
+          ),
+        );
+        setNotice(json.error ?? "Unable to update recommended status.");
+      } else if (json.food) {
+        setProducts((prev) =>
+          prev.map((item) => (item.id === product.id ? json.food! : item)),
+        );
+        setNotice(
+          `${product.name} ${nextRecommended ? "added to" : "removed from"} Recommended Dishes.`,
+        );
+      }
+    } catch {
+      setProducts((prev) =>
+        prev.map((item) =>
+          item.id === product.id
+            ? { ...item, isRecommended: previousRecommended }
+            : item,
+        ),
+      );
+      setNotice("Network error while updating recommended status.");
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  }
+
   async function handleConfirmDeleteProduct() {
     if (!canEditOrDelete || !confirmDeleteProduct) return;
     const target = confirmDeleteProduct;
@@ -368,7 +426,15 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
     search.trim().length > 0 ||
     categoryFilter !== "All" ||
     mealTimeFilter !== "All" ||
-    dietFilter !== "all";
+    dietFilter !== "all" ||
+    recommendedOnly;
+
+  const recommendedActiveCount = products.filter(
+    (p) => p.isRecommended && p.isAvailable && p.imageUrl.trim().length > 0,
+  ).length;
+  const visibleProducts = recommendedOnly
+    ? products.filter((p) => p.isRecommended)
+    : products;
 
   const isFormOpen = showForm || (canEditOrDelete && Boolean(editingId));
 
@@ -649,9 +715,28 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
                 Manage availability, meal schedules, and pricing across dishes
               </p>
             </div>
-            <span className="products-total-pill">
-              Total Products: {products.length}
-            </span>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <button
+                type="button"
+                onClick={() => setRecommendedOnly((v) => !v)}
+                className="products-total-pill"
+                style={{
+                  cursor: "pointer",
+                  border: recommendedOnly
+                    ? "1px solid var(--red-primary)"
+                    : "1px solid var(--border-light)",
+                  background: recommendedOnly ? "var(--bg-red-soft)" : "#ffffff",
+                  color: recommendedOnly ? "var(--red-primary)" : "inherit",
+                }}
+                title="Filter dishes marked as Recommended for the Home Page 2x3 grid"
+              >
+                Recommended: {Math.min(6, recommendedActiveCount)}/6 on Home
+                {recommendedActiveCount > 6 ? ` (${recommendedActiveCount} total)` : ""}
+              </button>
+              <span className="products-total-pill">
+                Total Products: {products.length}
+              </span>
+            </div>
           </div>
 
           <div className="products-filters-bar">
@@ -721,20 +806,21 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
                     setCategoryFilter("All");
                     setMealTimeFilter("All");
                     setDietFilter("all");
+                    setRecommendedOnly(false);
                   }}
                 >
                   Reset
                 </button>
               ) : (
                 <span className="products-showing-count">
-                  Showing {products.length} item
-                  {products.length === 1 ? "" : "s"}
+                  Showing {visibleProducts.length} item
+                  {visibleProducts.length === 1 ? "" : "s"}
                 </span>
               )}
             </div>
           </div>
 
-          {!loadingProducts && products.length > 0 && (
+          {!loadingProducts && visibleProducts.length > 0 && (
             <div className="products-col-header">
               <span>Product</span>
               <span>Category</span>
@@ -756,7 +842,7 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
                 Fetching the latest menu items from the database.
               </p>
             </div>
-          ) : products.length === 0 ? (
+          ) : visibleProducts.length === 0 ? (
             <div className="products-state-box">
               <p className="products-state-title">No products found</p>
               <p className="products-state-sub">
@@ -773,6 +859,7 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
                     setCategoryFilter("All");
                     setMealTimeFilter("All");
                     setDietFilter("all");
+                    setRecommendedOnly(false);
                   }}
                 >
                   Clear Filters
@@ -790,7 +877,7 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
             </div>
           ) : (
             <div className="products-rows">
-              {products.map((product) => (
+              {visibleProducts.map((product) => (
                 <article key={product.id} className="product-row">
                   <div className="product-row-left">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -801,6 +888,52 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
                     />
                     <div className="product-row-info">
                       <h4 className="product-row-name">{product.name}</h4>
+                      {canEditOrDelete ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleRecommended(product)}
+                          disabled={updatingStatusId === product.id}
+                          style={{
+                            marginTop: 4,
+                            padding: "2px 8px",
+                            borderRadius: 999,
+                            fontSize: 11,
+                            fontWeight: 600,
+                            cursor: "pointer",
+                            border: product.isRecommended
+                              ? "1px solid #fecaca"
+                              : "1px solid #e5e7eb",
+                            background: product.isRecommended
+                              ? "#fef2f2"
+                              : "#ffffff",
+                            color: product.isRecommended
+                              ? "#dc2626"
+                              : "#6b7280",
+                          }}
+                        >
+                          {product.isRecommended
+                            ? "★ Recommended"
+                            : "+ Recommend"}
+                        </button>
+                      ) : (
+                        product.isRecommended && (
+                          <span
+                            style={{
+                              display: "inline-block",
+                              marginTop: 4,
+                              padding: "2px 8px",
+                              borderRadius: 999,
+                              fontSize: 11,
+                              fontWeight: 600,
+                              border: "1px solid #fecaca",
+                              background: "#fef2f2",
+                              color: "#dc2626",
+                            }}
+                          >
+                            ★ Recommended
+                          </span>
+                        )
+                      )}
                     </div>
                   </div>
 

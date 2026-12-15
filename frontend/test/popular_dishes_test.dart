@@ -1,0 +1,329 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:food_delivery_app/main.dart';
+import 'package:food_delivery_app/models/category_model.dart';
+import 'package:food_delivery_app/models/food_model.dart';
+import 'package:food_delivery_app/services/api_service.dart';
+import 'package:food_delivery_app/widgets/home/popular_dishes_grid.dart';
+
+class _DynamicMenuAdapter implements HttpClientAdapter {
+  _DynamicMenuAdapter(this.payloadBuilder);
+
+  final Map<String, dynamic> Function() payloadBuilder;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final data = payloadBuilder();
+    return ResponseBody.fromString(
+      _encodeJson(data),
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+String _encodeJson(Object? value) {
+  if (value == null) return 'null';
+  if (value is bool || value is num) return value.toString();
+  if (value is String) {
+    final escaped = value
+        .replaceAll(r'\', r'\\')
+        .replaceAll('"', r'\"')
+        .replaceAll('\n', r'\n');
+    return '"$escaped"';
+  }
+  if (value is List) {
+    return '[${value.map(_encodeJson).join(',')}]';
+  }
+  if (value is Map) {
+    final entries = value.entries
+        .map((e) => '${_encodeJson(e.key.toString())}:${_encodeJson(e.value)}')
+        .join(',');
+    return '{$entries}';
+  }
+  return '""';
+}
+
+FoodModel _makePopularDish(String id, String name, double price, String img) {
+  return FoodModel(
+    id: id,
+    name: name,
+    description: 'Fresh kitchen dish',
+    price: price,
+    rating: 4.8,
+    ratingCount: 100,
+    categoryId: 'biryani',
+    category: 'Biryani',
+    foodType: FoodType.veg,
+    imageUrl: img,
+    prepTime: '20 mins',
+    isPopular: true,
+    isAvailable: true,
+  );
+}
+
+void main() {
+  testWidgets(
+    'PopularDishesGrid displays 2..4 dynamic items without fillers and caps at 4',
+    (WidgetTester tester) async {
+      final twoDishes = [
+        _makePopularDish('p1', 'Uploaded Dish 1', 199, 'https://example.com/1.jpg'),
+        _makePopularDish('p2', 'Uploaded Dish 2', 249, 'https://example.com/2.jpg'),
+        _makePopularDish('p3', 'No Image Dish', 120, ''), // Excluded: no image
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: PopularDishesGrid(
+                dishes: twoDishes,
+                isLoading: false,
+                onDishTap: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(PopularDishCard), findsNWidgets(2));
+      expect(find.text('Uploaded Dish 1'), findsOneWidget);
+      expect(find.text('₹199'), findsOneWidget);
+      expect(find.text('Uploaded Dish 2'), findsOneWidget);
+      expect(find.text('₹249'), findsOneWidget);
+      expect(find.text('No Image Dish'), findsNothing);
+
+      final sixDishes = [
+        for (int i = 1; i <= 6; i++)
+          _makePopularDish(
+            'p$i',
+            'Popular Item $i',
+            150 + i * 10.0,
+            'https://example.com/$i.jpg',
+          ),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: PopularDishesGrid(
+                dishes: sixDishes,
+                isLoading: false,
+                onDishTap: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(PopularDishCard), findsNWidgets(4));
+      expect(find.text('Popular Item 4'), findsOneWidget);
+      expect(find.text('Popular Item 5'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Home Page orders Food Categories above Popular Dishes and reflects Admin product updates',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        ApiService.setDioForTesting(null);
+      });
+
+      var adminProducts = <Map<String, dynamic>>[
+        {
+          'id': 'a1',
+          'name': 'Admin Paneer Bowl',
+          'description': 'Chef bowl',
+          'price': 280,
+          'rating': 4.8,
+          'category_id': 'north_indian',
+          'category': 'North Indian',
+          'food_type': 'veg',
+          'imageUrl': '/api/uploads/products/paneer.jpg',
+          'prepTime': '20 mins',
+          'isAvailable': true,
+          'isPopular': true,
+        },
+        {
+          'id': 'a2',
+          'name': 'Admin Masala Dosa',
+          'description': 'Crispy dosa',
+          'price': 140,
+          'rating': 4.7,
+          'category_id': 'south_indian',
+          'category': 'South Indian',
+          'food_type': 'veg',
+          'imageUrl': '/api/uploads/products/dosa.jpg',
+          'prepTime': '15 mins',
+          'isAvailable': true,
+          'isPopular': true,
+        },
+      ];
+
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:3000'));
+      dio.httpClientAdapter = _DynamicMenuAdapter(() => {
+            'products': adminProducts,
+            'categories': [
+              {
+                'id': 'north_indian',
+                'name': 'North Indian',
+                'subtitle': 'Curries',
+                'imageUrl': '',
+              },
+            ],
+            'mealTimes': [
+              {
+                'id': 'breakfast',
+                'name': 'Breakfast',
+                'start_time': '07:00',
+                'end_time': '11:00',
+                'is_enabled': true,
+              },
+              {
+                'id': 'lunch',
+                'name': 'Lunch',
+                'start_time': '12:00',
+                'end_time': '16:00',
+                'is_enabled': true,
+              },
+              {
+                'id': 'dinner',
+                'name': 'Dinner',
+                'start_time': '19:00',
+                'end_time': '23:00',
+                'is_enabled': true,
+              },
+            ],
+            'activeMealTimes': [],
+          });
+      ApiService.setDioForTesting(dio);
+
+      await tester.pumpWidget(
+        FoodDeliveryApp(nowProvider: () => DateTime(2026, 12, 12, 13, 0)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextFormField), '9876543210');
+      await tester.pump();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      // Verify exact section order: Food Categories above Popular Dishes
+      final catY = tester.getTopLeft(find.text('Food Categories')).dy;
+      final popY = tester.getTopLeft(find.text('Popular Dishes')).dy;
+      expect(catY, lessThan(popY));
+
+      // Fewer than 4 admin popular dishes -> only those 2 render (no dummy demo items)
+      expect(find.byType(PopularDishCard), findsNWidgets(2));
+      expect(find.text('Admin Paneer Bowl'), findsOneWidget);
+      expect(find.text('Admin Masala Dosa'), findsOneWidget);
+      expect(find.text('Chicken Biryani'), findsNothing);
+
+      // Admin deletes a1, edits a2 price, and adds a3, a4, a5 -> reflects after refresh
+      adminProducts = [
+        {
+          'id': 'a2',
+          'name': 'Admin Ghee Dosa',
+          'description': 'Crispy dosa',
+          'price': 160,
+          'rating': 4.9,
+          'category_id': 'south_indian',
+          'category': 'South Indian',
+          'food_type': 'veg',
+          'imageUrl': '/api/uploads/products/dosa_v2.jpg',
+          'prepTime': '15 mins',
+          'isAvailable': true,
+          'isPopular': true,
+        },
+        {
+          'id': 'a3',
+          'name': 'Admin Dish 3',
+          'description': 'Fresh',
+          'price': 210,
+          'rating': 4.8,
+          'category_id': 'north_indian',
+          'category': 'North Indian',
+          'food_type': 'veg',
+          'imageUrl': '/api/uploads/products/3.jpg',
+          'prepTime': '15 mins',
+          'isAvailable': true,
+          'isPopular': true,
+        },
+        {
+          'id': 'a4',
+          'name': 'Admin Dish 4',
+          'description': 'Fresh',
+          'price': 220,
+          'rating': 4.8,
+          'category_id': 'north_indian',
+          'category': 'North Indian',
+          'food_type': 'veg',
+          'imageUrl': '/api/uploads/products/4.jpg',
+          'prepTime': '15 mins',
+          'isAvailable': true,
+          'isPopular': true,
+        },
+        {
+          'id': 'a5',
+          'name': 'Admin Dish 5',
+          'description': 'Fresh',
+          'price': 230,
+          'rating': 4.8,
+          'category_id': 'north_indian',
+          'category': 'North Indian',
+          'food_type': 'veg',
+          'imageUrl': '/api/uploads/products/5.jpg',
+          'prepTime': '15 mins',
+          'isAvailable': true,
+          'isPopular': true,
+        },
+        {
+          'id': 'a6',
+          'name': 'Admin Dish 6 Over Cap',
+          'description': 'Fresh',
+          'price': 240,
+          'rating': 4.8,
+          'category_id': 'north_indian',
+          'category': 'North Indian',
+          'food_type': 'veg',
+          'imageUrl': '/api/uploads/products/6.jpg',
+          'prepTime': '15 mins',
+          'isAvailable': true,
+          'isPopular': true,
+        },
+      ];
+
+      // Pull down RefreshIndicator to trigger live refresh
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 350),
+        1000,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PopularDishCard), findsNWidgets(4));
+      expect(find.text('Admin Paneer Bowl'), findsNothing);
+      expect(find.text('Admin Ghee Dosa'), findsOneWidget);
+      expect(find.text('₹160'), findsOneWidget);
+      expect(find.text('Admin Dish 6 Over Cap'), findsNothing);
+    },
+  );
+}

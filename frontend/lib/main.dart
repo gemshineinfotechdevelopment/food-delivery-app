@@ -33,7 +33,8 @@ class FoodDeliveryApp extends StatefulWidget {
   State<FoodDeliveryApp> createState() => _FoodDeliveryAppState();
 }
 
-class _FoodDeliveryAppState extends State<FoodDeliveryApp> {
+class _FoodDeliveryAppState extends State<FoodDeliveryApp>
+    with WidgetsBindingObserver {
   late final CartProvider _cartProvider;
   late final MenuProvider _menuProvider;
   late final GoRouter _router;
@@ -41,6 +42,7 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final imageCache = PaintingBinding.instance.imageCache;
     if (imageCache.maximumSize < 200) {
       imageCache.maximumSize = 200;
@@ -59,7 +61,15 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.enablePolling) {
+      _menuProvider.refreshMenu(showLoader: false);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _router.dispose();
     _menuProvider.dispose();
     _cartProvider.dispose();

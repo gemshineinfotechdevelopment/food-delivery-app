@@ -22,7 +22,7 @@ class MenuProvider extends ChangeNotifier {
       refreshMenu();
     }
     if (enablePolling) {
-      _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      _refreshTimer = Timer.periodic(const Duration(seconds: 10), (_) {
         refreshMenu(showLoader: false);
       });
       _scheduleNextMinuteTick();
@@ -54,6 +54,7 @@ class MenuProvider extends ChangeNotifier {
   String? _serverTimeIst;
   bool _isLoading = false;
   bool _isBackendConnected = false;
+  bool _hasLoadedOnce = false;
   String? _errorMessage;
 
   List<CategoryModel> get categories => _categories;
@@ -62,6 +63,7 @@ class MenuProvider extends ChangeNotifier {
   String? get serverTimeIst => _serverTimeIst;
   bool get isLoading => _isLoading;
   bool get isBackendConnected => _isBackendConnected;
+  bool get hasLoadedOnce => _hasLoadedOnce;
   String? get errorMessage => _errorMessage;
 
   DateTime get currentTime => _currentTime;
@@ -146,6 +148,20 @@ class MenuProvider extends ChangeNotifier {
 
   List<FoodModel> get popularFoods =>
       activeFoods.where((f) => f.isPopular).toList(growable: false);
+
+  /// Active popular dishes that have an uploaded/available dish image (Admin-managed).
+  List<FoodModel> get activePopularDishes => _foods
+      .where(
+        (f) => f.isPopular && f.isAvailable && f.imageUrl.trim().isNotEmpty,
+      )
+      .toList(growable: false);
+
+  /// Active recommended dishes with an uploaded/available dish image (Admin-managed).
+  List<FoodModel> get activeRecommendedDishes => _foods
+      .where(
+        (f) => f.isRecommended && f.isAvailable && f.imageUrl.trim().isNotEmpty,
+      )
+      .toList(growable: false);
 
   List<FoodModel> get bestSellerFoods =>
       activeFoods.where((f) => f.isBestSeller).toList(growable: false);
@@ -268,21 +284,19 @@ class MenuProvider extends ChangeNotifier {
     }
     try {
       final payload = await ApiService.fetchMenuCatalog(includeOutOfTime: true);
-      if (payload.categories.isNotEmpty) {
-        _categories = payload.categories;
-      }
-      if (payload.products.isNotEmpty) {
-        _foods = payload.products;
-      }
+      _categories = payload.categories;
+      _foods = payload.products;
       if (payload.mealTimes.isNotEmpty) {
         _mealTimes = payload.mealTimes;
       }
       _serverTimeIst = payload.serverTimeIst;
       _isBackendConnected = true;
+      _hasLoadedOnce = true;
       _errorMessage = null;
     } catch (_) {
-      // Keep local IST fallback when backend server is unreachable
+      // Keep local fallback when backend server is unreachable
       _isBackendConnected = false;
+      _hasLoadedOnce = true;
       _errorMessage =
           'Unable to reach kitchen server. Showing latest saved menu hours.';
     } finally {

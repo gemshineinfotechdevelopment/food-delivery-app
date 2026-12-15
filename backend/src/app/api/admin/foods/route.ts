@@ -13,9 +13,6 @@ import {
 } from "@/lib/admin-store";
 import { deleteStoredProductImage, isDataUrl } from "@/lib/image-storage";
 
-const DEFAULT_FOOD_IMAGE =
-  "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80";
-
 export async function GET(request: NextRequest) {
   await connection();
   const params = request.nextUrl.searchParams;
@@ -143,10 +140,7 @@ export async function POST(request: NextRequest) {
       category_id: resolvedCategory.id,
       food_type: foodType,
       mealTimeIds: resolvedMealTimes.map((mt) => mt.id),
-      imageUrl:
-        typeof body.imageUrl === "string" && body.imageUrl.trim()
-          ? body.imageUrl.trim()
-          : DEFAULT_FOOD_IMAGE,
+      imageUrl: typeof body.imageUrl === "string" ? body.imageUrl.trim() : "",
       prepTime:
         typeof body.prepTime === "string" && body.prepTime.trim()
           ? body.prepTime.trim()
@@ -284,7 +278,7 @@ export async function PATCH(request: NextRequest) {
           { status: 400 },
         );
       }
-      patch.imageUrl = body.imageUrl.trim() || DEFAULT_FOOD_IMAGE;
+      patch.imageUrl = body.imageUrl.trim();
     }
 
     if ("prepTime" in body && typeof body.prepTime === "string") {
