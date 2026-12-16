@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../models/auth_user_model.dart';
 import '../models/category_model.dart';
 import '../models/food_model.dart';
 import '../models/meal_time_model.dart';
@@ -37,6 +38,15 @@ class MealAvailabilityPayload {
 
 class OrderRejectedException implements Exception {
   const OrderRejectedException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class AuthRejectedException implements Exception {
+  const AuthRejectedException(this.message);
 
   final String message;
 
@@ -216,6 +226,45 @@ class ApiService {
           data is Map &&
           data['error'] != null) {
         throw OrderRejectedException(data['error'].toString());
+      }
+      rethrow;
+    }
+  }
+
+  /// Checks whether [rawPhone] already exists in Supabase PostgreSQL or
+  /// creates a new customer record without creating duplicate accounts.
+  static Future<CustomerUserModel> authenticateCustomerWithPhone(
+    String rawPhone,
+  ) async {
+    try {
+      final response = await client.post<Map<String, dynamic>>(
+        '/api/auth/customer-login',
+        data: {'phone': rawPhone},
+        options: Options(
+          headers: const {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+        ),
+      );
+
+      final decoded = response.data ?? const <String, dynamic>{};
+      final rawUser = decoded['user'];
+      if (rawUser is! Map) {
+        throw const AuthRejectedException(
+          'Unexpected response while logging in. Please try again.',
+        );
+      }
+
+      return CustomerUserModel.fromJson(
+        Map<String, dynamic>.from(rawUser),
+        isNewUser: decoded['isNewUser'] == true,
+      );
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      final data = e.response?.data;
+      if (status != null && data is Map && data['error'] != null) {
+        throw AuthRejectedException(data['error'].toString());
       }
       rethrow;
     }

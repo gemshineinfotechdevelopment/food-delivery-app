@@ -19,6 +19,15 @@ class _DynamicMenuAdapter implements HttpClientAdapter {
     Stream<List<int>>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    if (options.path.contains('/api/auth/customer-login')) {
+      return ResponseBody.fromString(
+        '{"authenticated":true,"isNewUser":false,"user":{"id":"CUST-9876543210","phoneKey":"9876543210","phone":"+91 98765 43210","name":"Guest 3210","email":""}}',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
     final data = payloadBuilder();
     return ResponseBody.fromString(
       _encodeJson(data),
@@ -227,7 +236,11 @@ void main() {
 
       await tester.enterText(find.byType(TextFormField), '9876543210');
       await tester.pump();
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Send OTP'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('otp_code_field')), '123456');
+      await tester.pump();
+      await tester.tap(find.text('Verify OTP'));
       await tester.pumpAndSettle();
 
       // Verify Popular Dishes is removed, while Recommended Dishes & selected Best Sellers render

@@ -11,7 +11,13 @@ Future<void> _loginWithMobile(
   expect(find.text('Sign in with mobile'), findsOneWidget);
   await tester.enterText(find.byType(TextFormField), mobile);
   await tester.pump();
-  await tester.tap(find.text('Continue'));
+  await tester.tap(find.text('Send OTP'));
+  await tester.pumpAndSettle();
+
+  expect(find.text('Demo OTP is 123456'), findsOneWidget);
+  await tester.enterText(find.byKey(const Key('otp_code_field')), '123456');
+  await tester.pump();
+  await tester.tap(find.text('Verify OTP'));
   await tester.pumpAndSettle();
 }
 
@@ -41,7 +47,7 @@ void main() {
     expect(find.text('12345'), findsOneWidget);
     expect(find.text('5 / 10'), findsOneWidget);
 
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Send OTP'));
     await tester.pumpAndSettle();
     expect(
       find.text('Please enter a valid 10-digit mobile number'),
@@ -49,13 +55,18 @@ void main() {
     );
     expect(find.text('Food Categories'), findsNothing);
 
-    // Input longer than 10 digits is capped at 10 digits and grants access
+    // Input longer than 10 digits is capped at 10 digits and opens OTP verification
     await tester.enterText(find.byType(TextFormField), '9876543210999');
     await tester.pump();
     expect(find.text('9876543210'), findsOneWidget);
     expect(find.text('10 / 10'), findsOneWidget);
 
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Send OTP'));
+    await tester.pumpAndSettle();
+    expect(find.text('Demo OTP is 123456'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('otp_code_field')), '123456');
+    await tester.pump();
+    await tester.tap(find.text('Verify OTP'));
     await tester.pumpAndSettle();
     expect(find.text('Food Categories'), findsOneWidget);
     expect(find.text('Recommended Dishes'), findsOneWidget);

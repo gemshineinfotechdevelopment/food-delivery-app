@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +9,7 @@ import 'data/dummy_food_data.dart';
 import 'providers/cart_provider.dart';
 import 'providers/meal_availability_provider.dart';
 import 'providers/menu_provider.dart';
+import 'services/auth_service.dart';
 import 'services/session_store.dart';
 
 void main() {
@@ -19,12 +20,14 @@ class FoodDeliveryApp extends StatefulWidget {
   const FoodDeliveryApp({
     super.key,
     this.sessionStore,
+    this.authService,
     this.enforceMealTime = true,
     this.enablePolling = false,
     this.nowProvider,
   });
 
   final SessionStore? sessionStore;
+  final AuthService? authService;
   final bool enforceMealTime;
   final bool enablePolling;
   final DateTime Function()? nowProvider;
@@ -37,6 +40,7 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp>
     with WidgetsBindingObserver {
   late final CartProvider _cartProvider;
   late final MenuProvider _menuProvider;
+  late final AuthService _authService;
   late final GoRouter _router;
 
   @override
@@ -57,6 +61,12 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp>
       enforceMealTime: widget.enforceMealTime,
       nowProvider: widget.nowProvider,
     );
+    _authService =
+        widget.authService ??
+        AuthService(
+          nowProvider: widget.nowProvider,
+          allowOfflineFallback: !widget.enablePolling,
+        );
     _router = AppRoutes.createRouter(_cartProvider);
   }
 
@@ -84,6 +94,7 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp>
       ],
       child: MultiProvider(
         providers: [
+          Provider<AuthService>.value(value: _authService),
           ChangeNotifierProvider.value(value: _cartProvider),
           ChangeNotifierProvider.value(value: _menuProvider),
         ],

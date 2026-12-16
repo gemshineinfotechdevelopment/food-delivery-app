@@ -135,6 +135,7 @@ class CustomAppButton extends StatelessWidget {
     this.icon,
     this.isOutlined = false,
     this.isFullWidth = true,
+    this.isLoading = false,
     this.height = 50,
   });
 
@@ -143,15 +144,29 @@ class CustomAppButton extends StatelessWidget {
   final IconData? icon;
   final bool isOutlined;
   final bool isFullWidth;
+  final bool isLoading;
   final double height;
 
   @override
   Widget build(BuildContext context) {
+    final effectiveOnPressed = isLoading ? null : onPressed;
     final child = Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (icon != null) ...[
+        if (isLoading) ...[
+          SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.2,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                isOutlined ? AppColors.primary : AppColors.secondary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+        ] else if (icon != null) ...[
           Icon(icon, size: 18),
           const SizedBox(width: 8),
         ],
@@ -172,7 +187,7 @@ class CustomAppButton extends StatelessWidget {
 
     final button = isOutlined
         ? OutlinedButton(
-            onPressed: onPressed,
+            onPressed: effectiveOnPressed,
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.primary,
               side: const BorderSide(color: AppColors.primary, width: 1.5),
@@ -184,7 +199,7 @@ class CustomAppButton extends StatelessWidget {
             child: child,
           )
         : ElevatedButton(
-            onPressed: onPressed,
+            onPressed: effectiveOnPressed,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: AppColors.secondary,

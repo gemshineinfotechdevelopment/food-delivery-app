@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/dummy_food_data.dart';
 import '../data/dummy_order_data.dart';
 import '../models/address_model.dart';
+import '../models/auth_user_model.dart';
 import '../models/cart_item_model.dart';
 import '../models/food_model.dart';
 import '../models/order_model.dart';
@@ -254,11 +255,30 @@ class CartProvider extends ChangeNotifier {
     _persistAndNotify();
   }
 
-  /// Logs the user in with a validated 10-digit mobile number and persists session.
-  bool loginWithPhone(String rawPhone) {
+  /// Logs the user in with a verified 10-digit mobile number and persists session.
+  bool loginWithPhone(
+    String rawPhone, {
+    CustomerUserModel? verifiedUser,
+  }) {
     final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
-    if (digits.length != 10) return false;
-    _customerPhone = '+91 ${digits.substring(0, 5)} ${digits.substring(5)}';
+    final normalizedDigits =
+        digits.length == 12 && digits.startsWith('91')
+            ? digits.substring(2)
+            : digits;
+    if (normalizedDigits.length != 10) return false;
+
+    final formatted = verifiedUser != null && verifiedUser.phone.isNotEmpty
+        ? verifiedUser.phone
+        : '+91 ${normalizedDigits.substring(0, 5)} ${normalizedDigits.substring(5)}';
+    _customerPhone = formatted;
+    if (verifiedUser != null) {
+      if (verifiedUser.name.trim().isNotEmpty) {
+        _customerName = verifiedUser.name.trim();
+      }
+      if (verifiedUser.email.trim().isNotEmpty) {
+        _customerEmail = verifiedUser.email.trim();
+      }
+    }
     _isLoggedIn = true;
     _persistAndNotify();
     return true;

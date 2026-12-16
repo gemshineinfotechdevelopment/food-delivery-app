@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/dummy_food_data.dart';
+import '../../models/auth_user_model.dart';
 import '../../models/category_model.dart';
 import '../../models/food_model.dart';
 import '../../models/order_model.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/menu_provider.dart';
 import '../../screens/auth/login_screen.dart';
+import '../../screens/auth/otp_verification_screen.dart';
 import '../../screens/cart/cart_screen.dart';
 import '../../screens/categories/categories_screen.dart';
 import '../../screens/checkout/checkout_screen.dart';
@@ -32,11 +34,15 @@ class AppRoutes {
       navigatorKey: _rootNavigatorKey,
       refreshListenable: cartProvider,
       redirect: (context, state) {
-        final isLoggingIn = state.matchedLocation == '/login';
+        final location = state.matchedLocation;
+        final isAuthRoute = location == '/login' || location == '/otp';
         if (!cartProvider.isLoggedIn) {
-          return isLoggingIn ? null : '/login';
+          if (location == '/otp' && state.extra is! OtpChallenge) {
+            return '/login';
+          }
+          return isAuthRoute ? null : '/login';
         }
-        if (isLoggingIn) {
+        if (isAuthRoute) {
           return '/';
         }
         return null;
@@ -46,6 +52,14 @@ class AppRoutes {
           parentNavigatorKey: _rootNavigatorKey,
           path: '/login',
           builder: (context, state) => const LoginScreen(),
+        ),
+        GoRoute(
+          parentNavigatorKey: _rootNavigatorKey,
+          path: '/otp',
+          builder: (context, state) {
+            final challenge = state.extra as OtpChallenge;
+            return OtpVerificationScreen(challenge: challenge);
+          },
         ),
         StatefulShellRoute.indexedStack(
           builder: (context, state, navigationShell) {
