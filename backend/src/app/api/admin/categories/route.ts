@@ -1,6 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 
-import { getRequestPanelSession } from "@/lib/admin-auth";
+import { requirePanelSession } from "@/lib/admin-auth";
 import {
   createCategory,
   deleteCategory,
@@ -8,12 +8,16 @@ import {
   updateCategory,
 } from "@/lib/admin-store";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   await connection();
+  const auth = await requirePanelSession(request, ["super-admin", "admin"]);
+  if (auth.response) return auth.response;
   return NextResponse.json({ categories: await listCategories() });
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await requirePanelSession(request, ["super-admin", "admin"]);
+  if (auth.response) return auth.response;
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -61,16 +65,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const session = await getRequestPanelSession(request, [
-    "super-admin",
-    "admin",
-  ]);
-  if (!session) {
-    return NextResponse.json(
-      { error: "Authentication required to update categories." },
-      { status: 401 },
-    );
-  }
+  const auth = await requirePanelSession(request, ["super-admin", "admin"]);
+  if (auth.response) return auth.response;
+  const { session } = auth;
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const id = typeof body.id === "string" ? body.id : "";
@@ -126,13 +123,8 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const session = await getRequestPanelSession(request, ["super-admin"]);
-  if (!session) {
-    return NextResponse.json(
-      { error: "Only Super Admin can delete categories." },
-      { status: 403 },
-    );
-  }
+  const auth = await requirePanelSession(request, ["super-admin"]);
+  if (auth.response) return auth.response;
   const id = request.nextUrl.searchParams.get("id") ?? "";
   if (!id) {
     return NextResponse.json(

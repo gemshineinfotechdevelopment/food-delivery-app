@@ -589,6 +589,120 @@ export async function isCustomerBlockedByPhone(phone: string): Promise<boolean> 
   return false;
 }
 
+export async function getCustomerProfileByPhone(phone: string): Promise<{
+  found: boolean;
+  name: string;
+  phone: string;
+  addresses: string[];
+  accountStatus: CustomerAccountStatus;
+}> {
+  const phoneKey = normalizePhoneKey(phone);
+  if (!phoneKey) {
+    return {
+      found: false,
+      name: "",
+      phone: phone.trim(),
+      addresses: [],
+      accountStatus: "active",
+    };
+  }
+
+  const { profilesById } = await readPersistedProfilesAndRules();
+  const saved = Array.from(profilesById.values()).find(
+    (p) => p.phoneKey === phoneKey,
+  );
+
+  if (saved) {
+    return {
+      found: true,
+      name: saved.name,
+      phone: saved.phone || phone.trim(),
+      addresses: saved.addresses ?? [],
+      accountStatus: saved.accountStatus,
+    };
+  }
+
+  const orders = await listOrders();
+  const matchingOrders = orders
+    .filter((o) => normalizePhoneKey(o.customerPhone) === phoneKey)
+    .sort((a, b) => {
+      const aMs = parseOrderTimestampMs(a.orderDate, a.createdAt) ?? 0;
+      const bMs = parseOrderTimestampMs(b.orderDate, b.createdAt) ?? 0;
+      return bMs - aMs;
+    });
+
+  if (matchingOrders.length > 0) {
+    const latest = matchingOrders[0];
+    return {
+      found: true,
+      name: latest.customerName,
+      phone: latest.customerPhone || phone.trim(),
+      addresses: [],
+      accountStatus: "active",
+    };
+  }
+
+  return {
+    found: false,
+    name: "",
+    phone: phone.trim(),
+    addresses: [],
+    accountStatus: "active",
+  };
+}
+
+export async function upsertCustomerProfileByPhone(input: {
+  phone: string;
+  name?: string;
+  addresses?: string[];
+}): Promise<{
+  name: string;
+  phone: string;
+  addresses: string[];
+  accountStatus: CustomerAccountStatus;
+}> {
+  const phoneKey = normalizePhoneKey(input.phone);
+  if (!phoneKey) {
+    return {
+      name: input.name?.trim() || "",
+      phone: input.phone.trim(),
+      addresses: cleanAddresses(input.addresses ?? []),
+      accountStatus: "active",
+    };
+  }
+
+  const { profilesById } = await readPersistedProfilesAndRules();
+  const existing = Array.from(profilesById.values()).find(
+    (p) => p.phoneKey === phoneKey,
+  );
+
+  const now = new Date().toISOString();
+  const nextAddresses =
+    input.addresses !== undefined
+      ? cleanAddresses(input.addresses)
+      : existing?.addresses ?? [];
+
+  const record: CustomerProfileRecord = {
+    id: existing?.id ?? customerIdFromPhoneKey(phoneKey),
+    phoneKey,
+    name: input.name?.trim() || existing?.name?.trim() || "",
+    phone: input.phone.trim() || existing?.phone?.trim() || "",
+    email: existing?.email ?? "",
+    addresses: nextAddresses,
+    accountStatus: existing?.accountStatus ?? "active",
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  };
+
+  await saveProfileRecord(record);
+  return {
+    name: record.name,
+    phone: record.phone,
+    addresses: record.addresses,
+    accountStatus: record.accountStatus,
+  };
+}
+
 export async function syncCustomerFromOrder(input: {
   customerName: string;
   customerPhone: string;
@@ -605,16 +719,16 @@ export async function syncCustomerFromOrder(input: {
 
   const now = new Date().toISOString();
   const nextAddresses = cleanAddresses([
-    ...(existing?.addresses ?? []),
     ...(input.deliveryAddress ? [input.deliveryAddress] : []),
+    ...(existing?.addresses ?? []),
   ]);
 
   const record: CustomerProfileRecord = {
     id: existing?.id ?? customerIdFromPhoneKey(phoneKey),
     phoneKey,
-    name: existing?.name?.trim() || input.customerName.trim(),
-    phone: existing?.phone?.trim() || input.customerPhone.trim(),
-    email: existing?.email?.trim() || input.customerEmail?.trim() || "",
+    name: input.customerName.trim() || existing?.name?.trim() || "",
+    phone: input.customerPhone.trim() || existing?.phone?.trim() || "",
+    email: input.customerEmail?.trim() || existing?.email?.trim() || "",
     addresses: nextAddresses,
     accountStatus: existing?.accountStatus ?? "active",
     createdAt: existing?.createdAt ?? now,

@@ -1,5 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 
+import { getRequestPanelSession } from "@/lib/admin-auth";
 import {
   createOrder,
   listFoods,
@@ -18,9 +19,24 @@ import {
 export async function GET(request: NextRequest) {
   await connection();
   const phone = (request.nextUrl.searchParams.get("phone") ?? "").trim();
+  const normalizedPhoneDigits = phone.replace(/\D/g, "");
+  const panelSession = await getRequestPanelSession(request, [
+    "super-admin",
+    "admin",
+  ]);
+
+  if (!panelSession && normalizedPhoneDigits.length < 6) {
+    return NextResponse.json(
+      { error: "Provide a valid phone number or sign in to list orders." },
+      { status: 401 },
+    );
+  }
+
   const orders = await listOrders();
   const filtered = phone
-    ? orders.filter((o) => o.customerPhone.includes(phone))
+    ? orders.filter((o) =>
+        o.customerPhone.replace(/\D/g, "").includes(normalizedPhoneDigits),
+      )
     : orders;
   return NextResponse.json({ orders: filtered });
 }

@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 export type PanelRole = "super-admin" | "admin";
 
@@ -10,23 +10,33 @@ export interface PanelSessionPayload {
 
 export const PANEL_SESSION_COOKIE = "sc_panel_session";
 
-const CREDENTIALS: Record<PanelRole, { email: string; password: string }> = {
-  "super-admin": {
-    email:
-      process.env.SUPER_ADMIN_EMAIL?.trim() || "superadmin@spicecraft.in",
-    password: process.env.SUPER_ADMIN_PASSWORD?.trim() || "SuperAdmin@123",
-  },
-  admin: {
-    email: process.env.ADMIN_EMAIL?.trim() || "admin@spicecraft.in",
-    password: process.env.ADMIN_PASSWORD?.trim() || "Admin@123",
-  },
-};
+const DEV_FALLBACK_SECRET = "spicecraft-kitchen-local-dev-secret-2026";
+const PLACEHOLDER_SECRETS = new Set([
+  "change-this-secret-in-production",
+  DEV_FALLBACK_SECRET,
+]);
 
-function getAuthSecret(): string {
+export function isProductionEnv(): boolean {
   return (
-    process.env.ADMIN_AUTH_SECRET?.trim() ||
+    process.env.NODE_ENV === "production" ||
+    process.env.APP_ENV?.trim().toLowerCase() === "production"
+  );
+}
+
+function getAuthSecret(): string | null {
+  const explicit = process.env.ADMIN_AUTH_SECRET?.trim() ?? "";
+  if (explicit && !PLACEHOLDER_SECRETS.has(explicit)) {
+    return explicit;
+  }
+
+  if (isProductionEnv()) {
+    return null;
+  }
+
+  return (
+    explicit ||
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    "spicecraft-kitchen-local-dev-secret-2026"
+    DEV_FALLBACK_SECRET
   );
 }
 
@@ -34,10 +44,28 @@ export function authenticateCredentials(
   email: string,
   password: string,
 ): { ok: true; role: PanelRole; email: string } | { ok: false; error: string } {
+  if (isProductionEnv()) {
+    return {
+      ok: false,
+      error: "Supabase Auth is required in production.",
+    };
+  }
+
   const normalizedEmail = email.trim().toLowerCase();
+  const credentials: Record<PanelRole, { email: string; password: string }> = {
+    "super-admin": {
+      email:
+        process.env.SUPER_ADMIN_EMAIL?.trim() || "superadmin@spicecraft.in",
+      password: process.env.SUPER_ADMIN_PASSWORD?.trim() || "SuperAdmin@123",
+    },
+    admin: {
+      email: process.env.ADMIN_EMAIL?.trim() || "admin@spicecraft.in",
+      password: process.env.ADMIN_PASSWORD?.trim() || "Admin@123",
+    },
+  };
 
   for (const role of ["super-admin", "admin"] as const) {
-    const account = CREDENTIALS[role];
+    const account = credentials[role];
     if (
       normalizedEmail === account.email.toLowerCase() &&
       password === account.password
@@ -72,10 +100,14 @@ function fromBase64Url(value: string): Uint8Array | null {
   }
 }
 
-async function signValue(data: string): Promise<string> {
+async function signValue(data: string): Promise<string | null> {
+  const secret = getAuthSecret();
+  if (!secret) {
+    return null;
+  }
   const key = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(getAuthSecret()),
+    new TextEncoder().encode(secret),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
@@ -102,6 +134,11 @@ export async function createSessionToken(
     new TextEncoder().encode(JSON.stringify(payload)),
   );
   const signature = await signValue(encodedPayload);
+  if (!signature) {
+    throw new Error(
+      "ADMIN_AUTH_SECRET must be set to a strong secret in production.",
+    );
+  }
   return `${encodedPayload}.${signature}`;
 }
 
@@ -115,7 +152,7 @@ export async function verifySessionToken(
   if (!encodedPayload || !signature) return null;
 
   const expectedSig = await signValue(encodedPayload);
-  if (signature.length !== expectedSig.length) return null;
+  if (!expectedSig || signature.length !== expectedSig.length) return null;
   let diff = 0;
   for (let i = 0; i < signature.length; i++) {
     diff |= signature.charCodeAt(i) ^ expectedSig.charCodeAt(i);
@@ -153,4 +190,60 @@ export async function getRequestPanelSession(
     return null;
   }
   return verified;
+}
+
+export async function requirePanelSession(
+  request: NextRequest,
+  allowedRoles: PanelRole[] = ["super-admin", "admin"],
+): Promise<
+  | { session: PanelSessionPayload; response?: undefined }
+  | { session?: undefined; response: NextResponse }
+> {
+  const token = request.cookies.get(PANEL_SESSION_COOKIE)?.value;
+  const verified = await verifySessionToken(token);
+  if (!verified) {
+    return {
+      response: NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 },
+      ),
+    };
+  }
+  if (!allowedRoles.includes(verified.role)) {
+    return {
+      response: NextResponse.json(
+        { error: "Insufficient permissions for this action." },
+        { status: 403 },
+      ),
+    };
+  }
+  return { session: verified };
+}
+
+export async function createAuthenticatedSessionResponse(
+  request: NextRequest,
+  user: { role: PanelRole; email: string },
+): Promise<NextResponse> {
+  const token = await createSessionToken(user.role, user.email);
+  const response = NextResponse.json({
+    authenticated: true,
+    role: user.role,
+    email: user.email,
+    redirectTo: user.role === "super-admin" ? "/" : "/admin",
+  });
+
+  const forwardedProto = request.headers.get("x-forwarded-proto") ?? "";
+  const isHttps =
+    request.nextUrl.protocol === "https:" ||
+    forwardedProto.split(",")[0]?.trim() === "https";
+
+  response.cookies.set(PANEL_SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isHttps,
+    path: "/",
+    maxAge: 60 * 60 * 24 * 7,
+  });
+
+  return response;
 }

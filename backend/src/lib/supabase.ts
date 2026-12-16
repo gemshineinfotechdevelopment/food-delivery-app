@@ -6,6 +6,7 @@ let cachedKey = "";
 export function getSupabaseConfig(): {
   url: string;
   key: string;
+  anonKey: string;
   configured: boolean;
 } {
   const url = (
@@ -13,11 +14,9 @@ export function getSupabaseConfig(): {
     process.env.NEXT_PUBLIC_SUPABASE_URL ??
     ""
   ).trim();
-  const key = (
-    process.env.SUPABASE_SERVICE_ROLE_KEY ??
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
-    ""
-  ).trim();
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+  const anonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "").trim();
+  const key = serviceKey || anonKey;
 
   const configured =
     /^https?:\/\//i.test(url) &&
@@ -25,7 +24,7 @@ export function getSupabaseConfig(): {
     !url.includes("<your-") &&
     !key.includes("<your-");
 
-  return { url, key, configured };
+  return { url, key, anonKey, configured };
 }
 
 export function isSupabaseConfigured(): boolean {
@@ -48,4 +47,20 @@ export function getSupabaseServerClient(): SupabaseClient | null {
   }
 
   return cachedClient;
+}
+
+/**
+ * Returns a fresh stateless Supabase client for per-request user auth calls
+ * (e.g. signInWithPassword / verifyOtp) so sessions never leak across requests.
+ */
+export function createSupabaseAuthClient(): SupabaseClient | null {
+  const { url, anonKey, key, configured } = getSupabaseConfig();
+  if (!configured) return null;
+
+  return createClient(url, anonKey || key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
 }

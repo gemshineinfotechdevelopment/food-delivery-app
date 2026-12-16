@@ -126,7 +126,16 @@ Future<void> showAddressSelectionSheet(
       children: [
         Text(title, style: AppTextStyles.h2),
         const SizedBox(height: 12),
-        ...addresses.map(
+        if (addresses.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'No saved addresses yet. Enter your delivery address at checkout.',
+              style: AppTextStyles.bodyMuted,
+            ),
+          )
+        else
+          ...addresses.map(
           (address) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: AddressCard(

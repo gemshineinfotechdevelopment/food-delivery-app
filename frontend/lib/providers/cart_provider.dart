@@ -1,9 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../data/dummy_food_data.dart';
-import '../data/dummy_order_data.dart';
 import '../models/address_model.dart';
 import '../models/cart_item_model.dart';
 import '../models/food_model.dart';
@@ -30,15 +30,15 @@ class CartProvider extends ChangeNotifier {
   final SessionStore _sessionStore;
 
   final List<CartItemModel> _items = [];
-  final List<OrderModel> _orders = List.of(DummyOrderData.initialOrders);
-  final List<AddressModel> _addresses = List.of(DummyOrderData.savedAddresses);
+  final List<OrderModel> _orders = [];
+  final List<AddressModel> _addresses = [];
   final List<String> _recentSearches = List.of(DummyFoodData.recentSearches);
 
   CouponModel? _appliedCoupon;
-  String _selectedAddressId = DummyOrderData.savedAddresses.first.id;
-  String _customerName = DummyOrderData.defaultCustomerName;
-  String _customerPhone = DummyOrderData.defaultCustomerPhone;
-  String _customerEmail = DummyOrderData.defaultCustomerEmail;
+  String _selectedAddressId = '';
+  String _customerName = '';
+  String _customerPhone = '';
+  String _customerEmail = '';
   bool _isLoggedIn = false;
 
   List<CartItemModel> get items => List.unmodifiable(_items);
@@ -51,13 +51,26 @@ class CartProvider extends ChangeNotifier {
   String get customerPhone => _customerPhone;
   String get customerEmail => _customerEmail;
   bool get isLoggedIn => _isLoggedIn;
+  bool get hasSavedAddress => _addresses.isNotEmpty;
+  bool get isFirstTimeCustomer =>
+      _customerName.trim().isEmpty || _addresses.isEmpty;
 
-  AddressModel get selectedAddress {
+  AddressModel? get selectedAddressOrNull {
+    if (_addresses.isEmpty) return null;
     for (final addr in _addresses) {
       if (addr.id == _selectedAddressId) return addr;
     }
     return _addresses.first;
   }
+
+  AddressModel get selectedAddress =>
+      selectedAddressOrNull ??
+      const AddressModel(
+        id: '',
+        label: 'Add Address',
+        fullAddress: 'Enter delivery address at checkout',
+        landmark: '',
+      );
 
   int get totalItemCount =>
       _items.fold(0, (sum, item) => sum + item.quantity);
@@ -241,32 +254,106 @@ class CartProvider extends ChangeNotifier {
     }
     _selectedAddressId = address.id;
     _persistAndNotify();
+    _syncCustomerProfileToBackend();
   }
 
   void updateProfile({
     required String name,
     required String phone,
-    required String email,
+    String email = '',
   }) {
     _customerName = name.trim();
     _customerPhone = phone.trim();
     _customerEmail = email.trim();
     _persistAndNotify();
+    _syncCustomerProfileToBackend();
   }
 
-  /// Logs the user in with a validated 10-digit mobile number and persists session.
+  /// Logs the user in with a validated 10-digit mobile number and restores DB profile if returning.
   bool loginWithPhone(String rawPhone) {
     final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
     if (digits.length != 10) return false;
-    _customerPhone = '+91 ${digits.substring(0, 5)} ${digits.substring(5)}';
+    final formattedPhone = '+91 ${digits.substring(0, 5)} ${digits.substring(5)}';
+    final isDifferentUser = _customerPhone != formattedPhone;
+    _customerPhone = formattedPhone;
+    if (isDifferentUser) {
+      _customerName = '';
+      _customerEmail = '';
+      _addresses.clear();
+      _orders.clear();
+      _selectedAddressId = '';
+    }
     _isLoggedIn = true;
     _persistAndNotify();
+    unawaited(syncCustomerProfileFromBackend());
     return true;
+  }
+
+  Future<void> syncCustomerProfileFromBackend() async {
+    final phone = _customerPhone.trim();
+    if (!_isLoggedIn || phone.isEmpty) return;
+
+    try {
+      final profile = await ApiService.fetchCustomerProfile(phone);
+      if (!profile.found) return;
+
+      var changed = false;
+      if (_customerName.trim().isEmpty && profile.name.trim().isNotEmpty) {
+        _customerName = profile.name.trim();
+        changed = true;
+      }
+
+      if (_addresses.isEmpty && profile.addresses.isNotEmpty) {
+        for (var i = 0; i < profile.addresses.length; i++) {
+          _addresses.add(
+            AddressModel(
+              id: 'db_addr_$i',
+              label: i == 0 ? 'Home' : 'Saved ${i + 1}',
+              fullAddress: profile.addresses[i],
+              landmark: '',
+              isDefault: i == 0,
+            ),
+          );
+        }
+        _selectedAddressId = _addresses.first.id;
+        changed = true;
+      }
+
+      if (changed) {
+        _persistAndNotify();
+      }
+    } catch (_) {
+      // Keep local state when backend is unreachable
+    }
+  }
+
+  void _syncCustomerProfileToBackend() {
+    final phone = _customerPhone.trim();
+    if (!_isLoggedIn || phone.isEmpty) return;
+    if (_customerName.trim().isEmpty && _addresses.isEmpty) return;
+
+    unawaited(
+      ApiService.saveCustomerProfile(
+        phone: phone,
+        name: _customerName.trim().isNotEmpty ? _customerName.trim() : null,
+        addresses: _addresses.isNotEmpty
+            ? _addresses.map((a) => a.fullAddress).toList(growable: false)
+            : null,
+      ).catchError((_) {}),
+    );
   }
 
   void logout() {
     if (!_isLoggedIn) return;
     _isLoggedIn = false;
+    _customerName = '';
+    _customerPhone = '';
+    _customerEmail = '';
+    _addresses.clear();
+    _orders.clear();
+    _selectedAddressId = '';
+    _items.clear();
+    _appliedCoupon = null;
     _sessionStore.deleteCookie(_sessionCookieName);
     _sessionStore.deleteCookie(_phoneCookieName);
     _sessionStore.remove(_cacheKey);
@@ -300,11 +387,15 @@ class CartProvider extends ChangeNotifier {
         .map((item) => '${item.food.name} × ${item.quantity}')
         .join(', ');
 
+    _customerName = customerName.trim();
+    _customerPhone = customerPhone.trim();
+
     try {
       await ApiService.submitOrder(
         id: orderId,
-        customerName: customerName,
-        customerPhone: customerPhone,
+        customerName: _customerName,
+        customerPhone: _customerPhone,
+        deliveryAddress: deliveryAddress,
         itemsSummary: itemsSummary,
         totalAmount: totalAmount,
         paymentMethod: paymentMethod,
@@ -359,6 +450,7 @@ class CartProvider extends ChangeNotifier {
       id: order.id,
       customerName: customerName,
       customerPhone: customerPhone,
+      deliveryAddress: deliveryAddress,
       itemsSummary: itemsSummary,
       totalAmount: order.totalAmount,
       paymentMethod: paymentMethod,
@@ -669,6 +761,9 @@ class CartProvider extends ChangeNotifier {
                 ..addAll(parsedOrders);
             }
           }
+          if (_isLoggedIn && _customerPhone.isNotEmpty) {
+            unawaited(syncCustomerProfileFromBackend());
+          }
           return;
         }
       } catch (_) {}
@@ -680,6 +775,7 @@ class CartProvider extends ChangeNotifier {
       _isLoggedIn = true;
       _customerPhone = phoneCookie;
       _persistSessionAndCache();
+      unawaited(syncCustomerProfileFromBackend());
     }
   }
 }

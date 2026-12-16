@@ -211,10 +211,16 @@ class _ProfileSheetContent extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(summary.name, style: AppTextStyles.h3),
+                        Text(
+                          summary.name.trim().isEmpty
+                              ? 'SpiceCraft Customer'
+                              : summary.name,
+                          style: AppTextStyles.h3,
+                        ),
                         const SizedBox(height: 2),
                         Text(summary.phone, style: AppTextStyles.bodyMuted),
-                        Text(summary.email, style: AppTextStyles.caption),
+                        if (summary.email.trim().isNotEmpty)
+                          Text(summary.email, style: AppTextStyles.caption),
                       ],
                     ),
                   ),

@@ -44,6 +44,20 @@ class OrderRejectedException implements Exception {
   String toString() => message;
 }
 
+class CustomerProfilePayload {
+  const CustomerProfilePayload({
+    required this.found,
+    required this.name,
+    required this.phone,
+    required this.addresses,
+  });
+
+  final bool found;
+  final String name;
+  final String phone;
+  final List<String> addresses;
+}
+
 /// Centralized Dio HTTP client connecting the Flutter app to the Next.js + Supabase backend.
 class ApiService {
   const ApiService._();
@@ -178,10 +192,60 @@ class ApiService {
     );
   }
 
+  static Future<CustomerProfilePayload> fetchCustomerProfile(
+    String phone,
+  ) async {
+    final response = await client.get<Map<String, dynamic>>(
+      '/api/customers/profile',
+      queryParameters: {'phone': phone},
+    );
+    final decoded = response.data ?? const <String, dynamic>{};
+    final rawCustomer = decoded['customer'];
+    final map = rawCustomer is Map<String, dynamic>
+        ? rawCustomer
+        : const <String, dynamic>{};
+    final rawAddrs = map['addresses'];
+    final addresses = rawAddrs is List
+        ? rawAddrs
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList(growable: false)
+        : const <String>[];
+
+    return CustomerProfilePayload(
+      found: decoded['found'] == true,
+      name: (map['name'] ?? '').toString().trim(),
+      phone: (map['phone'] ?? phone).toString().trim(),
+      addresses: addresses,
+    );
+  }
+
+  static Future<void> saveCustomerProfile({
+    required String phone,
+    String? name,
+    List<String>? addresses,
+  }) async {
+    await client.put<Map<String, dynamic>>(
+      '/api/customers/profile',
+      data: {
+        'phone': phone,
+        'name': ?name,
+        'addresses': ?addresses,
+      },
+      options: Options(
+        headers: const {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+      ),
+    );
+  }
+
   static Future<void> submitOrder({
     required String id,
     required String customerName,
     required String customerPhone,
+    String? deliveryAddress,
     required String itemsSummary,
     required double totalAmount,
     required String paymentMethod,
@@ -195,6 +259,8 @@ class ApiService {
           'id': id,
           'customerName': customerName,
           'customerPhone': customerPhone,
+          if (deliveryAddress != null && deliveryAddress.trim().isNotEmpty)
+            'deliveryAddress': deliveryAddress.trim(),
           'itemsSummary': itemsSummary,
           'totalAmount': totalAmount,
           'paymentMethod': paymentMethod,

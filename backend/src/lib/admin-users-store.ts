@@ -2,8 +2,14 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-import { authenticateCredentials, type PanelRole } from "./admin-auth";
-import { getSupabaseServerClient } from "./supabase";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
+
+import {
+  authenticateCredentials,
+  isProductionEnv,
+  type PanelRole,
+} from "./admin-auth";
+import { createSupabaseAuthClient, getSupabaseServerClient } from "./supabase";
 
 export interface PanelUserRecord {
   id: string;
@@ -177,6 +183,62 @@ export async function seedSupabaseAdminUsers(): Promise<{
   return { attempted: true, seeded: true };
 }
 
+function parsePanelRole(value: unknown): PanelRole | null {
+  if (value === "super-admin" || value === "admin") {
+    return value;
+  }
+  return null;
+}
+
+/**
+ * Authorizes a Supabase Auth user strictly from server-controlled app_metadata
+ * or the admin_users table (never user_metadata).
+ */
+async function resolveAuthorizedPanelRole(
+  supabase: SupabaseClient,
+  user: User,
+): Promise<
+  { ok: true; role: PanelRole; email: string } | { ok: false; error: string }
+> {
+  const email = (user.email ?? "").trim().toLowerCase();
+  if (!email) {
+    return { ok: false, error: "Authenticated account has no email address." };
+  }
+
+  // Never trust user_metadata; read role only from app_metadata or admin_users DB table.
+  const appMetaRole = parsePanelRole(user.app_metadata?.role);
+
+  const { data: dbUser, error: dbError } = await supabase
+    .from("admin_users")
+    .select("role, is_active")
+    .ilike("email", email)
+    .maybeSingle();
+
+  if (!dbError && dbUser) {
+    if (dbUser.is_active === false) {
+      return { ok: false, error: "This account is currently disabled." };
+    }
+    const resolvedRole = appMetaRole ?? parsePanelRole(dbUser.role);
+    if (!resolvedRole) {
+      return {
+        ok: false,
+        error: "Your account does not have an Admin or Super Admin role assigned.",
+      };
+    }
+    return { ok: true, role: resolvedRole, email };
+  }
+
+  if (appMetaRole) {
+    return { ok: true, role: appMetaRole, email };
+  }
+
+  return {
+    ok: false,
+    error:
+      "Access denied. Ask a Super Admin to assign an admin role in Supabase app_metadata or admin_users.",
+  };
+}
+
 export async function authenticatePanelUser(
   email: string,
   password: string,
@@ -184,32 +246,57 @@ export async function authenticatePanelUser(
   { ok: true; role: PanelRole; email: string } | { ok: false; error: string }
 > {
   const normalizedEmail = email.trim().toLowerCase();
+  const supabaseAdmin = getSupabaseServerClient();
+  const supabaseAuth = createSupabaseAuthClient();
 
-  // 1. Try Supabase admin_users table when configured
-  const supabase = getSupabaseServerClient();
-  if (supabase) {
-    const { data, error } = await supabase
+  // 1. Primary production path: Supabase Auth (auth.users)
+  if (supabaseAdmin && supabaseAuth) {
+    const { data, error } = await supabaseAuth.auth.signInWithPassword({
+      email: normalizedEmail,
+      password,
+    });
+
+    if (!error && data.user) {
+      return resolveAuthorizedPanelRole(supabaseAdmin, data.user);
+    }
+
+    // In production, do NOT fall back to local JSON or hardcoded .env passwords.
+    if (isProductionEnv()) {
+      return { ok: false, error: "Invalid email or password." };
+    }
+
+    // In non-production only: check admin_users table if not yet migrated to auth.users
+    const { data: tableUser, error: tableErr } = await supabaseAdmin
       .from("admin_users")
-      .select("id, email, password_hash, role, is_active")
+      .select("email, password_hash, role, is_active")
       .ilike("email", normalizedEmail)
       .maybeSingle();
 
-    if (!error && data) {
-      if (data.is_active === false) {
+    if (!tableErr && tableUser) {
+      if (tableUser.is_active === false) {
         return { ok: false, error: "This account is currently disabled." };
       }
-      const role = data.role === "super-admin" ? "super-admin" : "admin";
       if (
-        typeof data.password_hash === "string" &&
-        verifyPasswordHash(password, data.password_hash)
+        typeof tableUser.password_hash === "string" &&
+        verifyPasswordHash(password, tableUser.password_hash)
       ) {
-        return { ok: true, role, email: String(data.email) };
+        const role =
+          tableUser.role === "super-admin" ? "super-admin" : "admin";
+        return { ok: true, role, email: String(tableUser.email) };
       }
-      return { ok: false, error: "Invalid email or password." };
     }
+
+    return { ok: false, error: "Invalid email or password." };
   }
 
-  // 2. Try seeded local admin-users.json
+  if (isProductionEnv()) {
+    return {
+      ok: false,
+      error: "Supabase Auth must be configured in production.",
+    };
+  }
+
+  // 2. Local development fallback when Supabase is not configured
   const localUsers = ensureLocalAdminUsersSeeded();
   const localMatch = localUsers.find(
     (u) => u.email.trim().toLowerCase() === normalizedEmail,
@@ -227,6 +314,87 @@ export async function authenticatePanelUser(
     }
   }
 
-  // 3. Fallback to env credentials (.env.local / defaults)
+  // 3. Local dev env fallback
   return authenticateCredentials(email, password);
+}
+
+export async function completeSupabaseInviteOrRecovery(input: {
+  accessToken?: string;
+  tokenHash?: string;
+  type?: string;
+  password: string;
+}): Promise<
+  { ok: true; role: PanelRole; email: string } | { ok: false; error: string }
+> {
+  const supabaseAdmin = getSupabaseServerClient();
+  const supabaseAuth = createSupabaseAuthClient();
+  if (!supabaseAdmin || !supabaseAuth) {
+    return { ok: false, error: "Supabase Auth is not configured." };
+  }
+
+  if (input.password.length < 8) {
+    return {
+      ok: false,
+      error: "Password must be at least 8 characters long.",
+    };
+  }
+
+  let verifiedUser: User | null = null;
+  if (input.accessToken) {
+    const { data, error } = await supabaseAdmin.auth.getUser(
+      input.accessToken,
+    );
+    if (error || !data.user) {
+      return {
+        ok: false,
+        error: "Invite or recovery link is invalid or expired.",
+      };
+    }
+    verifiedUser = data.user;
+  } else if (input.tokenHash) {
+    const otpType =
+      input.type === "recovery" || input.type === "magiclink"
+        ? input.type
+        : "invite";
+    const { data, error } = await supabaseAuth.auth.verifyOtp({
+      token_hash: input.tokenHash,
+      type: otpType,
+    });
+    if (error || !data.user) {
+      return {
+        ok: false,
+        error: "Invite or recovery token is invalid or expired.",
+      };
+    }
+    verifiedUser = data.user;
+  } else {
+    return {
+      ok: false,
+      error: "Missing Supabase invite or recovery token.",
+    };
+  }
+
+  const roleCheck = await resolveAuthorizedPanelRole(
+    supabaseAdmin,
+    verifiedUser,
+  );
+  if (!roleCheck.ok) {
+    return roleCheck;
+  }
+
+  const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(
+    verifiedUser.id,
+    {
+      password: input.password,
+      email_confirm: true,
+    },
+  );
+  if (updateError) {
+    return {
+      ok: false,
+      error: updateError.message || "Unable to set account password.",
+    };
+  }
+
+  return roleCheck;
 }

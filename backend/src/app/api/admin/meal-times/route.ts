@@ -1,5 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 
+import { requirePanelSession } from "@/lib/admin-auth";
 import {
   createMealTime,
   deleteMealTime,
@@ -10,8 +11,11 @@ import {
 } from "@/lib/admin-store";
 import { buildMealAvailabilityView, getIstClock } from "@/lib/meal-service";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   await connection();
+  const auth = await requirePanelSession(request, ["super-admin", "admin"]);
+  if (auth.response) return auth.response;
+
   const [mealTimes, foods] = await Promise.all([listMealTimes(), listFoods()]);
   const istClock = getIstClock();
 
@@ -28,6 +32,8 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   await connection();
+  const auth = await requirePanelSession(request, ["super-admin", "admin"]);
+  if (auth.response) return auth.response;
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const name = typeof body.name === "string" ? body.name : "";
@@ -75,6 +81,8 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   await connection();
+  const auth = await requirePanelSession(request, ["super-admin", "admin"]);
+  if (auth.response) return auth.response;
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const id = typeof body.id === "string" ? body.id.trim() : "";
@@ -129,6 +137,8 @@ export const PUT = PATCH;
 
 export async function DELETE(request: NextRequest) {
   await connection();
+  const auth = await requirePanelSession(request, ["super-admin", "admin"]);
+  if (auth.response) return auth.response;
   const id = request.nextUrl.searchParams.get("id") ?? "";
   if (!id) {
     return NextResponse.json(

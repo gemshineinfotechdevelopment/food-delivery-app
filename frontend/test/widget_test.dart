@@ -156,6 +156,17 @@ void main() {
     expect(find.text('Checkout'), findsOneWidget);
     expect(find.text('Cash on Delivery'), findsOneWidget);
 
+    // First-time user enters Name & Delivery Address on Checkout
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Customer Name'),
+      'Priya Nair',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Delivery Address *'),
+      '12 MG Road, Indiranagar, Bengaluru',
+    );
+    await tester.pump();
+
     // Place Order -> navigates to Order Tracking
     await tester.tap(find.textContaining('Place Order'));
     await tester.pumpAndSettle();
@@ -164,15 +175,16 @@ void main() {
     expect(find.text('Order Placed'), findsOneWidget);
     expect(find.text('Out for Delivery'), findsOneWidget);
 
-    // Back to Home -> open History tab and verify newly placed order appears
+    // Back to Home -> verify stored name & address in Home header + Profile
     await tester.tap(find.text('Back to Home'));
     await tester.pumpAndSettle();
     expect(find.text('SpiceCraft Kitchen'), findsOneWidget);
+    expect(find.textContaining('12 MG Road'), findsOneWidget);
 
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('Order History'), findsOneWidget);
-    expect(find.text('Order #SC-10433'), findsOneWidget);
+    expect(find.text('Order #SC-10430'), findsOneWidget);
     expect(find.text('1x Veg Biryani'), findsWidgets);
   });
 
@@ -215,11 +227,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Aarav Sharma'), findsOneWidget);
+    expect(find.text('SpiceCraft Customer'), findsOneWidget);
     expect(find.text('+91 91234 56789'), findsOneWidget);
     await tester.tap(find.text('My Orders'));
     await tester.pumpAndSettle();
-    expect(find.text('Order #SC-10428'), findsOneWidget);
+    expect(find.text('Order History'), findsOneWidget);
 
     // Back to Home -> open Profile sheet again -> Logout -> returns to LoginScreen
     await tester.pageBack();

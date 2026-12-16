@@ -78,7 +78,10 @@ async function main() {
   const rawLocalEnv = loadEnvFile(ENV_LOCAL_PATH, true);
   const targetEnvPath = fs.existsSync(ENV_PATH) ? ENV_PATH : ENV_LOCAL_PATH;
   const targetRaw = fs.existsSync(ENV_PATH) ? rawEnv : rawLocalEnv;
-  const envUpdated = ensureAuthEnvKeys(targetEnvPath, targetRaw);
+  const isProd =
+    process.env.NODE_ENV === "production" ||
+    process.env.APP_ENV?.trim().toLowerCase() === "production";
+  const envUpdated = !isProd && ensureAuthEnvKeys(targetEnvPath, targetRaw);
 
   const now = new Date().toISOString();
   const seededUsers = [
@@ -180,6 +183,77 @@ async function main() {
       );
     } else {
       console.log("Supabase admin_users table seeded successfully.");
+    }
+
+    // 3. Provision accounts in Supabase Auth (auth.users) with app_metadata.role
+    const { data: listData, error: listErr } = await supabase.auth.admin.listUsers({
+      page: 1,
+      perPage: 200,
+    });
+    if (listErr) {
+      console.warn("Supabase Auth listUsers failed:", listErr.message);
+    } else {
+      const existingByEmail = new Map(
+        (listData?.users ?? [])
+          .filter((u) => u.email)
+          .map((u) => [u.email.trim().toLowerCase(), u]),
+      );
+
+      for (const account of [
+        {
+          email: seededUsers[0].email,
+          password:
+            process.env.SUPER_ADMIN_PASSWORD?.trim() || "SuperAdmin@123",
+          name: seededUsers[0].name,
+          role: "super-admin",
+        },
+        {
+          email: seededUsers[1].email,
+          password: process.env.ADMIN_PASSWORD?.trim() || "Admin@123",
+          name: seededUsers[1].name,
+          role: "admin",
+        },
+      ]) {
+        const existing = existingByEmail.get(account.email);
+        if (existing) {
+          const { error: updErr } = await supabase.auth.admin.updateUserById(
+            existing.id,
+            {
+              password: account.password,
+              email_confirm: true,
+              app_metadata: {
+                ...(existing.app_metadata ?? {}),
+                role: account.role,
+              },
+              user_metadata: {
+                ...(existing.user_metadata ?? {}),
+                name: account.name,
+              },
+            },
+          );
+          if (updErr) {
+            console.warn(
+              `Supabase Auth update failed for ${account.email}:`,
+              updErr.message,
+            );
+          }
+        } else {
+          const { error: createErr } = await supabase.auth.admin.createUser({
+            email: account.email,
+            password: account.password,
+            email_confirm: true,
+            app_metadata: { role: account.role },
+            user_metadata: { name: account.name },
+          });
+          if (createErr) {
+            console.warn(
+              `Supabase Auth createUser failed for ${account.email}:`,
+              createErr.message,
+            );
+          }
+        }
+      }
+      console.log("Supabase Auth users provisioned (super-admin & admin).");
     }
   } else {
     console.log(

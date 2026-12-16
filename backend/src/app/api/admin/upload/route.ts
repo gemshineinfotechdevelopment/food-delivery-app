@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { requirePanelSession } from "@/lib/admin-auth";
 import {
   deleteStoredProductImage,
   ImageValidationError,
@@ -7,6 +8,8 @@ import {
 } from "@/lib/image-storage";
 
 export async function POST(request: NextRequest) {
+  const auth = await requirePanelSession(request, ["super-admin", "admin"]);
+  if (auth.response) return auth.response;
   try {
     const formData = await request.formData();
     const fileEntry = formData.get("file");
@@ -45,6 +48,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const auth = await requirePanelSession(request, ["super-admin", "admin"]);
+  if (auth.response) return auth.response;
   try {
     let url = request.nextUrl.searchParams.get("url") ?? "";
     if (!url) {

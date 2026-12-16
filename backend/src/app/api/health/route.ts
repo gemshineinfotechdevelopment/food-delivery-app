@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 
+import { isProductionEnv } from "@/lib/admin-auth";
 import { getDatabaseHealth } from "@/lib/admin-store";
 
 export async function GET() {
@@ -12,7 +13,7 @@ export async function GET() {
     database: db.provider,
     supabaseConfigured: db.supabaseConfigured,
     tablesReady: db.tablesReady,
-    ...(db.hint ? { hint: db.hint } : {}),
+    ...(!isProductionEnv() && db.hint ? { hint: db.hint } : {}),
     timestamp: new Date().toISOString(),
   });
 }

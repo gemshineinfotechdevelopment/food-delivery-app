@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import {
-  createSessionToken,
-  PANEL_SESSION_COOKIE,
-} from "@/lib/admin-auth";
+import { createAuthenticatedSessionResponse } from "@/lib/admin-auth";
 import { authenticatePanelUser } from "@/lib/admin-users-store";
 
 export async function POST(request: NextRequest) {
@@ -24,27 +21,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: check.error }, { status: 401 });
     }
 
-    const token = await createSessionToken(check.role, check.email);
-    const response = NextResponse.json({
-      authenticated: true,
+    return await createAuthenticatedSessionResponse(request, {
       role: check.role,
       email: check.email,
-      redirectTo: check.role === "super-admin" ? "/" : "/admin",
     });
-
-    response.cookies.set(PANEL_SESSION_COOKIE, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
-    });
-
-    return response;
-  } catch {
+  } catch (error) {
+    const message =
+      error instanceof Error &&
+      error.message.includes("ADMIN_AUTH_SECRET")
+        ? error.message
+        : "Invalid login payload.";
     return NextResponse.json(
-      { error: "Invalid login payload." },
-      { status: 400 },
+      { error: message },
+      { status: message.includes("ADMIN_AUTH_SECRET") ? 500 : 400 },
     );
   }
 }

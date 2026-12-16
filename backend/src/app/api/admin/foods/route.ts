@@ -1,6 +1,6 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 
-import { getRequestPanelSession } from "@/lib/admin-auth";
+import { requirePanelSession } from "@/lib/admin-auth";
 import {
   createFood,
   deleteFood,
@@ -15,6 +15,8 @@ import { deleteStoredProductImage, isDataUrl } from "@/lib/image-storage";
 
 export async function GET(request: NextRequest) {
   await connection();
+  const auth = await requirePanelSession(request, ["super-admin", "admin"]);
+  if (auth.response) return auth.response;
   const params = request.nextUrl.searchParams;
   const rawFoodType = params.get("food_type") ?? params.get("foodType") ?? "";
   const categoryId = params.get("category_id") ?? params.get("categoryId") ?? "";
@@ -48,6 +50,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await requirePanelSession(request, ["super-admin", "admin"]);
+  if (auth.response) return auth.response;
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -167,16 +171,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const session = await getRequestPanelSession(request, [
-    "super-admin",
-    "admin",
-  ]);
-  if (!session) {
-    return NextResponse.json(
-      { error: "Authentication required to update products." },
-      { status: 401 },
-    );
-  }
+  const auth = await requirePanelSession(request, ["super-admin", "admin"]);
+  if (auth.response) return auth.response;
+  const { session } = auth;
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const id = typeof body.id === "string" ? body.id.trim() : "";
@@ -359,13 +356,8 @@ export async function PATCH(request: NextRequest) {
 export const PUT = PATCH;
 
 export async function DELETE(request: NextRequest) {
-  const session = await getRequestPanelSession(request, ["super-admin"]);
-  if (!session) {
-    return NextResponse.json(
-      { error: "Only Super Admin can delete products." },
-      { status: 403 },
-    );
-  }
+  const auth = await requirePanelSession(request, ["super-admin"]);
+  if (auth.response) return auth.response;
   const id = request.nextUrl.searchParams.get("id") ?? "";
   if (!id) {
     return NextResponse.json(

@@ -25,6 +25,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
   late TextEditingController _phoneController;
+  late TextEditingController _addressLabelController;
+  late TextEditingController _addressLineController;
+  late TextEditingController _landmarkController;
   String _paymentMethod = 'Cash on Delivery';
   bool _submitting = false;
 
@@ -34,12 +37,32 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final cart = context.read<CartProvider>();
     _nameController = TextEditingController(text: cart.customerName);
     _phoneController = TextEditingController(text: cart.customerPhone);
+    _addressLabelController = TextEditingController(text: 'Home');
+    _addressLineController = TextEditingController();
+    _landmarkController = TextEditingController();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final cart = context.watch<CartProvider>();
+    if (_nameController.text.trim().isEmpty &&
+        cart.customerName.trim().isNotEmpty) {
+      _nameController.text = cart.customerName.trim();
+    }
+    if (_phoneController.text.trim().isEmpty &&
+        cart.customerPhone.trim().isNotEmpty) {
+      _phoneController.text = cart.customerPhone.trim();
+    }
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
+    _addressLabelController.dispose();
+    _addressLineController.dispose();
+    _landmarkController.dispose();
     super.dispose();
   }
 
@@ -125,11 +148,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       }
     }
 
+    final enteredName = _nameController.text.trim();
+    final enteredPhone = _phoneController.text.trim();
+    late final String deliveryAddress;
+
+    if (!cart.hasSavedAddress) {
+      final rawAddress = _addressLineController.text.trim();
+      final rawLandmark = _landmarkController.text.trim();
+      final rawLabel = _addressLabelController.text.trim();
+      final newAddress = AddressModel(
+        id: 'addr_${DateTime.now().millisecondsSinceEpoch}',
+        label: rawLabel.isEmpty ? 'Home' : rawLabel,
+        fullAddress: rawAddress,
+        landmark: rawLandmark,
+        isDefault: true,
+      );
+      cart.addOrUpdateAddress(newAddress);
+      deliveryAddress = newAddress.fullAddress;
+    } else {
+      deliveryAddress = cart.selectedAddressOrNull!.fullAddress;
+    }
+
+    cart.updateProfile(name: enteredName, phone: enteredPhone);
+
     setState(() => _submitting = true);
     final result = await cart.submitOrderWithValidation(
-      customerName: _nameController.text.trim(),
-      customerPhone: _phoneController.text.trim(),
-      deliveryAddress: cart.selectedAddress.fullAddress,
+      customerName: enteredName,
+      customerPhone: enteredPhone,
+      deliveryAddress: deliveryAddress,
       paymentMethod: _paymentMethod,
     );
     if (!mounted) return;
@@ -246,26 +292,67 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             style: AppTextStyles.h3,
                           ),
                         ),
-                        TextButton.icon(
-                          onPressed: () => _openAddressEditor(cart),
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('Add New'),
-                        ),
+                        if (cart.hasSavedAddress)
+                          TextButton.icon(
+                            onPressed: () => _openAddressEditor(cart),
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: const Text('Add New'),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    ...cart.addresses.map(
-                      (address) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: AddressCard(
-                          address: address,
-                          isSelected: cart.selectedAddress.id == address.id,
-                          onSelect: () => cart.selectAddress(address.id),
-                          onEdit: () =>
-                              _openAddressEditor(cart, existing: address),
+                    if (!cart.hasSavedAddress)
+                      SurfaceCard(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            TextFormField(
+                              controller: _addressLabelController,
+                              decoration: const InputDecoration(
+                                labelText: 'Address Label (e.g. Home, Work)',
+                                prefixIcon: Icon(Icons.bookmark_border_rounded),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _addressLineController,
+                              maxLines: 2,
+                              decoration: const InputDecoration(
+                                labelText: 'Delivery Address *',
+                                hintText:
+                                    'House/Flat No, Street, Area, City',
+                                prefixIcon: Icon(Icons.location_on_outlined),
+                              ),
+                              validator: (value) =>
+                                  value == null || value.trim().isEmpty
+                                      ? 'Please enter your delivery address'
+                                      : null,
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _landmarkController,
+                              decoration: const InputDecoration(
+                                labelText: 'Landmark (Optional)',
+                                prefixIcon: Icon(Icons.near_me_outlined),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      ...cart.addresses.map(
+                        (address) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: AddressCard(
+                            address: address,
+                            isSelected: cart.selectedAddressOrNull?.id == address.id,
+                            onSelect: () => cart.selectAddress(address.id),
+                            onEdit: () =>
+                                _openAddressEditor(cart, existing: address),
+                          ),
                         ),
                       ),
-                    ),
                     const SizedBox(height: 14),
                     const Text('Payment Method', style: AppTextStyles.h3),
                     const SizedBox(height: 10),
