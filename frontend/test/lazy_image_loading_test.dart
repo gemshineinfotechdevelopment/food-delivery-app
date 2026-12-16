@@ -29,10 +29,14 @@ void main() {
       await tester.pumpWidget(const FoodDeliveryApp(enforceMealTime: false));
       await tester.pumpAndSettle();
 
-      // Log in with 10-digit mobile number to reach HomeScreen.
+      // Log in with 10-digit mobile number + demo OTP to reach HomeScreen.
       await tester.enterText(find.byType(TextFormField), '9876543210');
       await tester.pump();
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Send OTP'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('otp_code_field')), '123456');
+      await tester.pump();
+      await tester.tap(find.text('Verify OTP'));
       await tester.pumpAndSettle();
 
       // Top-of-page visible image loads immediately.

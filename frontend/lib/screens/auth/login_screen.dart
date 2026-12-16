@@ -1,12 +1,13 @@
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
-import '../../data/dummy_food_data.dart';
-import '../../providers/cart_provider.dart';
+import '../../services/auth_service.dart';
+import '../../widgets/auth/auth_brand_header.dart';
 import '../../widgets/common/custom_app_button.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -21,6 +22,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _phoneController = TextEditingController();
   final FocusNode _phoneFocusNode = FocusNode();
   bool _hasSubmitted = false;
+  bool _isSendingOtp = false;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -38,7 +41,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _onPhoneChanged() {
-    setState(() {});
+    setState(() {
+      if (_errorMessage != null) _errorMessage = null;
+    });
   }
 
   int get _digitCount => _phoneController.text.length;
@@ -46,6 +51,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool get _isComplete => _digitCount == 10;
 
   void _submit() {
+    if (_isSendingOtp) return;
     if (!_hasSubmitted) {
       setState(() => _hasSubmitted = true);
     }
@@ -55,11 +61,36 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     FocusScope.of(context).unfocus();
-    context.read<CartProvider>().loginWithPhone(_phoneController.text);
+    setState(() {
+      _isSendingOtp = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final authService = context.read<AuthService>();
+      final challenge = authService.sendDemoOtp(_phoneController.text);
+      if (!mounted) return;
+      setState(() => _isSendingOtp = false);
+      context.push('/otp', extra: challenge);
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isSendingOtp = false;
+        _errorMessage = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isSendingOtp = false;
+        _errorMessage = 'Unable to send OTP. Please try again.';
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final authService = context.read<AuthService>();
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -74,74 +105,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Brand Hero
-                  Container(
-                    width: 68,
-                    height: 68,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppColors.primary, Color(0xFFFF5E3A)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.28),
-                          blurRadius: 18,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.restaurant_menu_rounded,
-                      color: Colors.white,
-                      size: 34,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    RestaurantProfile.name,
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.h1,
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    RestaurantProfile.tagline,
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.bodyMuted,
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.secondary,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.star_rounded,
-                          color: AppColors.starGold,
-                          size: 16,
-                        ),
-                        SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            '${RestaurantProfile.rating} • Delivered in ${RestaurantProfile.deliveryTime}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.caption,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  const AuthBrandHeader(),
                   const SizedBox(height: 24),
 
                   // Login Card
@@ -174,7 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 6),
                           const Text(
-                            'Enter your 10-digit mobile number to access the menu and place orders.',
+                            'Enter your 10-digit mobile number to receive a 6-digit demo OTP.',
                             style: AppTextStyles.bodyMuted,
                           ),
                           const SizedBox(height: 20),
@@ -215,6 +179,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 8),
                           TextFormField(
+                            key: const Key('login_phone_field'),
                             controller: _phoneController,
                             focusNode: _phoneFocusNode,
                             keyboardType: TextInputType.number,
@@ -260,7 +225,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      '+91',
+                                      AuthService.defaultCountryCode,
                                       style: TextStyle(
                                         fontSize: 14.5,
                                         fontWeight: FontWeight.w800,
@@ -303,18 +268,38 @@ class _LoginScreenState extends State<LoginScreen> {
                                 vertical: 15,
                               ),
                             ),
-                            validator: (value) {
-                              final digits = value?.trim() ?? '';
-                              if (digits.length != 10) {
-                                return 'Please enter a valid 10-digit mobile number';
-                              }
-                              return null;
-                            },
+                            validator: authService.validateMobile,
                           ),
+                          if (_errorMessage != null) ...[
+                            const SizedBox(height: 10),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFF1F2),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFFFECDD3),
+                                ),
+                              ),
+                              child: Text(
+                                _errorMessage!,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.nonVegRed,
+                                ),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 18),
                           CustomAppButton(
-                            label: 'Continue',
-                            icon: Icons.arrow_forward_rounded,
+                            label: 'Send OTP',
+                            icon: Icons.sms_outlined,
+                            isLoading: _isSendingOtp,
                             onPressed: _submit,
                           ),
                           const SizedBox(height: 14),
@@ -341,7 +326,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 SizedBox(width: 6),
                                 Flexible(
                                   child: Text(
-                                    'Quick mobile-only access • No password required',
+                                    'Development Demo OTP • No SMS charges',
                                     style: AppTextStyles.caption,
                                   ),
                                 ),

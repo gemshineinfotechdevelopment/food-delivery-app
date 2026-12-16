@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/dummy_food_data.dart';
 import '../models/address_model.dart';
+import '../models/auth_user_model.dart';
 import '../models/cart_item_model.dart';
 import '../models/food_model.dart';
 import '../models/order_model.dart';
@@ -269,11 +270,21 @@ class CartProvider extends ChangeNotifier {
     _syncCustomerProfileToBackend();
   }
 
-  /// Logs the user in with a validated 10-digit mobile number and restores DB profile if returning.
-  bool loginWithPhone(String rawPhone) {
+  /// Logs the user in with a verified 10-digit mobile number, resets stale state for a new user, and restores DB profile if returning.
+  bool loginWithPhone(
+    String rawPhone, {
+    CustomerUserModel? verifiedUser,
+  }) {
     final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
-    if (digits.length != 10) return false;
-    final formattedPhone = '+91 ${digits.substring(0, 5)} ${digits.substring(5)}';
+    final normalizedDigits =
+        digits.length == 12 && digits.startsWith('91')
+            ? digits.substring(2)
+            : digits;
+    if (normalizedDigits.length != 10) return false;
+
+    final formattedPhone = verifiedUser != null && verifiedUser.phone.isNotEmpty
+        ? verifiedUser.phone
+        : '+91 ${normalizedDigits.substring(0, 5)} ${normalizedDigits.substring(5)}';
     final isDifferentUser = _customerPhone != formattedPhone;
     _customerPhone = formattedPhone;
     if (isDifferentUser) {
@@ -282,6 +293,14 @@ class CartProvider extends ChangeNotifier {
       _addresses.clear();
       _orders.clear();
       _selectedAddressId = '';
+    }
+    if (verifiedUser != null) {
+      if (verifiedUser.name.trim().isNotEmpty) {
+        _customerName = verifiedUser.name.trim();
+      }
+      if (verifiedUser.email.trim().isNotEmpty) {
+        _customerEmail = verifiedUser.email.trim();
+      }
     }
     _isLoggedIn = true;
     _persistAndNotify();

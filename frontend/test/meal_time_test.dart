@@ -102,7 +102,11 @@ void main() {
 
     await tester.enterText(find.byType(TextFormField), '9876543210');
     await tester.pump();
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Send OTP'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('otp_code_field')), '123456');
+    await tester.pump();
+    await tester.tap(find.text('Verify OTP'));
     await tester.pumpAndSettle();
 
     // Top "Now Serving" banner and Menu Schedules are not shown on Home

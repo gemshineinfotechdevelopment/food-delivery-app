@@ -28,10 +28,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Sign in with mobile'), findsOneWidget);
 
-      // Log in with 10-digit mobile number
+      // Log in with 10-digit mobile number + Demo OTP 123456
       await tester.enterText(find.byType(TextFormField), '9876543210');
       await tester.pump();
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Send OTP'));
+      await tester.pumpAndSettle();
+      expect(find.text('Demo OTP is 123456'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('otp_code_field')), '123456');
+      await tester.pump();
+      await tester.tap(find.text('Verify OTP'));
       await tester.pumpAndSettle();
       expect(find.text('Food Categories'), findsOneWidget);
 

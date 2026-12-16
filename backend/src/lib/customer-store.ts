@@ -737,3 +737,168 @@ export async function syncCustomerFromOrder(input: {
 
   await saveProfileRecord(record);
 }
+
+/**
+ * Checks whether a customer exists by normalized 10-digit phone_key in
+ * Supabase PostgreSQL (or local fallback). Logs into the existing account or
+ * creates a single new account without duplicates.
+ */
+export async function authenticateOrCreateCustomerByPhone(rawPhone: string): Promise<{
+  customer?: CustomerProfileRecord;
+  isNewUser?: boolean;
+  error?: string;
+  status?: number;
+}> {
+  const rawDigits = rawPhone.replace(/\D+/g, "");
+  const phoneKey =
+    rawDigits.length === 12 && rawDigits.startsWith("91")
+      ? rawDigits.slice(2)
+      : rawDigits.length === 10
+        ? rawDigits
+        : "";
+
+  if (!/^\d{10}$/.test(phoneKey) || phoneKey === "0000000000") {
+    return {
+      error: "Please enter a valid 10-digit mobile number.",
+      status: 400,
+    };
+  }
+
+  const formattedPhone = `+91 ${phoneKey.slice(0, 5)} ${phoneKey.slice(5)}`;
+  const now = new Date().toISOString();
+  const supabase = getSupabaseServerClient();
+
+  let existing: CustomerProfileRecord | undefined;
+
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("customers")
+      .select("*")
+      .eq("phone_key", phoneKey)
+      .maybeSingle();
+
+    if (error) {
+      return {
+        error: `Database error while looking up user: ${error.message}`,
+        status: 500,
+      };
+    }
+
+    if (data) {
+      existing = {
+        id: String(data.id ?? customerIdFromPhoneKey(phoneKey)),
+        phoneKey: String(data.phone_key ?? phoneKey),
+        name: String(data.name ?? "").trim(),
+        phone: String(data.phone ?? formattedPhone).trim(),
+        email: String(data.email ?? "").trim(),
+        addresses: Array.isArray(data.addresses)
+          ? cleanAddresses(data.addresses)
+          : [],
+        accountStatus:
+          data.account_status === "blocked" ? "blocked" : "active",
+        createdAt: String(data.created_at ?? now),
+        updatedAt: String(data.updated_at ?? now),
+      };
+    }
+  }
+
+  if (!existing) {
+    const local = readLocalCustomerStore();
+    existing = Object.values(local.profiles).find(
+      (profile) => profile.phoneKey === phoneKey,
+    );
+  }
+
+  if (existing) {
+    if (existing.accountStatus === "blocked") {
+      return {
+        error: "This account is blocked. Please contact support.",
+        status: 403,
+      };
+    }
+
+    const updatedRecord: CustomerProfileRecord = {
+      ...existing,
+      phone: existing.phone || formattedPhone,
+      updatedAt: now,
+    };
+
+    const local = readLocalCustomerStore();
+    local.profiles[updatedRecord.id] = updatedRecord;
+    writeLocalCustomerStore(local);
+
+    if (supabase) {
+      const { error: updateErr } = await supabase
+        .from("customers")
+        .update({ updated_at: now })
+        .eq("id", updatedRecord.id);
+      if (updateErr) {
+        return {
+          error: `Database error while updating login timestamp: ${updateErr.message}`,
+          status: 500,
+        };
+      }
+    }
+
+    return { customer: updatedRecord, isNewUser: false };
+  }
+
+  // New user: check if past orders exist for this mobile number to prefill name
+  const existingOrders = await listOrders();
+  const matchedOrder = existingOrders.find(
+    (order) => normalizePhoneKey(order.customerPhone) === phoneKey,
+  );
+
+  const newRecord: CustomerProfileRecord = {
+    id: customerIdFromPhoneKey(phoneKey),
+    phoneKey,
+    name: matchedOrder?.customerName?.trim() || `Customer ${phoneKey.slice(-4)}`,
+    phone: formattedPhone,
+    email: "",
+    addresses: [],
+    accountStatus: "active",
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const local = readLocalCustomerStore();
+  local.profiles[newRecord.id] = newRecord;
+  writeLocalCustomerStore(local);
+
+  if (supabase) {
+    const { data: upserted, error: upsertErr } = await supabase
+      .from("customers")
+      .upsert(
+        {
+          id: newRecord.id,
+          phone_key: newRecord.phoneKey,
+          name: newRecord.name,
+          phone: newRecord.phone,
+          email: newRecord.email,
+          addresses: newRecord.addresses,
+          account_status: newRecord.accountStatus,
+          created_at: newRecord.createdAt,
+          updated_at: newRecord.updatedAt,
+        },
+        { onConflict: "phone_key" },
+      )
+      .select("*")
+      .maybeSingle();
+
+    if (upsertErr) {
+      return {
+        error: `Database error while creating user account: ${upsertErr.message}`,
+        status: 500,
+      };
+    }
+
+    if (upserted) {
+      newRecord.id = String(upserted.id ?? newRecord.id);
+      newRecord.name = String(upserted.name ?? newRecord.name);
+      newRecord.phone = String(upserted.phone ?? newRecord.phone);
+      newRecord.email = String(upserted.email ?? newRecord.email);
+    }
+  }
+
+  return { customer: newRecord, isNewUser: true };
+}
