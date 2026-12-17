@@ -26,14 +26,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Sign in with mobile'), findsOneWidget);
+      expect(find.text('Sign in to order your favourites'), findsOneWidget);
 
       // Log in with 10-digit mobile number + Demo OTP 123456
       await tester.enterText(find.byType(TextFormField), '9876543210');
       await tester.pump();
-      await tester.tap(find.text('Send OTP'));
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      expect(find.text('Demo OTP is 123456'), findsOneWidget);
+      expect(find.text('Enter the 6-digit OTP sent to your mobile'), findsOneWidget);
       await tester.enterText(find.byKey(const Key('otp_code_field')), '123456');
       await tester.pump();
       await tester.tap(find.text('Verify OTP'));
@@ -70,7 +70,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // User stays logged in on Home (does NOT redirect to login) and FloatingCartBar persists
-      expect(find.text('Sign in with mobile'), findsNothing);
+      expect(find.text('Sign in to order your favourites'), findsNothing);
       expect(find.text('Food Categories'), findsOneWidget);
       expect(find.text('View Cart'), findsOneWidget);
 
@@ -90,7 +90,7 @@ void main() {
       store.remove('sc_app_cache_v1');
       await tester.pumpWidget(FoodDeliveryApp(key: UniqueKey(), sessionStore: store));
       await tester.pumpAndSettle();
-      expect(find.text('Sign in with mobile'), findsNothing);
+      expect(find.text('Sign in to order your favourites'), findsNothing);
       expect(find.text('Food Categories'), findsOneWidget);
 
       // 4. Explicit logout clears cookies & cache, so reload returns to LoginScreen
@@ -100,14 +100,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Logout').last);
       await tester.pumpAndSettle();
-      expect(find.text('Sign in with mobile'), findsOneWidget);
+      expect(find.text('Sign in to order your favourites'), findsOneWidget);
       expect(store.readCookie('sc_session'), isNull);
       expect(store.readCookie('sc_phone'), isNull);
       expect(store.read('sc_app_cache_v1'), isNull);
 
       await tester.pumpWidget(FoodDeliveryApp(key: UniqueKey(), sessionStore: store));
       await tester.pumpAndSettle();
-      expect(find.text('Sign in with mobile'), findsOneWidget);
+      expect(find.text('Sign in to order your favourites'), findsOneWidget);
     },
   );
 }

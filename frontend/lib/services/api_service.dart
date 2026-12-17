@@ -60,9 +60,29 @@ class CustomerProfilePayload {
 }
 
 class AuthRejectedException implements Exception {
-  const AuthRejectedException(this.message);
+  const AuthRejectedException(
+    this.message, {
+    this.attemptCount = 0,
+    this.remainingAttemptsBeforeLock = 4,
+    this.locked = false,
+    this.lockedUntil,
+    this.lockRemainingSeconds = 0,
+    this.resendAvailableAt,
+    this.resendCooldownSeconds = 0,
+    this.expired = false,
+    this.serverTime,
+  });
 
   final String message;
+  final int attemptCount;
+  final int remainingAttemptsBeforeLock;
+  final bool locked;
+  final DateTime? lockedUntil;
+  final int lockRemainingSeconds;
+  final DateTime? resendAvailableAt;
+  final int resendCooldownSeconds;
+  final bool expired;
+  final DateTime? serverTime;
 
   @override
   String toString() => message;
@@ -327,12 +347,112 @@ class ApiService {
         isNewUser: decoded['isNewUser'] == true,
       );
     } on DioException catch (e) {
-      final status = e.response?.statusCode;
-      final data = e.response?.data;
-      if (status != null && data is Map && data['error'] != null) {
-        throw AuthRejectedException(data['error'].toString());
-      }
+      throwIfRejected(e);
       rethrow;
+    }
+  }
+
+  /// Queries current OTP attempt count & lockout status from server time.
+  static Future<Map<String, dynamic>> fetchOtpStatus(String rawPhone) async {
+    try {
+      final response = await client.get<Map<String, dynamic>>(
+        '/api/auth/send-otp',
+        queryParameters: {'phone': rawPhone},
+      );
+      return response.data ?? const <String, dynamic>{};
+    } on DioException catch (e) {
+      throwIfRejected(e);
+      rethrow;
+    }
+  }
+
+  /// Requests or resends an OTP on the backend (rate-limited, preserves lockout state).
+  static Future<Map<String, dynamic>> sendServerOtp(
+    String rawPhone, {
+    bool resend = false,
+  }) async {
+    try {
+      final response = await client.post<Map<String, dynamic>>(
+        '/api/auth/send-otp',
+        data: {'phone': rawPhone, 'resend': resend},
+        options: Options(
+          headers: const {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+        ),
+      );
+      return response.data ?? const <String, dynamic>{};
+    } on DioException catch (e) {
+      throwIfRejected(e);
+      rethrow;
+    }
+  }
+
+  /// Validates the 6-digit OTP on the backend and enforces attempt limits & lockouts.
+  static Future<CustomerUserModel> verifyServerOtp({
+    required String phone,
+    required String otp,
+  }) async {
+    try {
+      final response = await client.post<Map<String, dynamic>>(
+        '/api/auth/verify-otp',
+        data: {'phone': phone, 'otp': otp},
+        options: Options(
+          headers: const {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+        ),
+      );
+
+      final decoded = response.data ?? const <String, dynamic>{};
+      final rawUser = decoded['user'];
+      if (rawUser is! Map) {
+        throw const AuthRejectedException(
+          'Unexpected response while verifying OTP. Please try again.',
+        );
+      }
+
+      return CustomerUserModel.fromJson(
+        Map<String, dynamic>.from(rawUser),
+        isNewUser: decoded['isNewUser'] == true,
+      );
+    } on DioException catch (e) {
+      throwIfRejected(e);
+      rethrow;
+    }
+  }
+
+  static void throwIfRejected(DioException e) {
+    final status = e.response?.statusCode;
+    final data = e.response?.data;
+    if (status != null && data is Map) {
+      final message = (data['error'] ?? data['message'])?.toString();
+      if (message != null && message.isNotEmpty) {
+        final rawLockedUntil = data['lockedUntil']?.toString();
+        final rawResendAvailableAt = data['resendAvailableAt']?.toString();
+        final rawServerTime = data['serverTime']?.toString();
+        throw AuthRejectedException(
+          message,
+          attemptCount: (data['attemptCount'] as num?)?.toInt() ?? 0,
+          remainingAttemptsBeforeLock:
+              (data['remainingAttemptsBeforeLock'] as num?)?.toInt() ?? 4,
+          locked: data['locked'] == true,
+          lockedUntil:
+              rawLockedUntil != null ? DateTime.tryParse(rawLockedUntil) : null,
+          lockRemainingSeconds:
+              (data['lockRemainingSeconds'] as num?)?.toInt() ?? 0,
+          resendAvailableAt: rawResendAvailableAt != null
+              ? DateTime.tryParse(rawResendAvailableAt)
+              : null,
+          resendCooldownSeconds:
+              (data['resendCooldownSeconds'] as num?)?.toInt() ?? 0,
+          expired: data['expired'] == true,
+          serverTime:
+              rawServerTime != null ? DateTime.tryParse(rawServerTime) : null,
+        );
+      }
     }
   }
 }

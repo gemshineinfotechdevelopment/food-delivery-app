@@ -18,7 +18,17 @@ class _DynamicAvailabilityAdapter implements HttpClientAdapter {
     Stream<List<int>>? requestStream,
     Future<void>? cancelFuture,
   ) async {
-    if (options.path.contains('/api/auth/customer-login')) {
+    if (options.path.contains('/api/auth/send-otp')) {
+      return ResponseBody.fromString(
+        '{"sent":true,"phoneKey":"9876543210","formattedPhone":"+91 98765 43210","demoOtp":"123456","attemptCount":0,"remainingAttemptsBeforeLock":4,"locked":false,"lockRemainingSeconds":0}',
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
+    if (options.path.contains('/api/auth/verify-otp') ||
+        options.path.contains('/api/auth/customer-login')) {
       return ResponseBody.fromString(
         '{"authenticated":true,"isNewUser":false,"user":{"id":"CUST-9876543210","phoneKey":"9876543210","phone":"+91 98765 43210","name":"Guest 3210","email":""}}',
         200,
@@ -205,7 +215,7 @@ void main() {
 
       await tester.enterText(find.byType(TextFormField), '9876543210');
       await tester.pump();
-      await tester.tap(find.text('Send OTP'));
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('otp_code_field')), '123456');
       await tester.pump();

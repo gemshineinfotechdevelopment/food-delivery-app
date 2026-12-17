@@ -8,13 +8,13 @@ Future<void> _loginWithMobile(
   WidgetTester tester, {
   String mobile = '9876543210',
 }) async {
-  expect(find.text('Sign in with mobile'), findsOneWidget);
+  expect(find.text('Sign in to order your favourites'), findsOneWidget);
   await tester.enterText(find.byType(TextFormField), mobile);
   await tester.pump();
-  await tester.tap(find.text('Send OTP'));
+  await tester.tap(find.text('Continue'));
   await tester.pumpAndSettle();
 
-  expect(find.text('Demo OTP is 123456'), findsOneWidget);
+  expect(find.text('Enter the 6-digit OTP sent to your mobile'), findsOneWidget);
   await tester.enterText(find.byKey(const Key('otp_code_field')), '123456');
   await tester.pump();
   await tester.tap(find.text('Verify OTP'));
@@ -38,16 +38,15 @@ void main() {
     await tester.pumpAndSettle();
 
     // App opens on LoginScreen and blocks Home content until authenticated
-    expect(find.text('Sign in with mobile'), findsOneWidget);
+    expect(find.text('Sign in to order your favourites'), findsOneWidget);
     expect(find.text('Food Categories'), findsNothing);
 
     // Non-digit characters are stripped and <10 digits fail validation
     await tester.enterText(find.byType(TextFormField), '12abc345');
     await tester.pump();
     expect(find.text('12345'), findsOneWidget);
-    expect(find.text('5 / 10'), findsOneWidget);
 
-    await tester.tap(find.text('Send OTP'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(
       find.text('Please enter a valid 10-digit mobile number'),
@@ -59,11 +58,10 @@ void main() {
     await tester.enterText(find.byType(TextFormField), '9876543210999');
     await tester.pump();
     expect(find.text('9876543210'), findsOneWidget);
-    expect(find.text('10 / 10'), findsOneWidget);
 
-    await tester.tap(find.text('Send OTP'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('Demo OTP is 123456'), findsOneWidget);
+    expect(find.text('Enter the 6-digit OTP sent to your mobile'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('otp_code_field')), '123456');
     await tester.pump();
     await tester.tap(find.text('Verify OTP'));
@@ -253,7 +251,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Logout').last);
     await tester.pumpAndSettle();
-    expect(find.text('Sign in with mobile'), findsOneWidget);
+    expect(find.text('Sign in to order your favourites'), findsOneWidget);
   });
 
   testWidgets('Home sort button opens sort options without navigating to Search', (

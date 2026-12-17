@@ -1,10 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_text_styles.dart';
-import '../../data/dummy_food_data.dart';
-
-/// Shared SpiceCraft Kitchen brand hero header used across auth screens.
+/// Shared Foodie cloche icon + wordmark brand header for Login and OTP screens.
 class AuthBrandHeader extends StatelessWidget {
   const AuthBrandHeader({super.key, this.compact = false});
 
@@ -12,81 +8,118 @@ class AuthBrandHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scale = compact ? 0.78 : 1.0;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: compact ? 54 : 68,
-          height: compact ? 54 : 68,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [AppColors.primary, Color(0xFFFF5E3A)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(compact ? 16 : 20),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.28),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Icon(
-            Icons.restaurant_menu_rounded,
-            color: Colors.white,
-            size: compact ? 28 : 34,
-          ),
+        CustomPaint(
+          size: Size(68 * scale, 34 * scale),
+          painter: const _FoodieClochePainter(),
         ),
-        SizedBox(height: compact ? 10 : 16),
+        SizedBox(height: compact ? 2 : 4),
         Text(
-          RestaurantProfile.name,
+          'Foodie',
           textAlign: TextAlign.center,
-          style: compact
-              ? AppTextStyles.h2
-              : AppTextStyles.h1,
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          RestaurantProfile.tagline,
-          textAlign: TextAlign.center,
-          style: AppTextStyles.bodyMuted,
-        ),
-        if (!compact) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 6,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.secondary,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.star_rounded,
-                  color: AppColors.starGold,
-                  size: 16,
-                ),
-                SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    '${RestaurantProfile.rating} • Delivered in ${RestaurantProfile.deliveryTime}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.caption,
-                  ),
-                ),
-              ],
-            ),
+          style: TextStyle(
+            fontSize: 34 * scale,
+            fontWeight: FontWeight.w900,
+            color: const Color(0xFF5D0F0F),
+            height: 1.0,
+            letterSpacing: -0.9,
           ),
-        ],
+        ),
+        SizedBox(height: 3 * scale),
+        CustomPaint(
+          size: Size(92 * scale, 7 * scale),
+          painter: const _FoodieUnderlinePainter(),
+        ),
       ],
     );
   }
+}
+
+class _FoodieClochePainter extends CustomPainter {
+  const _FoodieClochePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const orangeRed = Color(0xFFF0441A);
+    const amber = Color(0xFFF59E0B);
+
+    final fillPaint = Paint()
+      ..color = orangeRed
+      ..style = PaintingStyle.fill;
+
+    // Small cloche knob on top
+    canvas.drawCircle(
+      Offset(size.width * 0.56, size.height * 0.14),
+      size.height * 0.11,
+      fillPaint,
+    );
+
+    // Cloche dome
+    final domeRect = Rect.fromCenter(
+      center: Offset(size.width * 0.56, size.height * 0.74),
+      width: size.width * 0.64,
+      height: size.height * 1.15,
+    );
+    canvas.drawArc(domeRect, 3.14159, 3.14159, true, fillPaint);
+
+    // Serving tray line
+    final trayPaint = Paint()
+      ..color = orangeRed
+      ..strokeWidth = size.height * 0.11
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(size.width * 0.21, size.height * 0.85),
+      Offset(size.width * 0.91, size.height * 0.83),
+      trayPaint,
+    );
+
+    // Speed motion dashes on the left
+    final dashPaint = Paint()
+      ..color = amber
+      ..strokeWidth = size.height * 0.10
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(size.width * 0.06, size.height * 0.44),
+      Offset(size.width * 0.20, size.height * 0.44),
+      dashPaint,
+    );
+    canvas.drawLine(
+      Offset(0, size.height * 0.66),
+      Offset(size.width * 0.17, size.height * 0.66),
+      dashPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _FoodieUnderlinePainter extends CustomPainter {
+  const _FoodieUnderlinePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFFF59E0B)
+      ..strokeWidth = size.height * 0.48
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final path = Path()
+      ..moveTo(size.width * 0.04, size.height * 0.72)
+      ..quadraticBezierTo(
+        size.width * 0.50,
+        size.height * 0.10,
+        size.width * 0.96,
+        size.height * 0.60,
+      );
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
