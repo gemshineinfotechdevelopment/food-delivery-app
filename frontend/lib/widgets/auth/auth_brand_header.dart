@@ -48,7 +48,7 @@ class AuthBrandHeader extends StatelessWidget {
               : AppTextStyles.h1,
         ),
         const SizedBox(height: 4),
-        const Text(
+        Text(
           RestaurantProfile.tagline,
           textAlign: TextAlign.center,
           style: AppTextStyles.bodyMuted,
@@ -65,15 +65,15 @@ class AuthBrandHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: AppColors.border),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                const Icon(
                   Icons.star_rounded,
                   color: AppColors.starGold,
                   size: 16,
                 ),
-                SizedBox(width: 4),
+                const SizedBox(width: 4),
                 Flexible(
                   child: Text(
                     '${RestaurantProfile.rating} • Delivered in ${RestaurantProfile.deliveryTime}',

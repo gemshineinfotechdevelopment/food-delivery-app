@@ -56,7 +56,7 @@ class LocationSelector extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(
+            Icon(
               Icons.keyboard_arrow_down_rounded,
               color: AppColors.textDark,
               size: 18,
@@ -87,6 +87,7 @@ class AppHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
       color: AppColors.secondary,
@@ -126,7 +127,7 @@ class AppHeader extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Flexible(
+                        Flexible(
                           child: Text(
                             RestaurantProfile.name,
                             maxLines: 1,
@@ -167,7 +168,7 @@ class AppHeader extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    const Text(
+                    Text(
                       RestaurantProfile.tagline,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -222,7 +223,7 @@ class _HeaderCircleAction extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: AppColors.background,
-        shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
+        shape: CircleBorder(side: BorderSide(color: AppColors.border)),
         child: InkWell(
           onTap: onTap,
           customBorder: const CircleBorder(),

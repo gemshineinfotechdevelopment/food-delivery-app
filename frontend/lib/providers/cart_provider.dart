@@ -35,6 +35,19 @@ class CartProvider extends ChangeNotifier {
   final List<AddressModel> _addresses = [];
   final List<String> _recentSearches = List.of(DummyFoodData.recentSearches);
 
+  static final RegExp _placeholderCustomerNameRegex = RegExp(
+    r'^Customer\s+\d{4}$',
+    caseSensitive: false,
+  );
+
+  /// Strips auto-generated placeholder names such as "Customer 3210" so
+  /// first-time customers see an empty Customer Name input at Checkout.
+  static String sanitizeCustomerName(String name) {
+    final trimmed = name.trim();
+    if (_placeholderCustomerNameRegex.hasMatch(trimmed)) return '';
+    return trimmed;
+  }
+
   CouponModel? _appliedCoupon;
   String _selectedAddressId = '';
   String _customerName = '';
@@ -69,7 +82,7 @@ class CartProvider extends ChangeNotifier {
       const AddressModel(
         id: '',
         label: 'Add Address',
-        fullAddress: 'Enter delivery address at checkout',
+        fullAddress: 'Enter delivery address',
         landmark: '',
       );
 
@@ -295,8 +308,9 @@ class CartProvider extends ChangeNotifier {
       _selectedAddressId = '';
     }
     if (verifiedUser != null) {
-      if (verifiedUser.name.trim().isNotEmpty) {
-        _customerName = verifiedUser.name.trim();
+      final verifiedName = sanitizeCustomerName(verifiedUser.name);
+      if (verifiedName.isNotEmpty) {
+        _customerName = verifiedName;
       }
       if (verifiedUser.email.trim().isNotEmpty) {
         _customerEmail = verifiedUser.email.trim();
@@ -317,8 +331,9 @@ class CartProvider extends ChangeNotifier {
       if (!profile.found) return;
 
       var changed = false;
-      if (_customerName.trim().isEmpty && profile.name.trim().isNotEmpty) {
-        _customerName = profile.name.trim();
+      final backendName = sanitizeCustomerName(profile.name);
+      if (_customerName.trim().isEmpty && backendName.isNotEmpty) {
+        _customerName = backendName;
         changed = true;
       }
 
@@ -406,14 +421,14 @@ class CartProvider extends ChangeNotifier {
         .map((item) => '${item.food.name} × ${item.quantity}')
         .join(', ');
 
-    _customerName = customerName.trim();
-    _customerPhone = customerPhone.trim();
+    final trimmedName = customerName.trim();
+    final trimmedPhone = customerPhone.trim();
 
     try {
       await ApiService.submitOrder(
         id: orderId,
-        customerName: _customerName,
-        customerPhone: _customerPhone,
+        customerName: trimmedName,
+        customerPhone: trimmedPhone,
         deliveryAddress: deliveryAddress,
         itemsSummary: itemsSummary,
         totalAmount: totalAmount,
@@ -613,7 +628,7 @@ class CartProvider extends ChangeNotifier {
 
           final cachedName = decoded['customerName'];
           if (cachedName is String && cachedName.isNotEmpty) {
-            _customerName = cachedName;
+            _customerName = sanitizeCustomerName(cachedName);
           }
 
           final cachedPhone = decoded['customerPhone'];

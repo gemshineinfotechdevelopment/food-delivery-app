@@ -852,7 +852,7 @@ export async function authenticateOrCreateCustomerByPhone(rawPhone: string): Pro
   const newRecord: CustomerProfileRecord = {
     id: customerIdFromPhoneKey(phoneKey),
     phoneKey,
-    name: matchedOrder?.customerName?.trim() || `Customer ${phoneKey.slice(-4)}`,
+    name: matchedOrder?.customerName?.trim() || "",
     phone: formattedPhone,
     email: "",
     addresses: [],

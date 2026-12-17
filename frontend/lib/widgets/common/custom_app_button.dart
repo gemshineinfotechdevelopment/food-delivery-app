@@ -30,39 +30,45 @@ Future<T?> showAppBottomSheet<T>(
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: isScrollControlled,
     backgroundColor: AppColors.secondary,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (sheetContext) {
-      return SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            isScrollControlled
-                ? MediaQuery.viewInsetsOf(sheetContext).bottom + 20
-                : 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(4),
+      Theme.of(sheetContext);
+      return Material(
+        color: AppColors.secondary,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              12,
+              20,
+              isScrollControlled
+                  ? MediaQuery.viewInsetsOf(sheetContext).bottom + 20
+                  : 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
                   ),
                 ),
-              ),
-              builder(sheetContext),
-            ],
+                builder(sheetContext),
+              ],
+            ),
           ),
         ),
       );
@@ -85,6 +91,7 @@ class SurfaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Container(
       padding: padding,
       decoration: BoxDecoration(
@@ -108,11 +115,12 @@ class BottomActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
       decoration: BoxDecoration(
         color: AppColors.secondary,
-        border: const Border(top: BorderSide(color: AppColors.border)),
+        border: Border(top: BorderSide(color: AppColors.border)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -149,6 +157,7 @@ class CustomAppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final effectiveOnPressed = isLoading ? null : onPressed;
     final child = Row(
       mainAxisSize: MainAxisSize.min,
@@ -161,7 +170,7 @@ class CustomAppButton extends StatelessWidget {
             child: CircularProgressIndicator(
               strokeWidth: 2.2,
               valueColor: AlwaysStoppedAnimation<Color>(
-                isOutlined ? AppColors.primary : AppColors.secondary,
+                isOutlined ? AppColors.primary : AppColors.onPrimary,
               ),
             ),
           ),
@@ -178,7 +187,7 @@ class CustomAppButton extends StatelessWidget {
             style: TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w700,
-              color: isOutlined ? AppColors.primary : AppColors.secondary,
+              color: isOutlined ? AppColors.primary : AppColors.onPrimary,
             ),
           ),
         ),
@@ -202,7 +211,7 @@ class CustomAppButton extends StatelessWidget {
             onPressed: effectiveOnPressed,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.secondary,
+              foregroundColor: AppColors.onPrimary,
               elevation: 0,
               minimumSize: Size(0, height),
               shape: RoundedRectangleBorder(
@@ -621,7 +630,7 @@ class RatingWidget extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               '($ratingCount)',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textMuted,

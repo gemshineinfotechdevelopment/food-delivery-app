@@ -29,9 +29,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   late TextEditingController _addressLabelController;
   late TextEditingController _addressLineController;
   late TextEditingController _landmarkController;
+  final FocusNode _phoneFocusNode = FocusNode();
   String _paymentMethod = 'Cash on Delivery';
   bool _submitting = false;
   bool _hasAttemptedSubmit = false;
+  bool _userEditedName = false;
+  bool _userEditedPhone = false;
 
   static final RegExp _alphaOnlyNameRegex = RegExp(r'^[a-zA-Z]+(?:\s+[a-zA-Z]+)*$');
 
@@ -40,11 +43,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return trimmed.isNotEmpty && _alphaOnlyNameRegex.hasMatch(trimmed);
   }
 
+  static String _extract10DigitPhone(String raw) {
+    final digits = raw.replaceAll(RegExp(r'\D'), '');
+    if (digits.length == 12 && digits.startsWith('91')) {
+      return digits.substring(2);
+    }
+    return digits;
+  }
+
+  static String _formatIndianPhone(String tenDigits) {
+    return '+91 ${tenDigits.substring(0, 5)} ${tenDigits.substring(5)}';
+  }
+
   @override
   void initState() {
     super.initState();
     final cart = context.read<CartProvider>();
-    final initialName = cart.customerName.trim();
+    final initialName = CartProvider.sanitizeCustomerName(cart.customerName);
     _nameController = TextEditingController(
       text: _isValidAlphaName(initialName) ? initialName : '',
     );
@@ -58,7 +73,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final cart = context.watch<CartProvider>();
-    if (_phoneController.text.trim().isEmpty &&
+    final sanitizedName = CartProvider.sanitizeCustomerName(cart.customerName);
+    if (!_userEditedName &&
+        _nameController.text.trim().isEmpty &&
+        _isValidAlphaName(sanitizedName)) {
+      _nameController.text = sanitizedName;
+    }
+    if (!_userEditedPhone &&
+        _phoneController.text.trim().isEmpty &&
         cart.customerPhone.trim().isNotEmpty) {
       _phoneController.text = cart.customerPhone.trim();
     }
@@ -71,6 +93,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _addressLabelController.dispose();
     _addressLineController.dispose();
     _landmarkController.dispose();
+    _phoneFocusNode.dispose();
     super.dispose();
   }
 
@@ -80,69 +103,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   void _openAddressEditor(CartProvider cart, {AddressModel? existing}) {
-    final labelCtrl = TextEditingController(text: existing?.label ?? 'Home');
-    final addrCtrl = TextEditingController(text: existing?.fullAddress ?? '');
-    final landmarkCtrl = TextEditingController(text: existing?.landmark ?? '');
-
-    showAppBottomSheet<void>(
+    showAddressEditorSheet(
       context,
-      isScrollControlled: true,
-      builder: (sheetContext) {
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              existing == null ? 'Add Delivery Address' : 'Edit Address',
-              style: AppTextStyles.h2,
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: labelCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Label (e.g. Home, Work)',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: addrCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Full Address'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: landmarkCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Landmark (Optional)',
-              ),
-            ),
-            const SizedBox(height: 16),
-            CustomAppButton(
-              label: 'Save Address',
-              onPressed: () {
-                if (addrCtrl.text.trim().isEmpty) return;
-                final updated = AddressModel(
-                  id: existing?.id ??
-                      'addr_${DateTime.now().millisecondsSinceEpoch}',
-                  label: labelCtrl.text.trim().isEmpty
-                      ? 'Home'
-                      : labelCtrl.text.trim(),
-                  fullAddress: addrCtrl.text.trim(),
-                  landmark: landmarkCtrl.text.trim(),
-                  isDefault: existing?.isDefault ?? false,
-                );
-                cart.addOrUpdateAddress(updated);
-                Navigator.pop(sheetContext);
-              },
-            ),
-          ],
-        );
-      },
-    ).whenComplete(() {
-      labelCtrl.dispose();
-      addrCtrl.dispose();
-      landmarkCtrl.dispose();
-    });
+      existing: existing,
+      onSave: cart.addOrUpdateAddress,
+    );
   }
 
   Future<void> _placeOrder(CartProvider cart, MenuProvider menu) async {
@@ -160,7 +125,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     final enteredName = _nameController.text.trim();
-    final enteredPhone = _phoneController.text.trim();
+    final enteredPhoneDigits = _extract10DigitPhone(_phoneController.text);
+    final formattedOrderPhone = enteredPhoneDigits.length == 10
+        ? _formatIndianPhone(enteredPhoneDigits)
+        : _phoneController.text.trim();
+    final accountPhoneDigits = _extract10DigitPhone(cart.customerPhone);
+    final isSameAccountPhone =
+        accountPhoneDigits.isEmpty || enteredPhoneDigits == accountPhoneDigits;
     late final String deliveryAddress;
 
     if (!cart.hasSavedAddress) {
@@ -180,12 +151,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       deliveryAddress = cart.selectedAddressOrNull!.fullAddress;
     }
 
-    cart.updateProfile(name: enteredName, phone: enteredPhone);
+    if (isSameAccountPhone || cart.customerName.trim().isEmpty) {
+      cart.updateProfile(
+        name: enteredName,
+        phone: cart.customerPhone.trim().isNotEmpty
+            ? cart.customerPhone
+            : formattedOrderPhone,
+      );
+    }
 
     setState(() => _submitting = true);
     final result = await cart.submitOrderWithValidation(
       customerName: enteredName,
-      customerPhone: enteredPhone,
+      customerPhone: formattedOrderPhone,
       deliveryAddress: deliveryAddress,
       paymentMethod: _paymentMethod,
     );
@@ -209,6 +187,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final cart = context.watch<CartProvider>();
     final menu = context.watch<MenuProvider>();
     String? blockedReason;
@@ -263,7 +242,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Customer Details',
                             style: AppTextStyles.h3,
                           ),
@@ -273,6 +252,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             controller: _nameController,
                             keyboardType: TextInputType.name,
                             textCapitalization: TextCapitalization.words,
+                            onChanged: (_) => _userEditedName = true,
                             inputFormatters: [
                               FilteringTextInputFormatter.allow(
                                 RegExp(r'[a-zA-Z\s]'),
@@ -305,16 +285,67 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           ),
                           const SizedBox(height: 12),
                           TextFormField(
+                            key: const Key('checkout_customer_phone_field'),
                             controller: _phoneController,
+                            focusNode: _phoneFocusNode,
                             keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(
-                              labelText: 'Mobile Number',
-                              prefixIcon: Icon(Icons.phone_outlined),
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                RegExp(r'[\d+\s-]'),
+                              ),
+                            ],
+                            onChanged: (_) => setState(() {
+                              _userEditedPhone = true;
+                            }),
+                            decoration: InputDecoration(
+                              labelText: 'Mobile Number *',
+                              hintText: 'Enter 10-digit mobile number',
+                              helperText:
+                                  'Editable — change number if ordering for someone else',
+                              prefixIcon: const Icon(Icons.phone_outlined),
+                              suffixIcon: cart.customerPhone.trim().isEmpty
+                                  ? null
+                                  : _extract10DigitPhone(
+                                            _phoneController.text,
+                                          ) ==
+                                          _extract10DigitPhone(
+                                            cart.customerPhone,
+                                          )
+                                      ? TextButton(
+                                          key: const Key(
+                                            'checkout_change_phone_button',
+                                          ),
+                                          onPressed: () {
+                                            setState(() {
+                                              _userEditedPhone = true;
+                                              _phoneController.clear();
+                                            });
+                                            _phoneFocusNode.requestFocus();
+                                          },
+                                          child: const Text('Change'),
+                                        )
+                                      : TextButton(
+                                          key: const Key(
+                                            'checkout_use_my_phone_button',
+                                          ),
+                                          onPressed: () {
+                                            setState(() {
+                                              _userEditedPhone = false;
+                                              _phoneController.text =
+                                                  cart.customerPhone;
+                                            });
+                                          },
+                                          child: const Text('Use Mine'),
+                                        ),
                             ),
-                            validator: (value) =>
-                                value == null || value.trim().length < 8
-                                    ? 'Please enter a valid mobile number'
-                                    : null,
+                            validator: (value) {
+                              final digits = _extract10DigitPhone(value ?? '');
+                              if (digits.length != 10 ||
+                                  digits == '0000000000') {
+                                return 'Please enter a valid 10-digit mobile number';
+                              }
+                              return null;
+                            },
                           ),
                         ],
                       ),
@@ -322,7 +353,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     const SizedBox(height: 18),
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Delivery Address',
                             maxLines: 1,
@@ -392,7 +423,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         ),
                       ),
                     const SizedBox(height: 14),
-                    const Text('Payment Method', style: AppTextStyles.h3),
+                    Text('Payment Method', style: AppTextStyles.h3),
                     const SizedBox(height: 10),
                     PaymentMethodCard(
                       title: 'Cash on Delivery',

@@ -283,7 +283,7 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Choose Portion Size',
                           style: AppTextStyles.h3,
                         ),
@@ -341,14 +341,14 @@ class _FoodDetailsScreenState extends State<FoodDetailsScreen> {
                         borderRadius: BorderRadius.circular(
                           AppDimensions.radiusLg,
                         ),
-                        side: const BorderSide(color: AppColors.border),
+                        side: BorderSide(color: AppColors.border),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Add Extra Toppings / Sides',
                               style: AppTextStyles.h3,
                             ),

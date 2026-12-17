@@ -53,6 +53,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final menu = context.watch<MenuProvider>();
     final trimmed = _query.trim();
     final results = menu.searchFoods(
@@ -131,7 +132,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Recent Searches',
                                   style: AppTextStyles.h3,
                                 ),
@@ -141,14 +142,14 @@ class _SearchScreenState extends State<SearchScreen> {
                                   runSpacing: 8,
                                   children: recentSearches.map((term) {
                                     return InputChip(
-                                      avatar: const Icon(
+                                      avatar: Icon(
                                         Icons.history_rounded,
                                         size: 16,
                                         color: AppColors.textMuted,
                                       ),
                                       label: Text(term),
                                       backgroundColor: AppColors.secondary,
-                                      side: const BorderSide(
+                                      side: BorderSide(
                                         color: AppColors.border,
                                       ),
                                       onPressed: () => _selectKeyword(term),
@@ -163,7 +164,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             );
                           },
                         ),
-                        const Text(
+                        Text(
                           'Popular Cravings',
                           style: AppTextStyles.h3,
                         ),

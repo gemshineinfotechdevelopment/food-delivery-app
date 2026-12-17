@@ -30,7 +30,7 @@ class OrderSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Bill Details', style: AppTextStyles.h3),
+          Text('Bill Details', style: AppTextStyles.h3),
           const SizedBox(height: 12),
           _BillRow(label: 'Item Total', value: '₹${subtotal.toStringAsFixed(2)}'),
           const SizedBox(height: 8),
@@ -56,14 +56,14 @@ class OrderSummary extends StatelessWidget {
               valueColor: AppColors.success,
             ),
           ],
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Divider(height: 1, color: AppColors.divider),
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('To Pay', style: AppTextStyles.h3),
+              Text('To Pay', style: AppTextStyles.h3),
               Text(
                 '₹${total.toStringAsFixed(2)}',
                 style: AppTextStyles.h2.copyWith(color: AppColors.primary),

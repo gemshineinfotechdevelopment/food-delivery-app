@@ -73,6 +73,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final menu = context.watch<MenuProvider>();
     final categories = menu.categories;
     final filteredFoods = menu.filterFoods(
@@ -114,8 +115,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   onFoodTypeTap: _selectFoodType,
                 ),
                 const SizedBox(height: 12),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text('Categories', style: AppTextStyles.title),
                 ),
                 const SizedBox(height: 8),

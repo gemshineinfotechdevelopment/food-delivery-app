@@ -22,7 +22,7 @@ class QuantitySelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final background = outlined ? AppColors.secondary : AppColors.primary;
-    final foreground = outlined ? AppColors.primary : AppColors.secondary;
+    final foreground = outlined ? AppColors.primary : AppColors.onPrimary;
 
     return Container(
       decoration: BoxDecoration(

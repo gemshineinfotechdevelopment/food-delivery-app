@@ -54,7 +54,7 @@ class FoodDetailsHeader extends StatelessWidget {
                   backgroundColor: AppColors.secondary,
                   child: IconButton(
                     onPressed: onBack,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.arrow_back_rounded,
                       color: AppColors.textDark,
                     ),
@@ -81,7 +81,7 @@ class FoodDetailsHeader extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         food.prepTime,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textDark,

@@ -166,6 +166,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final expired = _isExpired;
 
     return Scaffold(
@@ -176,12 +177,12 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
         leading: IconButton(
           onPressed: _handleBack,
           tooltip: 'Back',
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_rounded,
             color: AppColors.textDark,
           ),
         ),
-        title: const Text(
+        title: Text(
           'OTP Verification',
           style: AppTextStyles.title,
         ),
@@ -220,7 +221,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Enter 6-digit OTP',
                           style: AppTextStyles.h2,
                         ),
@@ -293,7 +294,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                             spacing: 8,
                             runSpacing: 6,
                             children: [
-                              const Text(
+                              Text(
                                 '6-Digit Code',
                                 style: AppTextStyles.title,
                               ),
@@ -411,7 +412,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             spacing: 4,
                             children: [
-                              const Text(
+                              Text(
                                 "Didn't receive code?",
                                 style: AppTextStyles.bodyMuted,
                               ),
@@ -433,7 +434,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Text(
+                  Text(
                     'Development demo only — do not use fixed OTP in production.',
                     textAlign: TextAlign.center,
                     style: AppTextStyles.caption,

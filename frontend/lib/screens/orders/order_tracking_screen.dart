@@ -19,6 +19,7 @@ class OrderTrackingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final order = context.select<CartProvider, OrderModel?>(
       (cart) => cart.findOrderById(orderId),
     );
@@ -114,7 +115,7 @@ class OrderTrackingScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Ordered Items', style: AppTextStyles.h3),
+                  Text('Ordered Items', style: AppTextStyles.h3),
                   const SizedBox(height: 12),
                   ...order.items.map(
                     (item) => OrderItemSummaryRow(
@@ -131,7 +132,7 @@ class OrderTrackingScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Delivery Details', style: AppTextStyles.h3),
+                  Text('Delivery Details', style: AppTextStyles.h3),
                   const SizedBox(height: 10),
                   _InfoRow(
                     icon: Icons.person_outline_rounded,

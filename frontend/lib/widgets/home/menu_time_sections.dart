@@ -86,12 +86,12 @@ class _MenuTimeSectionsState extends ConsumerState<MenuTimeSections> {
             padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Menu Schedules', style: AppTextStyles.h2),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 2),
                       Text(
                         'Breakfast, Lunch & Dinner • Live kitchen hours (IST)',
                         style: AppTextStyles.bodyMuted,

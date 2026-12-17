@@ -89,6 +89,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final authService = context.read<AuthService>();
 
     return Scaffold(
@@ -132,19 +133,19 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Sign in with mobile',
                             style: AppTextStyles.h2,
                           ),
                           const SizedBox(height: 6),
-                          const Text(
+                          Text(
                             'Enter your 10-digit mobile number to receive a 6-digit demo OTP.',
                             style: AppTextStyles.bodyMuted,
                           ),
                           const SizedBox(height: 20),
                           Row(
                             children: [
-                              const Expanded(
+                              Expanded(
                                 child: Text(
                                   'Mobile Number',
                                   maxLines: 1,
@@ -193,7 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               LengthLimitingTextInputFormatter(10),
                             ],
                             onFieldSubmitted: (_) => _submit(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textDark,
@@ -215,12 +216,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
                                 ),
-                                decoration: const BoxDecoration(
+                                decoration: BoxDecoration(
                                   border: Border(
                                     right: BorderSide(color: AppColors.border),
                                   ),
                                 ),
-                                child: const Column(
+                                child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -251,14 +252,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                             _phoneController.clear();
                                             _phoneFocusNode.requestFocus();
                                           },
-                                          icon: const Icon(
+                                          icon: Icon(
                                             Icons.close_rounded,
                                             color: AppColors.textMuted,
                                             size: 18,
                                           ),
                                           tooltip: 'Clear number',
                                         )
-                                      : const Icon(
+                                      : Icon(
                                           Icons.phone_android_rounded,
                                           color: AppColors.textMuted,
                                           size: 20,
@@ -315,15 +316,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                 AppDimensions.radiusSm,
                               ),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.verified_user_outlined,
                                   size: 15,
                                   color: AppColors.success,
                                 ),
-                                SizedBox(width: 6),
+                                const SizedBox(width: 6),
                                 Flexible(
                                   child: Text(
                                     'Development Demo OTP • No SMS charges',
@@ -338,7 +339,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
+                  Text(
                     'By continuing, you agree to our Terms of Service & Privacy Policy.',
                     textAlign: TextAlign.center,
                     style: AppTextStyles.caption,

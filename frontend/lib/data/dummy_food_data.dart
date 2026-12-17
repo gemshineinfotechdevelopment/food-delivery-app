@@ -83,7 +83,7 @@ class DummyFoodData {
       maxDiscount: 150,
       minOrder: 599,
       badgeText: 'MEGA DEAL',
-      gradientColors: [AppColors.textDark, Color(0xFF424247)],
+      gradientColors: [Color(0xFF222222), Color(0xFF424247)],
     ),
     CouponModel(
       code: 'SWEET15',

@@ -96,7 +96,7 @@ class OrderStatusTimeline extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Order Progress', style: AppTextStyles.h3),
+          Text('Order Progress', style: AppTextStyles.h3),
           const SizedBox(height: 16),
           ...List.generate(_steps.length, (index) {
             final step = _steps[index];

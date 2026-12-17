@@ -75,7 +75,7 @@ class SearchBarWidget extends StatelessWidget {
                               hintText,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 color: AppColors.textMuted,
                                 fontWeight: FontWeight.w400,
@@ -90,14 +90,14 @@ class SearchBarWidget extends StatelessWidget {
                             onChanged: onChanged,
                             onSubmitted: onSubmitted,
                             textInputAction: TextInputAction.search,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14.5,
                               color: AppColors.textDark,
                               fontWeight: FontWeight.w500,
                             ),
                             decoration: InputDecoration(
                               hintText: hintText,
-                              hintStyle: const TextStyle(
+                              hintStyle: TextStyle(
                                 fontSize: 14,
                                 color: AppColors.textMuted,
                                 fontWeight: FontWeight.w400,
@@ -117,7 +117,7 @@ class SearchBarWidget extends StatelessWidget {
           if (hasText && onClear != null)
             IconButton(
               onPressed: onClear,
-              icon: const Icon(
+              icon: Icon(
                 Icons.close_rounded,
                 size: 18,
                 color: AppColors.textMuted,

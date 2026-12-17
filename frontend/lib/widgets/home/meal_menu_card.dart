@@ -91,7 +91,7 @@ class MealMenuCard extends StatelessWidget {
                 const SizedBox(height: 5),
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.schedule_rounded,
                       size: 14,
                       color: AppColors.textMuted,

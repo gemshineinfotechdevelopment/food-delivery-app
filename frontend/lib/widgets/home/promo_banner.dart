@@ -82,8 +82,8 @@ class _PromoBannerState extends State<PromoBanner> {
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
-                              AppColors.textDark.withValues(alpha: 0.92),
-                              AppColors.textDark.withValues(alpha: 0.58),
+                              const Color(0xFF222222).withValues(alpha: 0.92),
+                              const Color(0xFF222222).withValues(alpha: 0.58),
                               Colors.transparent,
                             ],
                             stops: const [0.0, 0.58, 1.0],

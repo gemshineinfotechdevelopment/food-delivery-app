@@ -88,7 +88,7 @@ class _CartScreenState extends State<CartScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Total Payable', style: AppTextStyles.caption),
+                      Text('Total Payable', style: AppTextStyles.caption),
                       Text(
                         '₹${cart.totalAmount.toStringAsFixed(2)}',
                         style: AppTextStyles.h2.copyWith(
@@ -204,7 +204,7 @@ class _CartScreenState extends State<CartScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Apply Coupon',
                                 style: AppTextStyles.h3,
                               ),
@@ -261,7 +261,7 @@ class _CartScreenState extends State<CartScreen> {
                                         controller: _couponController,
                                         textCapitalization:
                                             TextCapitalization.characters,
-                                        decoration: const InputDecoration(
+                                        decoration: InputDecoration(
                                           hintText:
                                               'Enter code (e.g. FIRST20)',
                                           isDense: true,

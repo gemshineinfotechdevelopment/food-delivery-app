@@ -65,7 +65,7 @@ class CartItemCard extends StatelessWidget {
                       onPressed: onRemove,
                       constraints: const BoxConstraints(),
                       padding: EdgeInsets.zero,
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_outline_rounded,
                         size: 20,
                         color: AppColors.textMuted,

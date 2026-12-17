@@ -170,6 +170,7 @@ class _MainNavigationShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final activeOrderCount = context.select<CartProvider, int>(
       (cart) => cart.orders
           .where((order) => order.status != OrderStatus.delivered)

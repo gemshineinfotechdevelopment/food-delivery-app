@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:food_delivery_app/core/constants/app_colors.dart';
 import 'package:food_delivery_app/main.dart';
+import 'package:food_delivery_app/services/session_store.dart';
 import 'package:food_delivery_app/widgets/home/category_card.dart';
 
 Future<void> _loginWithMobile(
@@ -498,4 +500,163 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Recommended Dishes'), findsOneWidget);
   });
+
+  testWidgets(
+    'First-time user adds address from Home, sees empty Checkout Name, and assigns another mobile number for order',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        FoodDeliveryApp(
+          key: UniqueKey(),
+          sessionStore: InMemorySessionStore(),
+          nowProvider: () => DateTime(2026, 12, 12, 19, 30),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _loginWithMobile(tester, mobile: '9876543210');
+
+      // First-time user taps Add Address in Home header and saves an address there
+      expect(find.text('Add Address:'), findsOneWidget);
+      await tester.tap(find.text('Add Address:'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('home_sheet_add_address_button')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('address_sheet_full_field')),
+        '42 Anna Salai, Teynampet, Chennai',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('address_sheet_save_button')));
+      await tester.pumpAndSettle();
+
+      // Home header immediately reflects stored address
+      expect(find.textContaining('42 Anna Salai'), findsOneWidget);
+
+      // Add a dish and proceed to Checkout
+      await tester.ensureVisible(find.text('Veg Biryani').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Veg Biryani').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add to Cart • ₹249'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('View Cart'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Proceed to Checkout'));
+      await tester.pumpAndSettle();
+
+      // Checkout reflects Home-added address and leaves first-time Name empty
+      expect(find.textContaining('42 Anna Salai'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Delivery Address *'), findsNothing);
+      final nameField = tester.widget<TextFormField>(
+        find.byKey(const Key('checkout_customer_name_field')),
+      );
+      expect(nameField.controller?.text, isEmpty);
+
+      // Customer assigns another person's mobile number using Change button
+      expect(find.text('+91 98765 43210'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('checkout_change_phone_button')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('checkout_customer_phone_field')),
+        '9123456789',
+      );
+      await tester.enterText(
+        find.byKey(const Key('checkout_customer_name_field')),
+        'Arjun Verma',
+      );
+      await tester.pump();
+
+      await tester.tap(find.textContaining('Place Order'));
+      await tester.pumpAndSettle();
+      expect(find.text('Order Progress'), findsOneWidget);
+
+      // Logged-in account phone in Profile remains the user's own number (+91 98765 43210)
+      await tester.tap(find.text('Back to Home'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Profile'));
+      await tester.pumpAndSettle();
+      expect(find.text('+91 98765 43210'), findsOneWidget);
+      expect(find.text('Arjun Verma'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Profile switches cleanly between Light Theme and Dark Theme and persists across reload',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        AppColors.setDarkMode(false);
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final store = InMemorySessionStore();
+      await tester.pumpWidget(
+        FoodDeliveryApp(
+          key: UniqueKey(),
+          sessionStore: store,
+          nowProvider: () => DateTime(2026, 12, 12, 19, 30),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _loginWithMobile(tester);
+
+      // Defaults to Light Theme
+      expect(AppColors.isDark, isFalse);
+      expect(
+        Theme.of(tester.element(find.text('Food Categories'))).brightness,
+        equals(Brightness.light),
+      );
+
+      // Open Profile sheet and tap Dark Theme
+      await tester.tap(find.byTooltip('Profile'));
+      await tester.pumpAndSettle();
+      expect(find.text('Light Theme'), findsOneWidget);
+      expect(find.text('Dark Theme'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('profile_dark_theme_option')));
+      await tester.pumpAndSettle();
+
+      expect(AppColors.isDark, isTrue);
+      expect(
+        Theme.of(tester.element(find.text('Food Categories'))).brightness,
+        equals(Brightness.dark),
+      );
+
+      // Reload app -> Dark Theme persists
+      await tester.pumpWidget(
+        FoodDeliveryApp(
+          key: UniqueKey(),
+          sessionStore: store,
+          nowProvider: () => DateTime(2026, 12, 12, 19, 30),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(AppColors.isDark, isTrue);
+      expect(
+        Theme.of(tester.element(find.text('Food Categories'))).brightness,
+        equals(Brightness.dark),
+      );
+
+      // Open Profile sheet and switch back to Light Theme
+      await tester.tap(find.byTooltip('Profile'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('profile_light_theme_option')));
+      await tester.pumpAndSettle();
+
+      expect(AppColors.isDark, isFalse);
+      expect(
+        Theme.of(tester.element(find.text('Food Categories'))).brightness,
+        equals(Brightness.light),
+      );
+    },
+  );
 }

@@ -110,13 +110,139 @@ class AddressCard extends StatelessWidget {
   }
 }
 
-/// Shared modal bottom sheet for selecting a saved delivery address.
+/// Opens a modal bottom sheet to add a new address or edit an existing one.
+Future<void> showAddressEditorSheet(
+  BuildContext context, {
+  AddressModel? existing,
+  required ValueChanged<AddressModel> onSave,
+}) {
+  return showAppBottomSheet<void>(
+    context,
+    isScrollControlled: true,
+    builder: (sheetContext) => _AddressEditorSheetBody(
+      existing: existing,
+      onSave: (updated) {
+        onSave(updated);
+        Navigator.pop(sheetContext);
+      },
+    ),
+  );
+}
+
+class _AddressEditorSheetBody extends StatefulWidget {
+  const _AddressEditorSheetBody({
+    this.existing,
+    required this.onSave,
+  });
+
+  final AddressModel? existing;
+  final ValueChanged<AddressModel> onSave;
+
+  @override
+  State<_AddressEditorSheetBody> createState() =>
+      _AddressEditorSheetBodyState();
+}
+
+class _AddressEditorSheetBodyState extends State<_AddressEditorSheetBody> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _labelCtrl;
+  late final TextEditingController _addrCtrl;
+  late final TextEditingController _landmarkCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _labelCtrl = TextEditingController(text: widget.existing?.label ?? 'Home');
+    _addrCtrl =
+        TextEditingController(text: widget.existing?.fullAddress ?? '');
+    _landmarkCtrl =
+        TextEditingController(text: widget.existing?.landmark ?? '');
+  }
+
+  @override
+  void dispose() {
+    _labelCtrl.dispose();
+    _addrCtrl.dispose();
+    _landmarkCtrl.dispose();
+    super.dispose();
+  }
+
+  void _handleSave() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final updated = AddressModel(
+      id: widget.existing?.id ??
+          'addr_${DateTime.now().millisecondsSinceEpoch}',
+      label: _labelCtrl.text.trim().isEmpty ? 'Home' : _labelCtrl.text.trim(),
+      fullAddress: _addrCtrl.text.trim(),
+      landmark: _landmarkCtrl.text.trim(),
+      isDefault: widget.existing?.isDefault ?? false,
+    );
+    widget.onSave(updated);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Form(
+      key: _formKey,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.existing == null ? 'Add Delivery Address' : 'Edit Address',
+              style: AppTextStyles.h2,
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              key: const Key('address_sheet_label_field'),
+              controller: _labelCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Label (e.g. Home, Work)',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('address_sheet_full_field'),
+              controller: _addrCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Full Address *',
+                hintText: 'House/Flat No, Street, Area, City',
+              ),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Please enter your delivery address'
+                  : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('address_sheet_landmark_field'),
+              controller: _landmarkCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Landmark (Optional)',
+              ),
+            ),
+            const SizedBox(height: 16),
+            CustomAppButton(
+              key: const Key('address_sheet_save_button'),
+              label: 'Save Address',
+              onPressed: _handleSave,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shared modal bottom sheet for selecting, adding, or editing saved delivery addresses.
 Future<void> showAddressSelectionSheet(
   BuildContext context, {
   required String title,
   required List<AddressModel> addresses,
   required String selectedAddressId,
   required ValueChanged<String> onSelectAddress,
+  ValueChanged<AddressModel>? onSaveAddress,
 }) {
   return showAppBottomSheet<void>(
     context,
@@ -126,28 +252,73 @@ Future<void> showAddressSelectionSheet(
       children: [
         Text(title, style: AppTextStyles.h2),
         const SizedBox(height: 12),
-        if (addresses.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
+        if (addresses.isEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              'No saved addresses yet. Enter your delivery address at checkout.',
+              'No saved addresses yet. Add your delivery address below or enter it at checkout.',
               style: AppTextStyles.bodyMuted,
             ),
-          )
-        else
-          ...addresses.map(
-          (address) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: AddressCard(
-              address: address,
-              isSelected: selectedAddressId == address.id,
-              onSelect: () {
-                onSelectAddress(address.id);
+          ),
+          if (onSaveAddress != null) ...[
+            const SizedBox(height: 12),
+            CustomAppButton(
+              key: const Key('home_sheet_add_address_button'),
+              label: 'Add Address',
+              icon: Icons.add_location_alt_outlined,
+              onPressed: () {
                 Navigator.pop(sheetContext);
+                showAddressEditorSheet(context, onSave: onSaveAddress);
               },
             ),
+          ],
+        ] else ...[
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: addresses
+                    .map(
+                      (address) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: AddressCard(
+                          address: address,
+                          isSelected: selectedAddressId == address.id,
+                          onSelect: () {
+                            onSelectAddress(address.id);
+                            Navigator.pop(sheetContext);
+                          },
+                          onEdit: onSaveAddress == null
+                              ? null
+                              : () {
+                                  Navigator.pop(sheetContext);
+                                  showAddressEditorSheet(
+                                    context,
+                                    existing: address,
+                                    onSave: onSaveAddress,
+                                  );
+                                },
+                        ),
+                      ),
+                    )
+                    .toList(growable: false),
+              ),
+            ),
           ),
-        ),
+          if (onSaveAddress != null) ...[
+            const SizedBox(height: 6),
+            CustomAppButton(
+              key: const Key('home_sheet_add_new_address_button'),
+              label: 'Add New Address',
+              icon: Icons.add_rounded,
+              isOutlined: true,
+              onPressed: () {
+                Navigator.pop(sheetContext);
+                showAddressEditorSheet(context, onSave: onSaveAddress);
+              },
+            ),
+          ],
+        ],
       ],
     ),
   );

@@ -9,6 +9,7 @@ import 'data/dummy_food_data.dart';
 import 'providers/cart_provider.dart';
 import 'providers/meal_availability_provider.dart';
 import 'providers/menu_provider.dart';
+import 'providers/theme_provider.dart';
 import 'services/auth_service.dart';
 import 'services/session_store.dart';
 
@@ -40,6 +41,7 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp>
     with WidgetsBindingObserver {
   late final CartProvider _cartProvider;
   late final MenuProvider _menuProvider;
+  late final ThemeProvider _themeProvider;
   late final AuthService _authService;
   late final GoRouter _router;
 
@@ -54,6 +56,7 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp>
     if (imageCache.maximumSizeBytes < (100 << 20)) {
       imageCache.maximumSizeBytes = 100 << 20;
     }
+    _themeProvider = ThemeProvider(sessionStore: widget.sessionStore);
     _cartProvider = CartProvider(sessionStore: widget.sessionStore);
     _menuProvider = MenuProvider(
       autoLoad: widget.enforceMealTime,
@@ -83,6 +86,7 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp>
     _router.dispose();
     _menuProvider.dispose();
     _cartProvider.dispose();
+    _themeProvider.dispose();
     super.dispose();
   }
 
@@ -95,14 +99,22 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp>
       child: MultiProvider(
         providers: [
           Provider<AuthService>.value(value: _authService),
+          ChangeNotifierProvider.value(value: _themeProvider),
           ChangeNotifierProvider.value(value: _cartProvider),
           ChangeNotifierProvider.value(value: _menuProvider),
         ],
-        child: MaterialApp.router(
-          title: RestaurantProfile.name,
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightTheme,
-          routerConfig: _router,
+        child: AnimatedBuilder(
+          animation: _themeProvider,
+          builder: (context, _) {
+            return MaterialApp.router(
+              title: RestaurantProfile.name,
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              themeMode: _themeProvider.themeMode,
+              routerConfig: _router,
+            );
+          },
         ),
       ),
     );

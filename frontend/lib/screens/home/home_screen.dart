@@ -150,7 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text('Sort Dishes', style: AppTextStyles.h2),
                     ),
                     if (_sortOption != HomeSortOption.recommended)
@@ -172,7 +172,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Choose how dishes are ordered on Home',
                   style: AppTextStyles.bodyMuted,
                 ),
@@ -283,13 +283,13 @@ class _HomeScreenState extends State<HomeScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Notifications', style: AppTextStyles.h2),
+          Text('Notifications', style: AppTextStyles.h2),
           const SizedBox(height: 12),
-          const ListTile(
+          ListTile(
             contentPadding: EdgeInsets.zero,
             leading: CircleAvatar(
               backgroundColor: AppColors.primarySoft,
-              child: Icon(
+              child: const Icon(
                 Icons.local_offer_rounded,
                 color: AppColors.primary,
               ),
@@ -305,18 +305,18 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const CircleAvatar(
+            leading: CircleAvatar(
               backgroundColor: AppColors.successSoft,
-              child: Icon(
+              child: const Icon(
                 Icons.soup_kitchen_rounded,
                 color: AppColors.success,
               ),
             ),
-            title: const Text(
+            title: Text(
               'Order #SC-10428 is being prepared',
               style: AppTextStyles.title,
             ),
-            subtitle: const Text(
+            subtitle: Text(
               'Estimated delivery in 18 mins.',
               style: AppTextStyles.bodyMuted,
             ),
@@ -332,6 +332,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final menu = context.watch<MenuProvider>();
     final bestSellers = _filterAndSortFoods(menu.bestSellerFoods);
     final recommended = _filterAndSortFoods(menu.activeRecommendedDishes);
@@ -346,7 +347,7 @@ class _HomeScreenState extends State<HomeScreen> {
               duration: const Duration(milliseconds: 180),
               decoration: BoxDecoration(
                 color: AppColors.secondary,
-                border: const Border(
+                border: Border(
                   bottom: BorderSide(color: AppColors.border),
                 ),
                 boxShadow: _isScrolled
@@ -375,6 +376,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           addresses: cart.addresses,
                           selectedAddressId: selectedAddress.id,
                           onSelectAddress: cart.selectAddress,
+                          onSaveAddress: cart.addOrUpdateAddress,
                         ),
                         onNotificationTap: () =>
                             _showNotificationsSheet(context),
@@ -441,7 +443,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             'Sorted by: ${_sortOption.label}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textDark,
@@ -590,7 +592,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: AppColors.primary,
                         ),
                         const SizedBox(height: 8),
-                        const Text(
+                        Text(
                           'No Dishes Open Right Now',
                           style: AppTextStyles.h3,
                         ),

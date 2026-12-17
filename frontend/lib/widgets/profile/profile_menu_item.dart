@@ -23,6 +23,7 @@ class ProfileMenuItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final tint = isDestructive ? AppColors.nonVegRed : AppColors.primary;
 
     return InkWell(
@@ -63,7 +64,7 @@ class ProfileMenuItem extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
               color: AppColors.textMuted,
               size: 20,

@@ -69,7 +69,7 @@ class _RecommendedDishesScreenState extends State<RecommendedDishesScreen> {
             ),
             const SizedBox(height: 16),
             if (filtered.isEmpty)
-              const CustomEmptyState(
+              CustomEmptyState(
                 icon: Icons.restaurant_menu_rounded,
                 title: 'No Recommended Dishes Found',
                 subtitle:

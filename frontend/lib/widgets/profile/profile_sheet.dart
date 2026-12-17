@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../data/dummy_food_data.dart';
 import '../../providers/cart_provider.dart';
+import '../../providers/theme_provider.dart';
 import '../checkout/address_card.dart';
 import '../common/custom_app_button.dart';
 import 'profile_menu_item.dart';
@@ -43,7 +45,7 @@ class _ProfileSheetContent extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Edit Profile', style: AppTextStyles.h2),
+          Text('Edit Profile', style: AppTextStyles.h2),
           const SizedBox(height: 14),
           TextField(
             controller: nameCtrl,
@@ -153,6 +155,10 @@ class _ProfileSheetContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
+    final isDark = context.select<ThemeProvider, bool>(
+      (theme) => theme.isDark,
+    );
     final summary = context.select<CartProvider, _ProfileSummary>(
       (cart) => _ProfileSummary(
         name: cart.customerName,
@@ -181,7 +187,7 @@ class _ProfileSheetContent extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text('Profile', style: AppTextStyles.h2),
                 ),
                 IconButton(
@@ -241,6 +247,41 @@ class _ProfileSheetContent extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             SurfaceCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Appearance', style: AppTextStyles.title),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _ThemeOptionCard(
+                          key: const Key('profile_light_theme_option'),
+                          label: 'Light Theme',
+                          icon: Icons.light_mode_rounded,
+                          isSelected: !isDark,
+                          onTap: () =>
+                              context.read<ThemeProvider>().setLightTheme(),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _ThemeOptionCard(
+                          key: const Key('profile_dark_theme_option'),
+                          label: 'Dark Theme',
+                          icon: Icons.dark_mode_rounded,
+                          isSelected: isDark,
+                          onTap: () =>
+                              context.read<ThemeProvider>().setDarkTheme(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            SurfaceCard(
               padding: EdgeInsets.zero,
               child: Column(
                 children: [
@@ -253,7 +294,7 @@ class _ProfileSheetContent extends StatelessWidget {
                       parentContext.push('/orders');
                     },
                   ),
-                  const Divider(height: 1, color: AppColors.divider),
+                  Divider(height: 1, color: AppColors.divider),
                   ProfileMenuItem(
                     icon: Icons.location_on_outlined,
                     title: 'Saved Addresses',
@@ -267,24 +308,25 @@ class _ProfileSheetContent extends StatelessWidget {
                         addresses: cart.addresses,
                         selectedAddressId: cart.selectedAddress.id,
                         onSelectAddress: cart.selectAddress,
+                        onSaveAddress: cart.addOrUpdateAddress,
                       );
                     },
                   ),
-                  const Divider(height: 1, color: AppColors.divider),
+                  Divider(height: 1, color: AppColors.divider),
                   ProfileMenuItem(
                     icon: Icons.support_agent_rounded,
                     title: 'Help & Support',
                     subtitle: 'Call or email customer care',
                     onTap: _showSupportDialog,
                   ),
-                  const Divider(height: 1, color: AppColors.divider),
+                  Divider(height: 1, color: AppColors.divider),
                   ProfileMenuItem(
                     icon: Icons.storefront_rounded,
                     title: 'About ${RestaurantProfile.name}',
                     subtitle: 'Our kitchen story & standards',
                     onTap: _showAboutRestaurantDialog,
                   ),
-                  const Divider(height: 1, color: AppColors.divider),
+                  Divider(height: 1, color: AppColors.divider),
                   ProfileMenuItem(
                     icon: Icons.logout_rounded,
                     title: 'Logout',
@@ -330,4 +372,61 @@ class _ProfileSummary {
   @override
   int get hashCode =>
       Object.hash(name, phone, email, orderCount, addressCount);
+}
+
+class _ThemeOptionCard extends StatelessWidget {
+  const _ThemeOptionCard({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primarySoft : AppColors.background,
+          borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : AppColors.border,
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 18,
+              color: isSelected ? AppColors.primary : AppColors.textMuted,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected ? AppColors.primary : AppColors.textDark,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
