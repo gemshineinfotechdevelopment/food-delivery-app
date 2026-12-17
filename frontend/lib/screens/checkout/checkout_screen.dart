@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -30,12 +31,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   late TextEditingController _landmarkController;
   String _paymentMethod = 'Cash on Delivery';
   bool _submitting = false;
+  bool _hasAttemptedSubmit = false;
+
+  static final RegExp _alphaOnlyNameRegex = RegExp(r'^[a-zA-Z]+(?:\s+[a-zA-Z]+)*$');
+
+  static bool _isValidAlphaName(String value) {
+    final trimmed = value.trim();
+    return trimmed.isNotEmpty && _alphaOnlyNameRegex.hasMatch(trimmed);
+  }
 
   @override
   void initState() {
     super.initState();
     final cart = context.read<CartProvider>();
-    _nameController = TextEditingController(text: cart.customerName);
+    final initialName = cart.customerName.trim();
+    _nameController = TextEditingController(
+      text: _isValidAlphaName(initialName) ? initialName : '',
+    );
     _phoneController = TextEditingController(text: cart.customerPhone);
     _addressLabelController = TextEditingController(text: 'Home');
     _addressLineController = TextEditingController();
@@ -46,10 +58,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final cart = context.watch<CartProvider>();
-    if (_nameController.text.trim().isEmpty &&
-        cart.customerName.trim().isNotEmpty) {
-      _nameController.text = cart.customerName.trim();
-    }
     if (_phoneController.text.trim().isEmpty &&
         cart.customerPhone.trim().isNotEmpty) {
       _phoneController.text = cart.customerPhone.trim();
@@ -138,6 +146,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _placeOrder(CartProvider cart, MenuProvider menu) async {
+    if (!_hasAttemptedSubmit) {
+      setState(() => _hasAttemptedSubmit = true);
+    }
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     for (final item in cart.items) {
@@ -241,6 +252,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               padding: const EdgeInsets.all(AppDimensions.lg),
               child: Form(
                 key: _formKey,
+                autovalidateMode: _hasAttemptedSubmit
+                    ? AutovalidateMode.onUserInteraction
+                    : AutovalidateMode.disabled,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -255,15 +269,39 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           ),
                           const SizedBox(height: 12),
                           TextFormField(
+                            key: const Key('checkout_customer_name_field'),
                             controller: _nameController,
+                            keyboardType: TextInputType.name,
+                            textCapitalization: TextCapitalization.words,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                RegExp(r'[a-zA-Z\s]'),
+                              ),
+                            ],
                             decoration: const InputDecoration(
-                              labelText: 'Customer Name',
+                              label: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('Customer Name'),
+                                  Text(
+                                    ' *',
+                                    style: TextStyle(color: AppColors.nonVegRed),
+                                  ),
+                                ],
+                              ),
+                              hintText: 'Enter customer name (letters only)',
                               prefixIcon: Icon(Icons.person_outline_rounded),
                             ),
-                            validator: (value) =>
-                                value == null || value.trim().isEmpty
-                                    ? 'Please enter customer name'
-                                    : null,
+                            validator: (value) {
+                              final trimmed = value?.trim() ?? '';
+                              if (trimmed.isEmpty) {
+                                return 'Customer name is required';
+                              }
+                              if (!_alphaOnlyNameRegex.hasMatch(trimmed)) {
+                                return 'Only alphabetic characters are allowed';
+                              }
+                              return null;
+                            },
                           ),
                           const SizedBox(height: 12),
                           TextFormField(
