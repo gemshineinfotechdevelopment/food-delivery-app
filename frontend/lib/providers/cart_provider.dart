@@ -54,6 +54,7 @@ class CartProvider extends ChangeNotifier {
   String _customerPhone = '';
   String _customerEmail = '';
   bool _isLoggedIn = false;
+  bool _isGuest = false;
 
   List<CartItemModel> get items => List.unmodifiable(_items);
   List<OrderModel> get orders => List.unmodifiable(_orders);
@@ -65,6 +66,8 @@ class CartProvider extends ChangeNotifier {
   String get customerPhone => _customerPhone;
   String get customerEmail => _customerEmail;
   bool get isLoggedIn => _isLoggedIn;
+  bool get isGuest => _isGuest;
+  bool get canAccessApp => _isLoggedIn || _isGuest;
   bool get hasSavedAddress => _addresses.isNotEmpty;
   bool get isFirstTimeCustomer =>
       _customerName.trim().isEmpty || _addresses.isEmpty;
@@ -316,10 +319,17 @@ class CartProvider extends ChangeNotifier {
         _customerEmail = verifiedUser.email.trim();
       }
     }
+    _isGuest = false;
     _isLoggedIn = true;
     _persistAndNotify();
     unawaited(syncCustomerProfileFromBackend());
     return true;
+  }
+
+  /// Allows temporary browsing without OTP login when the user taps "Skip for now".
+  void skipLogin() {
+    _isGuest = true;
+    notifyListeners();
   }
 
   Future<void> syncCustomerProfileFromBackend() async {
@@ -378,8 +388,9 @@ class CartProvider extends ChangeNotifier {
   }
 
   void logout() {
-    if (!_isLoggedIn) return;
+    if (!_isLoggedIn && !_isGuest) return;
     _isLoggedIn = false;
+    _isGuest = false;
     _customerName = '';
     _customerPhone = '';
     _customerEmail = '';

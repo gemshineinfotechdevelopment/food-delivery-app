@@ -49,7 +49,10 @@ class OtpCodeInput extends StatelessWidget {
 
                   Color borderColor = AppColors.border;
                   Color fillColor = AppColors.background;
-                  if (hasError) {
+                  if (!enabled) {
+                    borderColor = AppColors.border;
+                    fillColor = const Color(0xFFF1F5F9);
+                  } else if (hasError) {
                     borderColor = AppColors.nonVegRed;
                     fillColor = const Color(0xFFFFF5F5);
                   } else if (isCurrent) {
@@ -70,19 +73,21 @@ class OtpCodeInput extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: borderColor,
-                          width: isCurrent || hasError ? 1.8 : 1.2,
+                          width: (isCurrent || hasError) && enabled ? 1.8 : 1.2,
                         ),
                       ),
                       child: Text(
-                        hasChar ? char : (isCurrent ? '|' : '•'),
+                        hasChar ? char : (isCurrent && enabled ? '|' : '•'),
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
-                          color: hasChar
-                              ? AppColors.textDark
-                              : isCurrent
-                                  ? AppColors.primary
-                                  : AppColors.textMuted.withValues(alpha: 0.45),
+                          color: !enabled
+                              ? AppColors.textMuted.withValues(alpha: 0.5)
+                              : hasChar
+                                  ? AppColors.textDark
+                                  : isCurrent
+                                      ? AppColors.primary
+                                      : AppColors.textMuted.withValues(alpha: 0.45),
                         ),
                       ),
                     ),

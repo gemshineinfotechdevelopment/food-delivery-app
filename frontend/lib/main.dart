@@ -56,8 +56,9 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp>
     if (imageCache.maximumSizeBytes < (100 << 20)) {
       imageCache.maximumSizeBytes = 100 << 20;
     }
-    _themeProvider = ThemeProvider(sessionStore: widget.sessionStore);
-    _cartProvider = CartProvider(sessionStore: widget.sessionStore);
+    final effectiveSessionStore = widget.sessionStore ?? createSessionStore();
+    _themeProvider = ThemeProvider(sessionStore: effectiveSessionStore);
+    _cartProvider = CartProvider(sessionStore: effectiveSessionStore);
     _menuProvider = MenuProvider(
       autoLoad: widget.enforceMealTime,
       enablePolling: widget.enablePolling,
@@ -68,6 +69,7 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp>
         widget.authService ??
         AuthService(
           nowProvider: widget.nowProvider,
+          sessionStore: effectiveSessionStore,
           allowOfflineFallback: !widget.enablePolling,
         );
     _router = AppRoutes.createRouter(_cartProvider);
