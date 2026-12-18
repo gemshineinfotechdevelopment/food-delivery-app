@@ -27,13 +27,26 @@ export async function OPTIONS() {
 export async function GET(request: NextRequest) {
   await connection();
   const phone = (request.nextUrl.searchParams.get("phone") ?? "").trim();
-  const normalizedPhoneDigits = phone.replace(/\D/g, "");
+  const rawIds = (request.nextUrl.searchParams.get("ids") ?? "").trim();
+  const requestedIds = new Set(
+    rawIds
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0),
+  );
+  const rawDigits = phone.replace(/\D/g, "");
+  const normalizedPhoneKey =
+    rawDigits.length >= 10 ? rawDigits.slice(-10) : rawDigits;
   const panelSession = await getRequestPanelSession(request, [
     "super-admin",
     "admin",
   ]);
 
-  if (!panelSession && normalizedPhoneDigits.length < 6) {
+  if (
+    !panelSession &&
+    normalizedPhoneKey.length < 6 &&
+    requestedIds.size === 0
+  ) {
     return NextResponse.json(
       { error: "Provide a valid phone number or sign in to list orders." },
       { status: 401 },
@@ -41,11 +54,20 @@ export async function GET(request: NextRequest) {
   }
 
   const orders = await listOrders();
-  const filtered = phone
-    ? orders.filter((o) =>
-        o.customerPhone.replace(/\D/g, "").includes(normalizedPhoneDigits),
-      )
-    : orders;
+  const filtered =
+    normalizedPhoneKey.length >= 6 || requestedIds.size > 0
+      ? orders.filter((o) => {
+          const orderDigits = o.customerPhone.replace(/\D/g, "");
+          const orderPhoneKey =
+            orderDigits.length >= 10 ? orderDigits.slice(-10) : orderDigits;
+          const matchesPhone =
+            normalizedPhoneKey.length >= 6 &&
+            (orderPhoneKey.includes(normalizedPhoneKey) ||
+              normalizedPhoneKey.includes(orderPhoneKey));
+          const matchesId = requestedIds.has(o.id);
+          return matchesPhone || matchesId;
+        })
+      : orders;
   return NextResponse.json({ orders: filtered });
 }
 

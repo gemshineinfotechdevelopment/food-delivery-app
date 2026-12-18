@@ -8,6 +8,7 @@ import '../models/address_model.dart';
 import '../models/auth_user_model.dart';
 import '../models/cart_item_model.dart';
 import '../models/food_model.dart';
+import '../models/meal_time_model.dart';
 import '../models/order_model.dart';
 import '../services/api_service.dart';
 import '../services/cart_service.dart';
@@ -34,6 +35,8 @@ class CartProvider extends ChangeNotifier {
   final List<OrderModel> _orders = [];
   final List<AddressModel> _addresses = [];
   final List<String> _recentSearches = List.of(DummyFoodData.recentSearches);
+  Timer? _orderPollingTimer;
+  bool _isSyncingOrders = false;
 
   static final RegExp _placeholderCustomerNameRegex = RegExp(
     r'^Customer\s+\d{4}$',
@@ -319,7 +322,33 @@ class CartProvider extends ChangeNotifier {
     _isLoggedIn = true;
     _persistAndNotify();
     unawaited(syncCustomerProfileFromBackend());
+    unawaited(syncOrdersFromBackend());
     return true;
+  }
+
+  void startOrderStatusPolling({
+    Duration interval = const Duration(seconds: 5),
+  }) {
+    _orderPollingTimer?.cancel();
+    if (_isLoggedIn) {
+      unawaited(syncOrdersFromBackend());
+    }
+    _orderPollingTimer = Timer.periodic(interval, (_) {
+      if (_isLoggedIn) {
+        unawaited(syncOrdersFromBackend());
+      }
+    });
+  }
+
+  void stopOrderStatusPolling() {
+    _orderPollingTimer?.cancel();
+    _orderPollingTimer = null;
+  }
+
+  @override
+  void dispose() {
+    stopOrderStatusPolling();
+    super.dispose();
   }
 
   Future<void> syncCustomerProfileFromBackend() async {
@@ -453,10 +482,17 @@ class CartProvider extends ChangeNotifier {
 
   Future<void> syncOrdersFromBackend() async {
     final phone = _customerPhone.trim();
-    if (!_isLoggedIn || phone.isEmpty) return;
+    final trackedIds =
+        _orders.map((o) => o.id.trim()).where((id) => id.isNotEmpty).toList();
+    if (!_isLoggedIn || (phone.isEmpty && trackedIds.isEmpty)) return;
+    if (_isSyncingOrders) return;
+    _isSyncingOrders = true;
 
     try {
-      final remoteOrders = await ApiService.fetchOrdersByPhone(phone);
+      final remoteOrders = await ApiService.fetchOrdersByPhone(
+        phone,
+        orderIds: trackedIds,
+      );
       if (remoteOrders.isEmpty) return;
 
       var changed = false;
@@ -469,11 +505,15 @@ class CartProvider extends ChangeNotifier {
         if (id.isEmpty) continue;
         final nextStatus = _parseOrderStatus(raw['status']?.toString());
         final total = (raw['totalAmount'] as num?)?.toDouble() ?? 0.0;
+        final nextEstimated = nextStatus == OrderStatus.delivered
+            ? 'Delivered'
+            : '25-30 mins';
 
         final idx = existingIndex[id];
         if (idx != null) {
           final current = _orders[idx];
-          if (current.status != nextStatus) {
+          if (current.status != nextStatus ||
+              current.estimatedDeliveryTime != nextEstimated) {
             _orders[idx] = OrderModel(
               id: current.id,
               items: current.items,
@@ -483,7 +523,7 @@ class CartProvider extends ChangeNotifier {
               discount: current.discount,
               totalAmount: current.totalAmount,
               orderDate: current.orderDate,
-              estimatedDeliveryTime: current.estimatedDeliveryTime,
+              estimatedDeliveryTime: nextEstimated,
               status: nextStatus,
               deliveryAddress: current.deliveryAddress,
               paymentMethod: current.paymentMethod,
@@ -504,8 +544,7 @@ class CartProvider extends ChangeNotifier {
               discount: 0,
               totalAmount: total,
               orderDate: (raw['orderDate'] ?? 'Recent').toString(),
-              estimatedDeliveryTime:
-                  nextStatus == OrderStatus.delivered ? 'Delivered' : '25-30 mins',
+              estimatedDeliveryTime: nextEstimated,
               status: nextStatus,
               deliveryAddress:
                   (raw['deliveryAddress'] ?? 'Saved Delivery Address').toString(),
@@ -524,6 +563,8 @@ class CartProvider extends ChangeNotifier {
       }
     } catch (_) {
       // Keep local orders when backend is unavailable.
+    } finally {
+      _isSyncingOrders = false;
     }
   }
 
@@ -566,7 +607,7 @@ class CartProvider extends ChangeNotifier {
     required String deliveryAddress,
     required String paymentMethod,
   }) async {
-    final orderId = 'SC-${10430 + _orders.length}';
+    final orderId = '${10001 + _orders.length}';
     final itemsPayload = _items
         .map(
           (cartItem) => <String, dynamic>{
@@ -587,7 +628,9 @@ class CartProvider extends ChangeNotifier {
     final trimmedName = customerName.trim();
     final trimmedPhone = customerPhone.trim();
 
+    final formattedTime = _formatOrderTimestamp();
     var resolvedOrderId = orderId;
+    var resolvedOrderDate = formattedTime;
     try {
       final serverResult = await ApiService.submitOrder(
         id: orderId,
@@ -597,13 +640,17 @@ class CartProvider extends ChangeNotifier {
         itemsSummary: itemsSummary,
         totalAmount: totalAmount,
         paymentMethod: paymentMethod,
-        orderDate: 'Just now',
+        orderDate: formattedTime,
         couponCode: _appliedCoupon?.code,
         items: itemsPayload,
       );
       if (serverResult?.orderId != null &&
           serverResult!.orderId!.trim().isNotEmpty) {
         resolvedOrderId = serverResult.orderId!.trim();
+      }
+      if (serverResult?.orderDate != null &&
+          serverResult!.orderDate!.trim().isNotEmpty) {
+        resolvedOrderDate = serverResult.orderDate!.trim();
       }
     } on OrderRejectedException catch (e) {
       return (
@@ -621,6 +668,7 @@ class CartProvider extends ChangeNotifier {
       customerPhone: customerPhone,
       deliveryAddress: deliveryAddress,
       paymentMethod: paymentMethod,
+      orderDate: resolvedOrderDate,
     );
     return (order: order, error: null, priceMismatch: false);
   }
@@ -631,7 +679,7 @@ class CartProvider extends ChangeNotifier {
     required String deliveryAddress,
     required String paymentMethod,
   }) {
-    final orderId = 'SC-${10430 + _orders.length}';
+    final orderId = '${10001 + _orders.length}';
     final couponCode = _appliedCoupon?.code;
     final itemsPayload = _items
         .map(
@@ -675,13 +723,42 @@ class CartProvider extends ChangeNotifier {
     return order;
   }
 
+  static String _formatOrderTimestamp([DateTime? istTime]) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final now = istTime ?? MealTimeSlot.currentIstTime();
+    final day = now.day.toString().padLeft(2, '0');
+    final month = months[now.month - 1];
+    final hour12 = now.hour % 12 == 0 ? 12 : now.hour % 12;
+    final minute = now.minute.toString().padLeft(2, '0');
+    final meridiem = now.hour >= 12 ? 'PM' : 'AM';
+    return '$day $month ${now.year}, $hour12:$minute $meridiem';
+  }
+
   OrderModel _recordPlacedOrder({
     required String orderId,
     required String customerName,
     required String customerPhone,
     required String deliveryAddress,
     required String paymentMethod,
+    String? orderDate,
   }) {
+    final resolvedDate =
+        (orderDate != null && orderDate.trim().isNotEmpty)
+            ? orderDate.trim()
+            : _formatOrderTimestamp();
     final order = OrderModel(
       id: orderId,
       items: _items
@@ -700,7 +777,7 @@ class CartProvider extends ChangeNotifier {
       tax: tax,
       discount: discount,
       totalAmount: totalAmount,
-      orderDate: 'Just now',
+      orderDate: resolvedDate,
       estimatedDeliveryTime: '25-30 mins',
       status: OrderStatus.confirmed,
       deliveryAddress: deliveryAddress,

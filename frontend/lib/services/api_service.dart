@@ -277,7 +277,8 @@ class ApiService {
     );
   }
 
-  static Future<({String? orderId, double? totalAmount})?> submitOrder({
+  static Future<({String? orderId, double? totalAmount, String? orderDate})?>
+      submitOrder({
     required String id,
     required String customerName,
     required String customerPhone,
@@ -319,18 +320,26 @@ class ApiService {
       final serverOrderId = orderMap is Map && orderMap['id'] != null
           ? orderMap['id'].toString().trim()
           : null;
+      final serverOrderDate = orderMap is Map && orderMap['orderDate'] != null
+          ? orderMap['orderDate'].toString().trim()
+          : null;
       double? serverTotal;
       if (serverPricing is Map && serverPricing['totalAmount'] is num) {
         serverTotal = (serverPricing['totalAmount'] as num).toDouble();
       } else if (orderMap is Map && orderMap['totalAmount'] is num) {
         serverTotal = (orderMap['totalAmount'] as num).toDouble();
       }
-      if (serverOrderId != null || serverTotal != null) {
+      if (serverOrderId != null ||
+          serverTotal != null ||
+          serverOrderDate != null) {
         return (
           orderId: (serverOrderId != null && serverOrderId.isNotEmpty)
               ? serverOrderId
               : null,
           totalAmount: serverTotal,
+          orderDate: (serverOrderDate != null && serverOrderDate.isNotEmpty)
+              ? serverOrderDate
+              : null,
         );
       }
       return null;
@@ -357,13 +366,19 @@ class ApiService {
   }
 
   static Future<List<Map<String, dynamic>>> fetchOrdersByPhone(
-    String rawPhone,
-  ) async {
+    String rawPhone, {
+    List<String> orderIds = const [],
+  }) async {
     final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
-    if (digits.length < 6) return const [];
+    final cleanedIds =
+        orderIds.map((id) => id.trim()).where((id) => id.isNotEmpty).toList();
+    if (digits.length < 6 && cleanedIds.isEmpty) return const [];
     final response = await client.get<Map<String, dynamic>>(
       '/api/orders',
-      queryParameters: {'phone': digits},
+      queryParameters: {
+        if (digits.length >= 6) 'phone': digits,
+        if (cleanedIds.isNotEmpty) 'ids': cleanedIds.join(','),
+      },
     );
     final list = response.data?['orders'];
     if (list is! List) return const [];

@@ -66,6 +66,9 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp>
       nowProvider: widget.nowProvider,
     );
     _menuProvider.addListener(_onMenuUpdated);
+    if (widget.enablePolling) {
+      _cartProvider.startOrderStatusPolling();
+    }
     _authService =
         widget.authService ??
         AuthService(
@@ -80,6 +83,7 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && widget.enablePolling) {
       _menuProvider.refreshMenu(showLoader: false);
+      _cartProvider.syncOrdersFromBackend();
     }
   }
 

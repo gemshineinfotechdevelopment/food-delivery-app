@@ -313,7 +313,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             title: Text(
-              'Order #SC-10428 is being prepared',
+              'Order #10428 is being prepared',
               style: AppTextStyles.title,
             ),
             subtitle: Text(
@@ -322,7 +322,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             onTap: () {
               Navigator.pop(sheetContext);
-              context.push('/orders/SC-10428');
+              context.push('/orders/10428');
             },
           ),
         ],

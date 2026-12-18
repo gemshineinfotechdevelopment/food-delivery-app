@@ -59,6 +59,39 @@ const DEFAULT_CATEGORY_MEAL_TIMES: Record<string, string[]> = {
   beverages: ["breakfast", "lunch", "evening_snacks", "dinner"],
 };
 
+function formatOrderTimestampIst(raw?: string | Date | null): string {
+  const date =
+    raw instanceof Date
+      ? raw
+      : typeof raw === "string" && raw.trim()
+        ? new Date(raw)
+        : new Date();
+  const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
+  return safeDate.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+function normalizeOrderDateDisplay(
+  rawOrderDate: unknown,
+  createdAt?: unknown,
+): string {
+  const trimmed =
+    typeof rawOrderDate === "string" ? rawOrderDate.trim() : "";
+  if (trimmed && !/^just\s*now$/i.test(trimmed)) {
+    return trimmed;
+  }
+  const rawCreatedAt =
+    typeof createdAt === "string" ? createdAt.trim() : undefined;
+  return formatOrderTimestampIst(rawCreatedAt);
+}
+
 export function isMealTimeOpenNow(
   mealTime: Pick<AdminMealTime, "startTime" | "endTime" | "isActive"> & {
     manualOverride?: MealManualOverride;
@@ -514,7 +547,7 @@ const INITIAL_DATABASE: AdminDatabase = {
   ],
   orders: [
     {
-      id: "SC-10428",
+      id: "10428",
       customerName: "Aarav Sharma",
       customerPhone: "+91 98765 43210",
       itemsSummary: "Hyderabadi Dum Biryani × 1, Signature Mango Lassi × 1",
@@ -524,7 +557,7 @@ const INITIAL_DATABASE: AdminDatabase = {
       orderDate: "Today, 1:15 PM",
     },
     {
-      id: "SC-10391",
+      id: "10391",
       customerName: "Priya Nair",
       customerPhone: "+91 98220 11445",
       itemsSummary: "Paneer Tikka Makhani Bowl × 2, Belgian Choco Lava Cake × 1",
@@ -534,7 +567,7 @@ const INITIAL_DATABASE: AdminDatabase = {
       orderDate: "Yesterday, 8:20 PM",
     },
     {
-      id: "SC-10312",
+      id: "10312",
       customerName: "Rohan Verma",
       customerPhone: "+91 99001 77654",
       itemsSummary: "Crispy Ghee Masala Dosa × 2, Classic Chicken Fried Rice × 1",
@@ -1101,7 +1134,7 @@ async function readDb(): Promise<AdminDatabase> {
       totalAmount: Number(row.total_amount ?? 0),
       status: (row.status as OrderStatus) ?? "placed",
       paymentMethod: String(row.payment_method ?? "Cash on Delivery"),
-      orderDate: String(row.order_date ?? ""),
+      orderDate: normalizeOrderDateDisplay(row.order_date, row.created_at),
       ...(row.created_at ? { createdAt: String(row.created_at) } : {}),
     }));
 
@@ -2229,14 +2262,21 @@ export async function listOrders(): Promise<AdminOrderSummary[]> {
   return (await readDb()).orders;
 }
 
-function generateUniqueOrderId(existingIds: Set<string>): string {
-  for (let attempt = 0; attempt < 25; attempt += 1) {
-    const candidate = `SC-${Math.floor(10000 + Math.random() * 90000)}`;
-    if (!existingIds.has(candidate)) {
-      return candidate;
+function generateNextNumericOrderId(existingIds: Set<string>): string {
+  let maxId = 10000;
+  for (const rawId of existingIds) {
+    if (/^\d+$/.test(rawId)) {
+      const parsed = Number(rawId);
+      if (Number.isSafeInteger(parsed) && parsed > maxId) {
+        maxId = parsed;
+      }
     }
   }
-  return `SC-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
+  let candidate = maxId + 1;
+  while (existingIds.has(String(candidate))) {
+    candidate += 1;
+  }
+  return String(candidate);
 }
 
 export async function createOrder(input: {
@@ -2253,10 +2293,11 @@ export async function createOrder(input: {
   const db = await readDb();
   const existingIds = new Set(db.orders.map((o) => o.id));
   const requestedId = input.id?.trim() ?? "";
+  const isPureNumeric = /^\d+$/.test(requestedId);
   const resolvedId =
-    requestedId && !existingIds.has(requestedId)
+    isPureNumeric && !existingIds.has(requestedId)
       ? requestedId
-      : generateUniqueOrderId(existingIds);
+      : generateNextNumericOrderId(existingIds);
 
   const initialStatus: OrderStatus = db.settings.autoConfirmOrders
     ? "confirmed"
@@ -2270,14 +2311,7 @@ export async function createOrder(input: {
     totalAmount: Math.round(input.totalAmount * 100) / 100,
     status: initialStatus,
     paymentMethod: input.paymentMethod?.trim() || "Cash on Delivery",
-    orderDate:
-      input.orderDate?.trim() ||
-      new Date().toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-      }),
+    orderDate: normalizeOrderDateDisplay(input.orderDate, nowIso),
     createdAt: nowIso,
     ...(input.customerEmail?.trim()
       ? { customerEmail: input.customerEmail.trim() }
@@ -2307,7 +2341,10 @@ export async function createOrder(input: {
       (orderErr.code === "23505" ||
         orderErr.message.toLowerCase().includes("duplicate key"))
     ) {
-      order.id = `SC-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
+      const nextNumeric = /^\d+$/.test(order.id)
+        ? Number(order.id) + 1
+        : 10001;
+      order.id = String(nextNumeric);
       const retry = await supabase.from("orders").insert({
         id: order.id,
         customer_name: order.customerName,
@@ -2348,7 +2385,15 @@ export async function updateOrderStatus(
     ? getSupabaseServerClient()
     : null;
   if (supabase) {
-    await supabase.from("orders").update({ status }).eq("id", id);
+    const { error: updateErr } = await supabase
+      .from("orders")
+      .update({ status })
+      .eq("id", id);
+    if (updateErr) {
+      throw new Error(
+        `Failed to update order status in PostgreSQL: ${updateErr.message}`,
+      );
+    }
     return updated;
   }
 
