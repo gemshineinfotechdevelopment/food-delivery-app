@@ -192,7 +192,9 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
       const json = (await res.json()) as {
         notifications?: OrderNotificationItem[];
       };
-      const list = json.notifications ?? [];
+      const rawList = json.notifications ?? [];
+      const list = rawList.filter((item) => item.status !== "delivered");
+      const activeIds = new Set(list.map((item) => item.id));
 
       if (!initializedRef.current) {
         initializedRef.current = true;
@@ -222,6 +224,7 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
           saveSeenIds(role, initialSeen);
         }
         setNotifications(list);
+      setToasts((prev) => prev.filter((t) => activeIds.has(t.id)));
         return;
       }
 
@@ -231,6 +234,7 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
       list.forEach((item) => knownOrderIdsRef.current.add(item.id));
 
       setNotifications(list);
+      setToasts((prev) => prev.filter((t) => activeIds.has(t.id)));
 
       if (newlyArrived.length > 0) {
         newlyArrived.forEach((item) => {
@@ -276,8 +280,40 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
       });
     }
 
+    const handleStatusUpdated = (event: Event) => {
+      const custom = event as CustomEvent<{ id?: string; status?: string }>;
+      const orderId = custom.detail?.id;
+      const nextStatus = custom.detail?.status;
+      if (!orderId || !nextStatus) return;
+
+      if (nextStatus === "delivered") {
+        setNotifications((prev) => prev.filter((item) => item.id !== orderId));
+        setToasts((prev) => prev.filter((toast) => toast.id !== orderId));
+        setSeenIds((prev) => {
+          if (prev.has(orderId)) return prev;
+          const next = new Set(prev);
+          next.add(orderId);
+          saveSeenIds(role, next);
+          return next;
+        });
+      } else {
+        setNotifications((prev) =>
+          prev.map((item) =>
+            item.id === orderId
+              ? { ...item, status: nextStatus as OrderNotificationItem["status"] }
+              : item,
+          ),
+        );
+      }
+    };
+    window.addEventListener("spicecraft:order-status-updated", handleStatusUpdated);
+
     return () => {
       window.clearInterval(pollTimer);
+      window.removeEventListener(
+        "spicecraft:order-status-updated",
+        handleStatusUpdated,
+      );
       eventSource?.close();
     };
   }, [fetchNotifications, triggerAlertsForNewOrder]);

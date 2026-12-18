@@ -84,6 +84,11 @@ export function OrdersView({ role = "super-admin" }: { role?: PanelRole }) {
         } else {
           await loadOrders();
         }
+        window.dispatchEvent(
+          new CustomEvent("spicecraft:order-status-updated", {
+            detail: { id: orderId, status: nextStatus },
+          }),
+        );
         setNotice(
           `Order ${orderId} updated to "${STATUS_LABELS[nextStatus]}".`,
         );

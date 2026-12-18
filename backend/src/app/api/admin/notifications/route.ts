@@ -15,7 +15,8 @@ export async function GET(request: NextRequest) {
     : 15;
 
   const orders = await listOrders();
-  const sorted = [...orders].sort((a, b) => {
+  const activeOrders = orders.filter((o) => o.status !== "delivered");
+  const sorted = [...activeOrders].sort((a, b) => {
     const timeA = Date.parse(a.createdAt ?? a.orderDate) || 0;
     const timeB = Date.parse(b.createdAt ?? b.orderDate) || 0;
     return timeB - timeA;
@@ -27,8 +28,8 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     notifications,
-    activeOrderCount: orders.filter((o) => o.status !== "delivered").length,
-    placedOrderCount: orders.filter((o) => o.status === "placed").length,
+    activeOrderCount: activeOrders.length,
+    placedOrderCount: activeOrders.filter((o) => o.status === "placed").length,
     serverTime: new Date().toISOString(),
   });
 }
