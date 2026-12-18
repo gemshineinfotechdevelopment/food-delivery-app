@@ -15,7 +15,8 @@ import '../../widgets/cart/cart_item_card.dart';
 import '../../widgets/cart/coupon_card.dart';
 import '../../widgets/checkout/address_card.dart';
 import '../../widgets/common/custom_app_button.dart';
-import '../../widgets/common/custom_search_bar.dart';
+import '../../widgets/common/custom_empty_state.dart';
+import '../../widgets/common/dish_skeleton.dart';
 import '../../widgets/home/app_header.dart';
 import '../../widgets/home/category_card.dart';
 import '../../widgets/home/food_card.dart';
@@ -72,7 +73,11 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey _recommendedSectionKey = GlobalKey();
   final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   bool _isScrolled = false;
+  bool _isSearchExpanded = false;
+  String _searchQuery = '';
   HomeSortOption _sortOption = HomeSortOption.recommended;
   FoodType? _selectedFoodType;
 
@@ -84,10 +89,34 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _searchController.dispose();
+    _searchFocusNode.dispose();
     _scrollController
       ..removeListener(_handleScroll)
       ..dispose();
     super.dispose();
+  }
+
+  void _toggleSearch() {
+    if (_isSearchExpanded) {
+      _closeSearch();
+    } else {
+      setState(() => _isSearchExpanded = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _isSearchExpanded) {
+          _searchFocusNode.requestFocus();
+        }
+      });
+    }
+  }
+
+  void _closeSearch() {
+    _searchController.clear();
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isSearchExpanded = false;
+      _searchQuery = '';
+    });
   }
 
   void _handleScroll() {
@@ -334,6 +363,18 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     Theme.of(context);
     final menu = context.watch<MenuProvider>();
+    final isInitialLoading = menu.isLoading && !menu.hasLoadedOnce;
+    final trimmedSearch = _searchQuery.trim();
+    final isShowingSearchResults = _isSearchExpanded && trimmedSearch.isNotEmpty;
+    final searchResults = isShowingSearchResults
+        ? _filterAndSortFoods(
+            menu.searchFoods(
+              trimmedSearch,
+              foodType: _selectedFoodType,
+              includeClosed: true,
+            ),
+          )
+        : const <FoodModel>[];
     final bestSellers = _filterAndSortFoods(menu.bestSellerFoods);
     final recommended = _filterAndSortFoods(menu.activeRecommendedDishes);
 
@@ -370,6 +411,32 @@ class _HomeScreenState extends State<HomeScreen> {
                       return AppHeader(
                         addressLabel: selectedAddress.label,
                         addressDetail: selectedAddress.fullAddress,
+                        isSearchExpanded: _isSearchExpanded,
+                        hasActiveFilter:
+                            _sortOption != HomeSortOption.recommended,
+                        onSearchTap: _toggleSearch,
+                        onFilterTap: _showSortSheet,
+                        searchController: _searchController,
+                        searchFocusNode: _searchFocusNode,
+                        onSearchChanged: (value) {
+                          if (_searchQuery != value) {
+                            setState(() => _searchQuery = value);
+                          }
+                        },
+                        onSearchSubmitted: (value) {
+                          final trimmed = value.trim();
+                          if (trimmed.isNotEmpty) {
+                            context
+                                .read<CartProvider>()
+                                .addRecentSearch(trimmed);
+                          }
+                        },
+                        onSearchClear: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                          _searchFocusNode.requestFocus();
+                        },
+                        onSearchClose: _closeSearch,
                         onLocationTap: () => showAddressSelectionSheet(
                           context,
                           title: 'Select Delivery Address',
@@ -383,16 +450,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         onProfileTap: () => showProfileSheet(context),
                       );
                     },
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                    child: SearchBarWidget(
-                      readOnly: true,
-                      hintText: 'Search for dishes...',
-                      hasActiveFilter: _sortOption != HomeSortOption.recommended,
-                      onTap: () => context.push('/search'),
-                      onFilterTap: _showSortSheet,
-                    ),
                   ),
                 ],
               ),
@@ -469,6 +526,89 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
 
+            // 3. Inline Search Results when typing in expanded Home search box
+            if (isShowingSearchResults) ...[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Results for "$trimmedSearch" (${searchResults.length})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.h2,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _closeSearch,
+                        child: const Text(
+                          'Close',
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (searchResults.isEmpty)
+                SliverToBoxAdapter(
+                  child: CustomEmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: 'No dishes found for "$trimmedSearch"',
+                    subtitle:
+                        'Try searching another dish name or clear your search.',
+                    actionLabel: 'Clear Search',
+                    onAction: () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                      _searchFocusNode.requestFocus();
+                    },
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  sliver: SliverList.separated(
+                    itemCount: searchResults.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final food = searchResults[index];
+                      final isAvailable = menu.isFoodAvailable(food);
+                      final unavailableReason =
+                          menu.unavailableReasonForFood(food);
+                      return Selector<CartProvider, int>(
+                        selector: (_, cart) => cart.getQuantityForFood(food.id),
+                        builder: (context, quantity, _) {
+                          final cart = context.read<CartProvider>();
+                          return BestSellerCard(
+                            food: food,
+                            width: double.infinity,
+                            quantity: quantity,
+                            isAvailable: isAvailable,
+                            unavailableReason: unavailableReason,
+                            onTap: () =>
+                                context.push('/food/${food.id}', extra: food),
+                            onAdd: isAvailable
+                                ? () => cart.incrementFoodSimple(food)
+                                : () {},
+                            onIncrement: isAvailable
+                                ? () => cart.incrementFoodSimple(food)
+                                : () {},
+                            onDecrement: isAvailable
+                                ? () => cart.decrementFoodSimple(food)
+                                : () {},
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+            ] else ...[
             // 3. Promotional Banner
             SliverToBoxAdapter(
               child: PromoBanner(onOrderNow: _scrollToRecommended),
@@ -501,13 +641,12 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
 
             // 5. Recommended Dishes (2-column grid of up to 10 dishes directly below Food Categories)
-            if ((menu.isLoading && !menu.hasLoadedOnce) ||
-                recommended.isNotEmpty)
+            if (isInitialLoading || recommended.isNotEmpty)
               SliverToBoxAdapter(
                 key: _recommendedSectionKey,
                 child: RecommendedDishesGrid(
                   dishes: recommended,
-                  isLoading: menu.isLoading && !menu.hasLoadedOnce,
+                  isLoading: isInitialLoading,
                   onDishTap: (food) =>
                       context.push('/food/${food.id}', extra: food),
                   onSeeAllTap: () {
@@ -520,58 +659,76 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
 
             // 6. Best Sellers (explicitly selected via Best Seller checkbox/toggle)
-            if (bestSellers.isNotEmpty)
+            if (isInitialLoading || bestSellers.isNotEmpty)
               SliverToBoxAdapter(
                 child: FoodListSection(
                   title: 'Best Sellers',
                   subtitle: 'Signature recipes ordered every day',
                   child: SizedBox(
                     height: 144,
-                    child: ListView.separated(
-                      scrollCacheExtent: const ScrollCacheExtent.pixels(0),
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDimensions.lg,
-                      ),
-                      itemCount: bestSellers.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 12),
-                      itemBuilder: (context, index) {
-                        final food = bestSellers[index];
-                        final isAvailable = menu.isFoodAvailable(food);
-                        final unavailableReason =
-                            menu.unavailableReasonForFood(food);
-                        return Selector<CartProvider, int>(
-                          selector: (_, cart) =>
-                              cart.getQuantityForFood(food.id),
-                          builder: (context, quantity, _) {
-                            final cart = context.read<CartProvider>();
-                            return BestSellerCard(
-                              food: food,
-                              quantity: quantity,
-                              isAvailable: isAvailable,
-                              unavailableReason: unavailableReason,
-                              onTap: () =>
-                                  context.push('/food/${food.id}', extra: food),
-                              onAdd: isAvailable
-                                  ? () => cart.incrementFoodSimple(food)
-                                  : () {},
-                              onIncrement: isAvailable
-                                  ? () => cart.incrementFoodSimple(food)
-                                  : () {},
-                              onDecrement: isAvailable
-                                  ? () => cart.decrementFoodSimple(food)
-                                  : () {},
-                            );
-                          },
-                        );
-                      },
-                    ),
+                    child: isInitialLoading
+                        ? ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppDimensions.lg,
+                            ),
+                            itemCount: 3,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 12),
+                            itemBuilder: (_, _) =>
+                                const DishHorizontalCardSkeleton(width: 272),
+                          )
+                        : ListView.separated(
+                            scrollCacheExtent:
+                                const ScrollCacheExtent.pixels(0),
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppDimensions.lg,
+                            ),
+                            itemCount: bestSellers.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 12),
+                            itemBuilder: (context, index) {
+                              final food = bestSellers[index];
+                              final isAvailable = menu.isFoodAvailable(food);
+                              final unavailableReason =
+                                  menu.unavailableReasonForFood(food);
+                              return Selector<CartProvider, int>(
+                                selector: (_, cart) =>
+                                    cart.getQuantityForFood(food.id),
+                                builder: (context, quantity, _) {
+                                  final cart = context.read<CartProvider>();
+                                  return BestSellerCard(
+                                    food: food,
+                                    quantity: quantity,
+                                    isAvailable: isAvailable,
+                                    unavailableReason: unavailableReason,
+                                    onTap: () => context.push(
+                                      '/food/${food.id}',
+                                      extra: food,
+                                    ),
+                                    onAdd: isAvailable
+                                        ? () => cart.incrementFoodSimple(food)
+                                        : () {},
+                                    onIncrement: isAvailable
+                                        ? () => cart.incrementFoodSimple(food)
+                                        : () {},
+                                    onDecrement: isAvailable
+                                        ? () => cart.decrementFoodSimple(food)
+                                        : () {},
+                                  );
+                                },
+                              );
+                            },
+                          ),
                   ),
                 ),
               ),
 
             // 7. Empty State
-            if (bestSellers.isEmpty && recommended.isEmpty)
+            if (!isInitialLoading &&
+                bestSellers.isEmpty &&
+                recommended.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
@@ -651,6 +808,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
 
             const SliverToBoxAdapter(child: SizedBox(height: 28)),
+            ],
                   ],
                 ),
               ),

@@ -8,6 +8,7 @@ import '../../models/food_model.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/menu_provider.dart';
 import '../common/custom_app_button.dart';
+import '../common/dish_skeleton.dart';
 import '../food/quantity_selector.dart';
 import '../food/veg_nonveg_indicator.dart';
 import 'food_list_section.dart';
@@ -45,10 +46,10 @@ class RecommendedDishesGrid extends StatelessWidget {
       onActionTap: onSeeAllTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppDimensions.lg),
-        child: isLoading && visibleDishes.isEmpty
+        child: isLoading
             ? TwoColumnDishRows(
                 itemCount: 6,
-                itemBuilder: (_) => const _RecommendedLoadingTile(),
+                itemBuilder: (_) => const DishGridCardSkeleton(),
               )
             : TwoColumnDishRows(
                 itemCount: visibleDishes.length,
@@ -218,53 +219,6 @@ class RecommendedDishCard extends StatelessWidget {
           ],
         ),
         ),
-      ),
-    );
-  }
-}
-
-class _RecommendedLoadingTile extends StatelessWidget {
-  const _RecommendedLoadingTile();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.secondary,
-        borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
-        border: Border.all(color: AppColors.border),
-      ),
-      padding: const EdgeInsets.all(8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-            child: AspectRatio(
-              aspectRatio: 1.32,
-              child: Container(color: AppColors.divider),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Container(
-            height: 12,
-            width: 96,
-            decoration: BoxDecoration(
-              color: AppColors.divider,
-              borderRadius: BorderRadius.circular(6),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            height: 14,
-            width: 58,
-            decoration: BoxDecoration(
-              color: AppColors.divider,
-              borderRadius: BorderRadius.circular(6),
-            ),
-          ),
-        ],
       ),
     );
   }

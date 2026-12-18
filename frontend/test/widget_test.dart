@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:food_delivery_app/core/constants/app_colors.dart';
 import 'package:food_delivery_app/main.dart';
 import 'package:food_delivery_app/services/session_store.dart';
+import 'package:food_delivery_app/widgets/home/app_header.dart';
 import 'package:food_delivery_app/widgets/home/category_card.dart';
 
 Future<void> _loginWithMobile(
@@ -123,7 +124,36 @@ void main() {
       findsNothing,
     );
 
-    // Verify search bar stays completely still while scrolling down Home Screen
+    // Search & filter icons sit to the right of Location, and search box starts collapsed
+    expect(find.text('Search for dishes...'), findsNothing);
+    final locationRectBefore = tester.getRect(find.byType(LocationSelector));
+    final searchBtnRectBefore = tester.getRect(
+      find.byKey(const Key('home_search_icon_button')),
+    );
+    final filterBtnRectBefore = tester.getRect(
+      find.byKey(const Key('home_filter_icon_button')),
+    );
+    expect(searchBtnRectBefore.left, greaterThan(locationRectBefore.right));
+    expect(filterBtnRectBefore.left, greaterThan(searchBtnRectBefore.right));
+
+    // Tapping Search icon expands the search box symmetrically across header width & stays fixed on scroll
+    await tester.tap(find.byKey(const Key('home_search_icon_button')));
+    await tester.pumpAndSettle();
+    final expandedFieldRect = tester.getRect(
+      find.byKey(const Key('home_expanded_search_bar')),
+    );
+    final expandedContainerRect = tester.getRect(
+      find.ancestor(
+        of: find.byKey(const Key('home_expanded_search_bar')),
+        matching: find.byType(Container),
+      ).first,
+    );
+    expect(
+      expandedContainerRect.left,
+      closeTo(390 - expandedContainerRect.right, 1.0),
+    );
+    expect(expandedFieldRect.width, greaterThan(200));
+
     final searchPosBefore = tester.getTopLeft(find.text('Search for dishes...'));
     final verticalScrollable = find.byWidgetPredicate(
       (widget) => widget is Scrollable && widget.axis == Axis.vertical,
@@ -138,6 +168,22 @@ void main() {
     expect(
       tester.getTopLeft(find.text('Search for dishes...')),
       equals(searchPosBefore),
+    );
+    // Collapse search bar back into original search icon without shifting layout
+    await tester.tap(find.byTooltip('Close search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search for dishes...'), findsNothing);
+    expect(
+      tester.getRect(find.byType(LocationSelector)),
+      equals(locationRectBefore),
+    );
+    expect(
+      tester.getRect(find.byKey(const Key('home_search_icon_button'))),
+      equals(searchBtnRectBefore),
+    );
+    expect(
+      tester.getRect(find.byKey(const Key('home_filter_icon_button'))),
+      equals(filterBtnRectBefore),
     );
 
     // Tap a dish card from Recommended Dishes to open Food Details Screen
@@ -222,10 +268,10 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
 
-    // Top Search bar -> Search page + empty state -> Back
-    await tester.tap(find.text('Search for dishes...'));
+    // Top Search icon -> expands inline search box + empty state -> Close
+    await tester.tap(find.byKey(const Key('home_search_icon_button')));
     await tester.pumpAndSettle();
-    expect(find.text('Search Menu'), findsOneWidget);
+    expect(find.byKey(const Key('home_expanded_search_bar')), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'NonExistentDishXYZ');
     await tester.pumpAndSettle();
     expect(
@@ -233,8 +279,8 @@ void main() {
       findsOneWidget,
     );
 
-    // Back to Home -> tap top-right Profile icon -> verify Profile sheet & My Orders
-    await tester.tap(find.byTooltip('Back'));
+    // Close expanded search -> tap top-right Profile icon -> verify Profile sheet & My Orders
+    await tester.tap(find.byTooltip('Close search'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
@@ -476,11 +522,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Recommended Dishes'), findsOneWidget);
 
-    // 2. Tap top Search Bar -> navigates to dedicated Search Page with back button
-    await tester.tap(find.text('Search for dishes...'));
+    // 2. Tap Search icon beside Location -> opens expanded search box, filters & clears
+    await tester.tap(find.byKey(const Key('home_search_icon_button')));
     await tester.pumpAndSettle();
-    expect(find.text('Search Menu'), findsOneWidget);
-    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(find.byKey(const Key('home_expanded_search_bar')), findsOneWidget);
+    expect(find.byTooltip('Close search'), findsOneWidget);
 
     // Search by food name and clear search
     await tester.enterText(find.byType(TextField), 'Biryani');
@@ -491,11 +537,12 @@ void main() {
 
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
-    expect(find.text('Popular Cravings'), findsOneWidget);
+    expect(find.text('Recommended Dishes'), findsOneWidget);
 
-    // Back returns to Home Page
-    await tester.tap(find.byTooltip('Back'));
+    // Close expanded search box
+    await tester.tap(find.byTooltip('Close search'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home_expanded_search_bar')), findsNothing);
     expect(find.text('Recommended Dishes'), findsOneWidget);
   });
 

@@ -114,7 +114,7 @@ void main() {
     expect(find.text('Menu Schedules'), findsNothing);
 
     // Search for Idly -> shown with closed status and disabled ordering
-    await tester.tap(find.text('Search for dishes...'));
+    await tester.tap(find.byKey(const Key('home_search_icon_button')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Idly');
     await tester.pumpAndSettle();

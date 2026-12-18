@@ -15,6 +15,7 @@ class SearchBarWidget extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.onClear,
+    this.onClose,
     this.onFilterTap,
     this.showFilter = true,
     this.hasActiveFilter = false,
@@ -29,6 +30,7 @@ class SearchBarWidget extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final VoidCallback? onClear;
+  final VoidCallback? onClose;
   final VoidCallback? onFilterTap;
   final bool showFilter;
   final bool hasActiveFilter;
@@ -123,6 +125,16 @@ class SearchBarWidget extends StatelessWidget {
                 color: AppColors.textMuted,
               ),
               tooltip: 'Clear search',
+            )
+          else if (onClose != null)
+            IconButton(
+              onPressed: onClose,
+              icon: Icon(
+                Icons.close_rounded,
+                size: 18,
+                color: AppColors.textMuted,
+              ),
+              tooltip: 'Close search',
             ),
           if (showFilter)
             Material(

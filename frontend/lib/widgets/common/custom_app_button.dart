@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
 import '../../services/api_service.dart';
+import 'dish_skeleton.dart';
 
 /// Displays a consistent floating SnackBar across screens.
 void showAppSnackBar(
@@ -519,23 +520,21 @@ class _ImagePlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isLoading) {
+      return const ShimmerBox(
+        width: double.infinity,
+        height: double.infinity,
+        borderRadius: BorderRadius.zero,
+      );
+    }
     return Container(
       color: AppColors.divider,
       child: Center(
-        child: isLoading
-            ? SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.primary.withValues(alpha: 0.55),
-                ),
-              )
-            : Icon(
-                icon,
-                color: AppColors.primary.withValues(alpha: alpha),
-                size: 28,
-              ),
+        child: Icon(
+          icon,
+          color: AppColors.primary.withValues(alpha: alpha),
+          size: 28,
+        ),
       ),
     );
   }

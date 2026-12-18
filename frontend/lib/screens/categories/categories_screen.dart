@@ -10,6 +10,7 @@ import '../../providers/cart_provider.dart';
 import '../../providers/menu_provider.dart';
 import '../../widgets/cart/cart_item_card.dart';
 import '../../widgets/common/custom_empty_state.dart';
+import '../../widgets/common/dish_skeleton.dart';
 import '../../widgets/home/category_card.dart';
 import '../../widgets/home/food_card.dart';
 
@@ -75,6 +76,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget build(BuildContext context) {
     Theme.of(context);
     final menu = context.watch<MenuProvider>();
+    final isInitialLoading = menu.isLoading && !menu.hasLoadedOnce;
     final categories = menu.categories;
     final filteredFoods = menu.filterFoods(
       foodType: _selectedFoodType,
@@ -166,7 +168,15 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             ),
           ),
           Expanded(
-            child: filteredFoods.isEmpty
+            child: isInitialLoading
+                ? ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                    itemCount: 5,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (_, _) =>
+                        const DishHorizontalCardSkeleton(width: double.infinity),
+                  )
+                : filteredFoods.isEmpty
                 ? CustomEmptyState(
                     icon: Icons.no_meals_rounded,
                     title: 'No $typeLabel items in $_selectedCategory right now',

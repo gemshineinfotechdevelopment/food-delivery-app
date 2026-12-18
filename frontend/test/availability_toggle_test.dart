@@ -230,7 +230,7 @@ void main() {
       expect(find.text('Veg Biryani'), findsWidgets);
 
       // Search: neither Chicken Biryani nor Masala Dosa appear when searching
-      await tester.tap(find.text('Search for dishes...'));
+      await tester.tap(find.byKey(const Key('home_search_icon_button')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Biryani');
       await tester.pumpAndSettle();
@@ -241,7 +241,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Masala Dosa'), findsNothing);
 
-      await tester.tap(find.byTooltip('Back'));
+      await tester.tap(find.byTooltip('Close search'));
       await tester.pumpAndSettle();
 
       // Admin turns Dosa category & Chicken Biryani back ON -> pull-to-refresh brings preserved data back

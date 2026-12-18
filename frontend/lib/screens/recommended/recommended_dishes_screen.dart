@@ -8,6 +8,7 @@ import '../../models/category_model.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/menu_provider.dart';
 import '../../widgets/common/custom_empty_state.dart';
+import '../../widgets/common/dish_skeleton.dart';
 import '../../widgets/home/category_card.dart';
 import '../../widgets/home/recommended_dishes_grid.dart';
 import '../../widgets/home/two_column_dish_rows.dart';
@@ -35,6 +36,7 @@ class _RecommendedDishesScreenState extends State<RecommendedDishesScreen> {
   @override
   Widget build(BuildContext context) {
     final menu = context.watch<MenuProvider>();
+    final isInitialLoading = menu.isLoading && !menu.hasLoadedOnce;
     final allRecommended = menu.activeRecommendedDishes;
     final filtered = _selectedFoodType == null
         ? allRecommended
@@ -68,7 +70,12 @@ class _RecommendedDishesScreenState extends State<RecommendedDishesScreen> {
               },
             ),
             const SizedBox(height: 16),
-            if (filtered.isEmpty)
+            if (isInitialLoading)
+              TwoColumnDishRows(
+                itemCount: 6,
+                itemBuilder: (_) => const DishGridCardSkeleton(),
+              )
+            else if (filtered.isEmpty)
               CustomEmptyState(
                 icon: Icons.restaurant_menu_rounded,
                 title: 'No Recommended Dishes Found',
