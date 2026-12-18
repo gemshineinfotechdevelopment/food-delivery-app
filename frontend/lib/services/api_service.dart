@@ -37,9 +37,15 @@ class MealAvailabilityPayload {
 }
 
 class OrderRejectedException implements Exception {
-  const OrderRejectedException(this.message);
+  const OrderRejectedException(
+    this.message, {
+    this.isPriceMismatch = false,
+    this.serverTotalAmount,
+  });
 
   final String message;
+  final bool isPriceMismatch;
+  final double? serverTotalAmount;
 
   @override
   String toString() => message;
@@ -271,7 +277,7 @@ class ApiService {
     );
   }
 
-  static Future<void> submitOrder({
+  static Future<double?> submitOrder({
     required String id,
     required String customerName,
     required String customerPhone,
@@ -280,10 +286,11 @@ class ApiService {
     required double totalAmount,
     required String paymentMethod,
     required String orderDate,
+    String? couponCode,
     List<Map<String, dynamic>> items = const [],
   }) async {
     try {
-      await client.post<Map<String, dynamic>>(
+      final response = await client.post<Map<String, dynamic>>(
         '/api/orders',
         data: {
           'id': id,
@@ -295,6 +302,8 @@ class ApiService {
           'totalAmount': totalAmount,
           'paymentMethod': paymentMethod,
           'orderDate': orderDate,
+          if (couponCode != null && couponCode.trim().isNotEmpty)
+            'couponCode': couponCode.trim(),
           if (items.isNotEmpty) 'items': items,
         },
         options: Options(
@@ -304,14 +313,33 @@ class ApiService {
           },
         ),
       );
+      final data = response.data;
+      final serverPricing = data?['serverPricing'];
+      if (serverPricing is Map && serverPricing['totalAmount'] is num) {
+        return (serverPricing['totalAmount'] as num).toDouble();
+      }
+      final orderMap = data?['order'];
+      if (orderMap is Map && orderMap['totalAmount'] is num) {
+        return (orderMap['totalAmount'] as num).toDouble();
+      }
+      return null;
     } on DioException catch (e) {
       final status = e.response?.statusCode;
       final data = e.response?.data;
       if (status != null &&
-          (status == 409 || status == 400) &&
+          (status == 409 || status == 400 || status == 403) &&
           data is Map &&
           data['error'] != null) {
-        throw OrderRejectedException(data['error'].toString());
+        final serverPricing = data['serverPricing'];
+        final serverTotal =
+            serverPricing is Map && serverPricing['totalAmount'] is num
+                ? (serverPricing['totalAmount'] as num).toDouble()
+                : null;
+        throw OrderRejectedException(
+          data['error'].toString(),
+          isPriceMismatch: data['priceMismatch'] == true,
+          serverTotalAmount: serverTotal,
+        );
       }
       rethrow;
     }

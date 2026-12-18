@@ -2,19 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { createAuthenticatedSessionResponse } from "@/lib/admin-auth";
 import { authenticatePanelUser } from "@/lib/admin-users-store";
+import { adminLoginSchema, parseRequestBody } from "@/lib/validation";
 
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const email = typeof body.email === "string" ? body.email : "";
-    const password = typeof body.password === "string" ? body.password : "";
+    const parsed = await parseRequestBody(request, adminLoginSchema, {
+      invalidJsonError: "Invalid login payload.",
+    });
+    if (!parsed.ok) return parsed.response;
 
-    if (!email.trim() || !password) {
-      return NextResponse.json(
-        { error: "Email and password are required." },
-        { status: 400 },
-      );
-    }
+    const { email, password } = parsed.data;
 
     const check = await authenticatePanelUser(email, password);
     if (!check.ok) {

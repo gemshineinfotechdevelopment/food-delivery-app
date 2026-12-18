@@ -12,6 +12,11 @@ import {
   parseTimeToMinutes,
 } from "./meal-service";
 import type { MealManualOverride } from "./admin-types";
+import {
+  updateMealScheduleSchema,
+  updateMealStatusSchema,
+  validateData,
+} from "./validation";
 
 export async function handleListMeals(atParam?: string | null) {
   const [mealTimes, foods] = await Promise.all([listMealTimes(), listFoods()]);
@@ -67,36 +72,15 @@ export async function handleUpdateMealSchedule(
   id: string,
   body: Record<string, unknown>,
 ) {
-  const startTime =
-    typeof body.startTime === "string"
-      ? body.startTime
-      : typeof body.start_time === "string"
-        ? body.start_time
-        : undefined;
-  const endTime =
-    typeof body.endTime === "string"
-      ? body.endTime
-      : typeof body.end_time === "string"
-        ? body.end_time
-        : undefined;
-  const name =
-    typeof body.name === "string"
-      ? body.name
-      : typeof body.meal_name === "string"
-        ? body.meal_name
-        : undefined;
+  const parsed = validateData(updateMealScheduleSchema, body);
+  if (!parsed.ok) return parsed.response;
 
-  if (!startTime || !endTime) {
-    return NextResponse.json(
-      { error: "start_time and end_time (HH:MM) are required." },
-      { status: 400 },
-    );
-  }
+  const { startTime, endTime, name } = parsed.data;
 
   const result = await updateMealTime(id, {
     ...(name !== undefined ? { name } : {}),
-    startTime,
-    endTime,
+    startTime: startTime!,
+    endTime: endTime!,
   });
 
   if (result.error || !result.mealTime) {
@@ -122,31 +106,24 @@ export async function handleUpdateMealStatus(
   id: string,
   body: Record<string, unknown>,
 ) {
+  const parsed = validateData(updateMealStatusSchema, body);
+  if (!parsed.ok) return parsed.response;
+
+  const validated = parsed.data;
   const hasOverride =
-    body.manualOverride !== undefined || body.manual_override !== undefined;
-  const rawOverride = body.manualOverride ?? body.manual_override;
+    validated.manualOverride !== undefined ||
+    validated.manual_override !== undefined;
+  const rawOverride = validated.manualOverride ?? validated.manual_override;
   const parsedOverride: MealManualOverride | undefined = hasOverride
     ? parseManualOverride(rawOverride)
     : undefined;
 
-  const hasEnabled =
-    typeof body.isActive === "boolean" || typeof body.is_enabled === "boolean";
   const nextIsActive =
-    typeof body.isActive === "boolean"
-      ? body.isActive
-      : typeof body.is_enabled === "boolean"
-        ? body.is_enabled
+    typeof validated.isActive === "boolean"
+      ? validated.isActive
+      : typeof validated.is_enabled === "boolean"
+        ? validated.is_enabled
         : undefined;
-
-  if (!hasOverride && !hasEnabled) {
-    return NextResponse.json(
-      {
-        error:
-          "Provide manual_override ('auto' | 'enabled' | 'disabled') or is_enabled (boolean).",
-      },
-      { status: 400 },
-    );
-  }
 
   const effectiveIsActive =
     nextIsActive !== undefined

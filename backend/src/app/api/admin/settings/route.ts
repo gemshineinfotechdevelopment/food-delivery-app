@@ -2,6 +2,10 @@ import { connection, NextRequest, NextResponse } from "next/server";
 
 import { requirePanelSession } from "@/lib/admin-auth";
 import { getSettings, updateSettings } from "@/lib/admin-store";
+import {
+  parseRequestBody,
+  restaurantSettingsUpdateSchema,
+} from "@/lib/validation";
 
 export async function GET(request: NextRequest) {
   await connection();
@@ -14,43 +18,14 @@ export async function PUT(request: NextRequest) {
   const auth = await requirePanelSession(request, ["super-admin"]);
   if (auth.response) return auth.response;
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const updated = await updateSettings({
-      ...(typeof body.restaurantName === "string"
-        ? { restaurantName: body.restaurantName.trim() }
-        : {}),
-      ...(typeof body.tagline === "string"
-        ? { tagline: body.tagline.trim() }
-        : {}),
-      ...(typeof body.supportPhone === "string"
-        ? { supportPhone: body.supportPhone.trim() }
-        : {}),
-      ...(typeof body.supportEmail === "string"
-        ? { supportEmail: body.supportEmail.trim() }
-        : {}),
-      ...(typeof body.about === "string" ? { about: body.about.trim() } : {}),
-      ...(typeof body.deliveryTime === "string"
-        ? { deliveryTime: body.deliveryTime.trim() }
-        : {}),
-      ...(typeof body.freeDeliveryMinOrder === "number"
-        ? { freeDeliveryMinOrder: body.freeDeliveryMinOrder }
-        : {}),
-      ...(typeof body.deliveryFee === "number"
-        ? { deliveryFee: body.deliveryFee }
-        : {}),
-      ...(typeof body.taxPercent === "number"
-        ? { taxPercent: body.taxPercent }
-        : {}),
-      ...(typeof body.acceptingOrders === "boolean"
-        ? { acceptingOrders: body.acceptingOrders }
-        : {}),
-      ...(typeof body.autoConfirmOrders === "boolean"
-        ? { autoConfirmOrders: body.autoConfirmOrders }
-        : {}),
-      ...(typeof body.showUnavailableItems === "boolean"
-        ? { showUnavailableItems: body.showUnavailableItems }
-        : {}),
-    });
+    const parsed = await parseRequestBody(
+      request,
+      restaurantSettingsUpdateSchema,
+      { invalidJsonError: "Invalid settings payload." },
+    );
+    if (!parsed.ok) return parsed.response;
+
+    const updated = await updateSettings(parsed.data);
 
     return NextResponse.json({ settings: updated });
   } catch {

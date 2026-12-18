@@ -65,6 +65,7 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp>
       enforceMealTime: widget.enforceMealTime,
       nowProvider: widget.nowProvider,
     );
+    _menuProvider.addListener(_onMenuUpdated);
     _authService =
         widget.authService ??
         AuthService(
@@ -82,8 +83,15 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp>
     }
   }
 
+  void _onMenuUpdated() {
+    if (_menuProvider.isBackendConnected) {
+      _cartProvider.syncPricesWithCatalog(_menuProvider.allFoods);
+    }
+  }
+
   @override
   void dispose() {
+    _menuProvider.removeListener(_onMenuUpdated);
     WidgetsBinding.instance.removeObserver(this);
     _router.dispose();
     _menuProvider.dispose();

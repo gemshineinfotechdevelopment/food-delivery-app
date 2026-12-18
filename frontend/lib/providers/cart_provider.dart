@@ -412,7 +412,40 @@ class CartProvider extends ChangeNotifier {
     return null;
   }
 
-  Future<({OrderModel? order, String? error})> submitOrderWithValidation({
+  /// Updates cart item food prices cleanly from live PostgreSQL catalog records.
+  void syncPricesWithCatalog(List<FoodModel> liveFoods) {
+    if (_items.isEmpty || liveFoods.isEmpty) return;
+    final liveById = <String, FoodModel>{
+      for (final f in liveFoods) f.id: f,
+    };
+    var changed = false;
+    for (var i = 0; i < _items.length; i++) {
+      final current = _items[i];
+      final fresh = liveById[current.food.id];
+      if (fresh == null) continue;
+      if ((fresh.price - current.food.price).abs() > 0.001 ||
+          fresh.originalPrice != current.food.originalPrice ||
+          fresh.name != current.food.name) {
+        _items[i] = CartItemModel(
+          key: current.key,
+          food: fresh,
+          quantity: current.quantity,
+          selectedPortion: current.selectedPortion,
+          portionExtraPrice: current.portionExtraPrice,
+          selectedAddOns: current.selectedAddOns,
+          addOnsExtraPrice: current.addOnsExtraPrice,
+        );
+        changed = true;
+      }
+    }
+    if (changed) {
+      _validateCouponAfterCartChange();
+      _persistAndNotify();
+    }
+  }
+
+  Future<({OrderModel? order, String? error, bool priceMismatch})>
+      submitOrderWithValidation({
     required String customerName,
     required String customerPhone,
     required String deliveryAddress,
@@ -425,6 +458,10 @@ class CartProvider extends ChangeNotifier {
             'foodId': cartItem.food.id,
             'name': cartItem.food.name,
             'quantity': cartItem.quantity,
+            'price': cartItem.food.price,
+            'selectedPortion': cartItem.selectedPortion,
+            if (cartItem.selectedAddOns.isNotEmpty)
+              'selectedAddOns': cartItem.selectedAddOns,
           },
         )
         .toList();
@@ -445,10 +482,15 @@ class CartProvider extends ChangeNotifier {
         totalAmount: totalAmount,
         paymentMethod: paymentMethod,
         orderDate: 'Just now',
+        couponCode: _appliedCoupon?.code,
         items: itemsPayload,
       );
     } on OrderRejectedException catch (e) {
-      return (order: null, error: e.message);
+      return (
+        order: null,
+        error: e.message,
+        priceMismatch: e.isPriceMismatch,
+      );
     } catch (_) {
       // Offline / local fallback: allow local placement if backend is unreachable
     }
@@ -460,7 +502,7 @@ class CartProvider extends ChangeNotifier {
       deliveryAddress: deliveryAddress,
       paymentMethod: paymentMethod,
     );
-    return (order: order, error: null);
+    return (order: order, error: null, priceMismatch: false);
   }
 
   OrderModel placeOrder({
@@ -470,6 +512,20 @@ class CartProvider extends ChangeNotifier {
     required String paymentMethod,
   }) {
     final orderId = 'SC-${10430 + _orders.length}';
+    final couponCode = _appliedCoupon?.code;
+    final itemsPayload = _items
+        .map(
+          (cartItem) => <String, dynamic>{
+            'foodId': cartItem.food.id,
+            'name': cartItem.food.name,
+            'quantity': cartItem.quantity,
+            'price': cartItem.food.price,
+            'selectedPortion': cartItem.selectedPortion,
+            if (cartItem.selectedAddOns.isNotEmpty)
+              'selectedAddOns': cartItem.selectedAddOns,
+          },
+        )
+        .toList();
     final order = _recordPlacedOrder(
       orderId: orderId,
       customerName: customerName,
@@ -478,14 +534,6 @@ class CartProvider extends ChangeNotifier {
       paymentMethod: paymentMethod,
     );
 
-    final itemsPayload = order.items
-        .map(
-          (item) => <String, dynamic>{
-            'name': item.name,
-            'quantity': item.quantity,
-          },
-        )
-        .toList();
     final itemsSummary = order.items
         .map((item) => '${item.name} × ${item.quantity}')
         .join(', ');
@@ -500,8 +548,9 @@ class CartProvider extends ChangeNotifier {
       totalAmount: order.totalAmount,
       paymentMethod: paymentMethod,
       orderDate: order.orderDate,
+      couponCode: couponCode,
       items: itemsPayload,
-    ).catchError((_) {});
+    ).catchError((_) => null);
 
     return order;
   }

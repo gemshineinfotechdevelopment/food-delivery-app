@@ -7,6 +7,11 @@ import {
   listCategories,
   updateCategory,
 } from "@/lib/admin-store";
+import {
+  createCategorySchema,
+  parseRequestBody,
+  updateCategorySchema,
+} from "@/lib/validation";
 
 export async function GET(request: NextRequest) {
   await connection();
@@ -19,30 +24,15 @@ export async function POST(request: NextRequest) {
   const auth = await requirePanelSession(request, ["super-admin", "admin"]);
   if (auth.response) return auth.response;
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const name = typeof body.name === "string" ? body.name.trim() : "";
-    const subtitle =
-      typeof body.subtitle === "string" ? body.subtitle.trim() : "";
-    const imageUrl =
-      typeof body.imageUrl === "string" ? body.imageUrl.trim() : "";
-    const isActive =
-      typeof body.isActive === "boolean" ? body.isActive : true;
+    const parsed = await parseRequestBody(request, createCategorySchema, {
+      invalidJsonError: "Invalid request payload.",
+    });
+    if (!parsed.ok) return parsed.response;
 
-    if (!name) {
-      return NextResponse.json(
-        { error: "Category name is required." },
-        { status: 400 },
-      );
-    }
-
-    const mealTimeIds = Array.isArray(body.mealTimeIds)
-      ? body.mealTimeIds.filter((v): v is string => typeof v === "string")
-      : Array.isArray(body.meal_time_ids)
-        ? body.meal_time_ids.filter((v): v is string => typeof v === "string")
-        : undefined;
-    const mealTimes = Array.isArray(body.mealTimes)
-      ? body.mealTimes.filter((v): v is string => typeof v === "string")
-      : undefined;
+    const { name, subtitle = "", imageUrl = "", isActive } = parsed.data;
+    const mealTimeIds =
+      parsed.data.mealTimeIds ?? parsed.data.meal_time_ids;
+    const mealTimes = parsed.data.mealTimes;
 
     const created = await createCategory({
       name,
@@ -69,18 +59,22 @@ export async function PATCH(request: NextRequest) {
   if (auth.response) return auth.response;
   const { session } = auth;
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const id = typeof body.id === "string" ? body.id : "";
-    if (!id) {
-      return NextResponse.json(
-        { error: "Category id is required." },
-        { status: 400 },
-      );
-    }
+    const parsed = await parseRequestBody(request, updateCategorySchema, {
+      invalidJsonError: "Invalid request payload.",
+    });
+    if (!parsed.ok) return parsed.response;
 
-    const keys = Object.keys(body).filter((k) => k !== "id");
+    const body = parsed.data;
+    const id = body.id;
+
     const isAvailabilityOnly =
-      keys.length === 1 && keys[0] === "isActive";
+      body.isActive !== undefined &&
+      body.name === undefined &&
+      body.subtitle === undefined &&
+      body.imageUrl === undefined &&
+      body.mealTimeIds === undefined &&
+      body.meal_time_ids === undefined &&
+      body.mealTimes === undefined;
 
     if (session.role !== "super-admin" && !isAvailabilityOnly) {
       return NextResponse.json(
@@ -89,22 +83,16 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const mealTimeIds = Array.isArray(body.mealTimeIds)
-      ? body.mealTimeIds.filter((v): v is string => typeof v === "string")
-      : Array.isArray(body.meal_time_ids)
-        ? body.meal_time_ids.filter((v): v is string => typeof v === "string")
-        : undefined;
-    const mealTimes = Array.isArray(body.mealTimes)
-      ? body.mealTimes.filter((v): v is string => typeof v === "string")
-      : undefined;
+    const mealTimeIds = body.mealTimeIds ?? body.meal_time_ids;
+    const mealTimes = body.mealTimes;
 
     const updated = await updateCategory(id, {
-      ...(typeof body.name === "string" ? { name: body.name } : {}),
-      ...(typeof body.subtitle === "string" ? { subtitle: body.subtitle } : {}),
-      ...(typeof body.imageUrl === "string" ? { imageUrl: body.imageUrl } : {}),
+      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(body.subtitle !== undefined ? { subtitle: body.subtitle } : {}),
+      ...(body.imageUrl !== undefined ? { imageUrl: body.imageUrl } : {}),
       ...(mealTimeIds !== undefined ? { mealTimeIds } : {}),
       ...(mealTimes !== undefined ? { mealTimes } : {}),
-      ...(typeof body.isActive === "boolean" ? { isActive: body.isActive } : {}),
+      ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
     });
 
     if (!updated) {

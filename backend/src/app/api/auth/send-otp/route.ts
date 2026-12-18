@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getOtpSecuritySnapshot, issueServerDemoOtp } from "@/lib/otp-store";
+import { parseRequestBody, phoneRequestSchema } from "@/lib/validation";
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204 });
@@ -20,21 +21,13 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const rawPhone =
-      typeof body.phone === "string"
-        ? body.phone
-        : typeof body.mobile === "string"
-          ? body.mobile
-          : typeof body.mobileNumber === "string"
-            ? body.mobileNumber
-            : "";
-    const resend = body.resend === true;
-
-    const { payload, status } = await issueServerDemoOtp({
-      rawPhone,
-      resend,
+    const parsed = await parseRequestBody(request, phoneRequestSchema, {
+      invalidJsonError: "Invalid request payload.",
+      extraErrorFields: { sent: false },
     });
+    if (!parsed.ok) return parsed.response;
+
+    const { payload, status } = await issueServerDemoOtp(parsed.data);
 
     return NextResponse.json(payload, { status });
   } catch {

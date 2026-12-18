@@ -10,6 +10,11 @@ import {
   updateMealTime,
 } from "@/lib/admin-store";
 import { buildMealAvailabilityView, getIstClock } from "@/lib/meal-service";
+import {
+  createMealTimeSchema,
+  parseRequestBody,
+  updateMealTimeSchema,
+} from "@/lib/validation";
 
 export async function GET(request: NextRequest) {
   await connection();
@@ -35,22 +40,16 @@ export async function POST(request: NextRequest) {
   const auth = await requirePanelSession(request, ["super-admin", "admin"]);
   if (auth.response) return auth.response;
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const name = typeof body.name === "string" ? body.name : "";
-    const startTime =
-      typeof body.startTime === "string"
-        ? body.startTime
-        : typeof body.start_time === "string"
-          ? body.start_time
-          : undefined;
-    const endTime =
-      typeof body.endTime === "string"
-        ? body.endTime
-        : typeof body.end_time === "string"
-          ? body.end_time
-          : undefined;
-    const isActive =
-      typeof body.isActive === "boolean" ? body.isActive : true;
+    const parsed = await parseRequestBody(request, createMealTimeSchema, {
+      invalidJsonError: "Invalid request payload.",
+    });
+    if (!parsed.ok) return parsed.response;
+
+    const body = parsed.data;
+    const name = body.name;
+    const startTime = body.startTime ?? body.start_time;
+    const endTime = body.endTime ?? body.end_time;
+    const isActive = body.isActive;
     const manualOverride =
       body.manualOverride !== undefined || body.manual_override !== undefined
         ? parseManualOverride(body.manualOverride ?? body.manual_override)
@@ -84,14 +83,13 @@ export async function PATCH(request: NextRequest) {
   const auth = await requirePanelSession(request, ["super-admin", "admin"]);
   if (auth.response) return auth.response;
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const id = typeof body.id === "string" ? body.id.trim() : "";
-    if (!id) {
-      return NextResponse.json(
-        { error: "Meal time id is required." },
-        { status: 400 },
-      );
-    }
+    const parsed = await parseRequestBody(request, updateMealTimeSchema, {
+      invalidJsonError: "Invalid request payload.",
+    });
+    if (!parsed.ok) return parsed.response;
+
+    const body = parsed.data;
+    const id = body.id;
 
     const hasOverride =
       body.manualOverride !== undefined || body.manual_override !== undefined;
@@ -99,21 +97,14 @@ export async function PATCH(request: NextRequest) {
       ? parseManualOverride(body.manualOverride ?? body.manual_override)
       : undefined;
 
+    const startTime = body.startTime ?? body.start_time;
+    const endTime = body.endTime ?? body.end_time;
+
     const result = await updateMealTime(id, {
-      ...(typeof body.name === "string" ? { name: body.name } : {}),
-      ...(typeof body.startTime === "string"
-        ? { startTime: body.startTime }
-        : typeof body.start_time === "string"
-          ? { startTime: body.start_time }
-          : {}),
-      ...(typeof body.endTime === "string"
-        ? { endTime: body.endTime }
-        : typeof body.end_time === "string"
-          ? { endTime: body.end_time }
-          : {}),
-      ...(typeof body.isActive === "boolean"
-        ? { isActive: body.isActive }
-        : {}),
+      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(startTime !== undefined ? { startTime } : {}),
+      ...(endTime !== undefined ? { endTime } : {}),
+      ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
       ...(manualOverride !== undefined ? { manualOverride } : {}),
     });
 

@@ -3,14 +3,7 @@ import { connection, NextRequest, NextResponse } from "next/server";
 import { requirePanelSession } from "@/lib/admin-auth";
 import { listOrders, updateOrderStatus } from "@/lib/admin-store";
 import type { OrderStatus } from "@/lib/admin-types";
-
-const ALLOWED_STATUSES = new Set<OrderStatus>([
-  "placed",
-  "confirmed",
-  "preparing",
-  "outForDelivery",
-  "delivered",
-]);
+import { parseRequestBody, updateAdminOrderStatusSchema } from "@/lib/validation";
 
 function redactOrdersForRole<T extends { totalAmount: number }>(
   orders: T[],
@@ -37,16 +30,12 @@ export async function PATCH(request: NextRequest) {
   if (auth.response) return auth.response;
 
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const id = typeof body.id === "string" ? body.id.trim() : "";
-    const status = typeof body.status === "string" ? body.status : "";
+    const parsed = await parseRequestBody(request, updateAdminOrderStatusSchema, {
+      invalidJsonError: "Invalid request payload.",
+    });
+    if (!parsed.ok) return parsed.response;
 
-    if (!id || !ALLOWED_STATUSES.has(status as OrderStatus)) {
-      return NextResponse.json(
-        { error: "Valid order id and status are required." },
-        { status: 400 },
-      );
-    }
+    const { id, status } = parsed.data;
 
     const updated = await updateOrderStatus(id, status as OrderStatus);
     if (!updated) {

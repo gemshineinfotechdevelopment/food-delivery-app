@@ -67,6 +67,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _addressLabelController = TextEditingController(text: 'Home');
     _addressLineController = TextEditingController();
     _landmarkController = TextEditingController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final menu = context.read<MenuProvider>();
+      final cartRef = context.read<CartProvider>();
+      if (menu.enforceMealTime) {
+        menu.refreshMenu(showLoader: false).then((_) {
+          if (mounted && menu.isBackendConnected) {
+            cartRef.syncPricesWithCatalog(menu.allFoods);
+          }
+        });
+      }
+    });
   }
 
   @override
@@ -161,6 +173,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     setState(() => _submitting = true);
+    if (menu.enforceMealTime) {
+      await menu.refreshMenu(showLoader: false);
+      if (menu.isBackendConnected) {
+        cart.syncPricesWithCatalog(menu.allFoods);
+      }
+    }
     final result = await cart.submitOrderWithValidation(
       customerName: enteredName,
       customerPhone: formattedOrderPhone,
@@ -171,7 +189,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     setState(() => _submitting = false);
 
     if (result.error != null || result.order == null) {
-      await menu.refreshAvailabilityOnly();
+      if (result.priceMismatch) {
+        await menu.refreshMenu(showLoader: false);
+        if (menu.isBackendConnected) {
+          cart.syncPricesWithCatalog(menu.allFoods);
+        }
+      } else {
+        await menu.refreshAvailabilityOnly();
+      }
       if (!mounted) return;
       showAppSnackBar(
         context,

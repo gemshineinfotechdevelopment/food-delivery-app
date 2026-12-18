@@ -5,6 +5,10 @@ import {
   normalizePhoneKey,
   upsertCustomerProfileByPhone,
 } from "@/lib/customer-store";
+import {
+  customerProfileUpdateSchema,
+  parseRequestBody,
+} from "@/lib/validation";
 
 export async function GET(request: NextRequest) {
   await connection();
@@ -32,26 +36,12 @@ export async function GET(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   await connection();
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const phone = typeof body.phone === "string" ? body.phone.trim() : "";
-    const phoneKey = normalizePhoneKey(phone);
-    if (phoneKey.replace(/\D/g, "").length < 10) {
-      return NextResponse.json(
-        { error: "A valid 10-digit mobile number is required." },
-        { status: 400 },
-      );
-    }
-
-    const name = typeof body.name === "string" ? body.name.trim() : undefined;
-    const addresses = Array.isArray(body.addresses)
-      ? body.addresses.filter((v): v is string => typeof v === "string")
-      : undefined;
-
-    const saved = await upsertCustomerProfileByPhone({
-      phone,
-      name,
-      addresses,
+    const parsed = await parseRequestBody(request, customerProfileUpdateSchema, {
+      invalidJsonError: "Invalid customer profile payload.",
     });
+    if (!parsed.ok) return parsed.response;
+
+    const saved = await upsertCustomerProfileByPhone(parsed.data);
     return NextResponse.json({ customer: saved });
   } catch {
     return NextResponse.json(

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { authenticateOrCreateCustomerByPhone } from "@/lib/customer-store";
+import { parseRequestBody, phoneRequestSchema } from "@/lib/validation";
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204 });
@@ -8,17 +9,12 @@ export async function OPTIONS() {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const rawPhone =
-      typeof body.phone === "string"
-        ? body.phone
-        : typeof body.mobile === "string"
-          ? body.mobile
-          : typeof body.mobileNumber === "string"
-            ? body.mobileNumber
-            : "";
+    const parsed = await parseRequestBody(request, phoneRequestSchema, {
+      invalidJsonError: "Invalid request payload.",
+    });
+    if (!parsed.ok) return parsed.response;
 
-    const result = await authenticateOrCreateCustomerByPhone(rawPhone);
+    const result = await authenticateOrCreateCustomerByPhone(parsed.data.rawPhone);
     if (!result.customer) {
       return NextResponse.json(
         { error: result.error ?? "Unable to authenticate mobile number." },

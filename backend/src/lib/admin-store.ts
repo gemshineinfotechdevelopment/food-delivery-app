@@ -1815,12 +1815,18 @@ export async function createFood(
     db.mealTimes,
   );
 
+  const cleanPrice = Math.round(input.price * 100) / 100;
+  const cleanOriginalPrice =
+    input.originalPrice !== undefined
+      ? Math.round(input.originalPrice * 100) / 100
+      : undefined;
+
   const food: AdminFoodItem = {
     id: `f_${Date.now()}`,
     name: input.name.trim(),
     description: input.description.trim(),
-    price: input.price,
-    originalPrice: input.originalPrice,
+    price: cleanPrice,
+    originalPrice: cleanOriginalPrice,
     rating: 4.8,
     category_id: input.category_id,
     category: categoryName,
@@ -1843,7 +1849,7 @@ export async function createFood(
     ? getSupabaseServerClient()
     : null;
   if (supabase) {
-    await supabase.from("products").insert({
+    const { error: insertErr } = await supabase.from("products").insert({
       id: food.id,
       name: food.name,
       description: food.description,
@@ -1861,13 +1867,19 @@ export async function createFood(
       is_recommended: food.isRecommended,
       created_at: food.createdAt,
     });
+    if (insertErr) {
+      throw new Error(`Failed to save product to PostgreSQL: ${insertErr.message}`);
+    }
     if (food.mealTimeIds.length > 0) {
-      await supabase.from("product_meal_times").insert(
+      const { error: mtErr } = await supabase.from("product_meal_times").insert(
         food.mealTimeIds.map((mtId) => ({
           product_id: food.id,
           meal_time_id: mtId,
         })),
       );
+      if (mtErr) {
+        throw new Error(`Failed to save meal times to PostgreSQL: ${mtErr.message}`);
+      }
     }
     return food;
   }
@@ -1918,9 +1930,16 @@ export async function updateFood(
     ...(patch.description !== undefined
       ? { description: patch.description.trim() }
       : {}),
-    ...(patch.price !== undefined ? { price: patch.price } : {}),
+    ...(patch.price !== undefined
+      ? { price: Math.round(patch.price * 100) / 100 }
+      : {}),
     ...(patch.originalPrice !== undefined
-      ? { originalPrice: patch.originalPrice ?? undefined }
+      ? {
+          originalPrice:
+            patch.originalPrice !== null
+              ? Math.round(patch.originalPrice * 100) / 100
+              : undefined,
+        }
       : {}),
     category_id: nextCategoryId,
     category: nextCategoryName,
@@ -1955,7 +1974,7 @@ export async function updateFood(
     ? getSupabaseServerClient()
     : null;
   if (supabase) {
-    await supabase
+    const { error: updateErr } = await supabase
       .from("products")
       .update({
         name: updated.name,
@@ -1974,15 +1993,22 @@ export async function updateFood(
       })
       .eq("id", id);
 
+    if (updateErr) {
+      throw new Error(`Failed to update product in PostgreSQL: ${updateErr.message}`);
+    }
+
     if (patch.mealTimeIds !== undefined) {
       await supabase.from("product_meal_times").delete().eq("product_id", id);
       if (updated.mealTimeIds.length > 0) {
-        await supabase.from("product_meal_times").insert(
+        const { error: mtErr } = await supabase.from("product_meal_times").insert(
           updated.mealTimeIds.map((mtId) => ({
             product_id: id,
             meal_time_id: mtId,
           })),
         );
+        if (mtErr) {
+          throw new Error(`Failed to update product meal times: ${mtErr.message}`);
+        }
       }
     }
     return updated;
@@ -2248,7 +2274,7 @@ export async function createOrder(input: {
     ? getSupabaseServerClient()
     : null;
   if (supabase) {
-    await supabase.from("orders").insert({
+    const { error: orderErr } = await supabase.from("orders").insert({
       id: order.id,
       customer_name: order.customerName,
       customer_phone: order.customerPhone,
@@ -2258,6 +2284,9 @@ export async function createOrder(input: {
       payment_method: order.paymentMethod,
       order_date: order.orderDate,
     });
+    if (orderErr) {
+      throw new Error(`Failed to store order in PostgreSQL: ${orderErr.message}`);
+    }
     return order;
   }
 

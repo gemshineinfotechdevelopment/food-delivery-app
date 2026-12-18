@@ -11,6 +11,7 @@ import {
   updateCategoryRules,
   updateCustomerDetails,
 } from "@/lib/customer-store";
+import { adminCustomersPatchSchema, parseRequestBody } from "@/lib/validation";
 
 export async function GET(request: NextRequest) {
   await connection();
@@ -78,36 +79,19 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const action = typeof body.action === "string" ? body.action : "update_customer";
+    const parsed = await parseRequestBody(request, adminCustomersPatchSchema, {
+      invalidJsonError: "Invalid request payload.",
+    });
+    if (!parsed.ok) return parsed.response;
 
-    if (action === "update_rules") {
-      const regularMinOrders = Number(body.regularMinOrders);
-      const vipMinOrders = Number(body.vipMinOrders);
-      const vipMinSpent = Number(body.vipMinSpent);
-      const inactiveDays = Number(body.inactiveDays);
+    const data = parsed.data;
 
-      if (
-        !Number.isFinite(regularMinOrders) ||
-        regularMinOrders < 1 ||
-        !Number.isFinite(vipMinOrders) ||
-        vipMinOrders < 1 ||
-        !Number.isFinite(vipMinSpent) ||
-        vipMinSpent < 0 ||
-        !Number.isFinite(inactiveDays) ||
-        inactiveDays < 1
-      ) {
-        return NextResponse.json(
-          { error: "Please provide valid positive rule thresholds." },
-          { status: 400 },
-        );
-      }
-
+    if (data.action === "update_rules") {
       const rules = await updateCategoryRules({
-        regularMinOrders,
-        vipMinOrders,
-        vipMinSpent,
-        inactiveDays,
+        regularMinOrders: data.regularMinOrders,
+        vipMinOrders: data.vipMinOrders,
+        vipMinSpent: data.vipMinSpent,
+        inactiveDays: data.inactiveDays,
       });
       const updatedList = await listCustomersWithRules();
       return NextResponse.json({
@@ -116,18 +100,8 @@ export async function PATCH(request: NextRequest) {
       });
     }
 
-    const id = typeof body.id === "string" ? body.id.trim() : "";
-    if (!id) {
-      return NextResponse.json(
-        { error: "Customer id is required." },
-        { status: 400 },
-      );
-    }
-
-    if (action === "toggle_block") {
-      const nextStatus: CustomerAccountStatus =
-        body.accountStatus === "blocked" ? "blocked" : "active";
-      const result = await setCustomerAccountStatus(id, nextStatus);
+    if (data.action === "toggle_block") {
+      const result = await setCustomerAccountStatus(data.id, data.accountStatus);
       if (result.error) {
         return NextResponse.json(
           { error: result.error },
@@ -142,17 +116,13 @@ export async function PATCH(request: NextRequest) {
       });
     }
 
-    const addresses = Array.isArray(body.addresses)
-      ? body.addresses.filter((v): v is string => typeof v === "string")
-      : undefined;
-
-    const result = await updateCustomerDetails(id, {
-      ...(typeof body.name === "string" ? { name: body.name } : {}),
-      ...(typeof body.phone === "string" ? { phone: body.phone } : {}),
-      ...(typeof body.email === "string" ? { email: body.email } : {}),
-      ...(addresses !== undefined ? { addresses } : {}),
-      ...(body.accountStatus === "active" || body.accountStatus === "blocked"
-        ? { accountStatus: body.accountStatus }
+    const result = await updateCustomerDetails(data.id, {
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.phone !== undefined ? { phone: data.phone } : {}),
+      ...(data.email !== undefined ? { email: data.email } : {}),
+      ...(data.addresses !== undefined ? { addresses: data.addresses } : {}),
+      ...(data.accountStatus !== undefined
+        ? { accountStatus: data.accountStatus }
         : {}),
     });
 

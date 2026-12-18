@@ -3,6 +3,7 @@ import { connection, NextRequest, NextResponse } from "next/server";
 import { getRequestPanelSession } from "@/lib/admin-auth";
 import {
   createOrder,
+  listCategories,
   listFoods,
   listMealTimes,
   listOrders,
@@ -15,6 +16,12 @@ import {
   validateOrderMealAvailability,
   type OrderItemInput,
 } from "@/lib/meal-service";
+import { calculateAndValidateOrderPricing } from "@/lib/order-pricing";
+import { createOrderSchema, parseRequestBody } from "@/lib/validation";
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204 });
+}
 
 export async function GET(request: NextRequest) {
   await connection();
@@ -44,48 +51,24 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   await connection();
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const customerName =
-      typeof body.customerName === "string" ? body.customerName.trim() : "";
-    const customerPhone =
-      typeof body.customerPhone === "string" ? body.customerPhone.trim() : "";
-    const itemsSummary =
-      typeof body.itemsSummary === "string" ? body.itemsSummary.trim() : "";
-    const totalAmount = Number(body.totalAmount);
-    const paymentMethod =
-      typeof body.paymentMethod === "string"
-        ? body.paymentMethod.trim()
-        : "Cash on Delivery";
-    const id = typeof body.id === "string" ? body.id.trim() : undefined;
-    const orderDate =
-      typeof body.orderDate === "string" ? body.orderDate.trim() : undefined;
-    const customerEmail =
-      typeof body.customerEmail === "string"
-        ? body.customerEmail.trim()
-        : undefined;
-    const deliveryAddress =
-      typeof body.deliveryAddress === "string"
-        ? body.deliveryAddress.trim()
-        : undefined;
-    const items = Array.isArray(body.items)
-      ? (body.items as OrderItemInput[])
-      : undefined;
+    const parsed = await parseRequestBody(request, createOrderSchema, {
+      invalidJsonError: "Invalid order payload.",
+    });
+    if (!parsed.ok) return parsed.response;
 
-    if (
-      !customerName ||
-      !customerPhone ||
-      !itemsSummary ||
-      !Number.isFinite(totalAmount) ||
-      totalAmount < 0
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "customerName, customerPhone, itemsSummary, and valid totalAmount are required.",
-        },
-        { status: 400 },
-      );
-    }
+    const {
+      id,
+      customerName,
+      customerPhone,
+      customerEmail,
+      deliveryAddress,
+      itemsSummary: rawItemsSummary,
+      totalAmount: clientTotalAmount,
+      couponCode,
+      paymentMethod,
+      orderDate,
+      items,
+    } = parsed.data;
 
     if (await isCustomerBlockedByPhone(customerPhone)) {
       return NextResponse.json(
@@ -94,33 +77,63 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Never trust customer-side availability: validate meal availability dynamically in Asia/Kolkata
-    const [foods, mealTimes] = await Promise.all([
+    // Fetch live products, categories, and meal times directly from PostgreSQL
+    const [foods, categories, mealTimes] = await Promise.all([
       listFoods(),
+      listCategories(),
       listMealTimes(),
     ]);
-    const validation = validateOrderMealAvailability({
-      items,
-      itemsSummary,
+
+    // 1. Validate meal availability dynamically in Asia/Kolkata
+    const availabilityValidation = validateOrderMealAvailability({
+      items: items as OrderItemInput[] | undefined,
+      itemsSummary: rawItemsSummary,
       foods,
       mealTimes,
     });
-    if (!validation.ok) {
+    if (!availabilityValidation.ok) {
       return NextResponse.json(
         {
-          error: validation.error,
-          blockedItems: validation.blockedItems,
+          error: availabilityValidation.error,
+          blockedItems: availabilityValidation.blockedItems,
         },
         { status: 409 },
       );
     }
 
+    // 2. Server-side PostgreSQL price validation (never trust client price/totalAmount)
+    const pricing = calculateAndValidateOrderPricing({
+      items,
+      couponCode,
+      clientTotalAmount,
+      foods,
+      categories,
+    });
+    if (!pricing.ok) {
+      return NextResponse.json(
+        {
+          error: pricing.error,
+          priceMismatch: Boolean(pricing.priceMismatch),
+          serverPricing: {
+            subtotal: pricing.subtotal,
+            deliveryCharge: pricing.deliveryCharge,
+            tax: pricing.tax,
+            discount: pricing.discount,
+            totalAmount: pricing.totalAmount,
+          },
+          validatedItems: pricing.validatedItems,
+        },
+        { status: pricing.status },
+      );
+    }
+
+    // Persist order strictly with the server-calculated PostgreSQL totalAmount
     const order = await createOrder({
       id,
       customerName,
       customerPhone,
-      itemsSummary,
-      totalAmount,
+      itemsSummary: pricing.itemsSummary || rawItemsSummary,
+      totalAmount: pricing.totalAmount,
       paymentMethod,
       orderDate,
       customerEmail,
@@ -134,7 +147,20 @@ export async function POST(request: NextRequest) {
       deliveryAddress,
     });
 
-    return NextResponse.json({ order }, { status: 201 });
+    return NextResponse.json(
+      {
+        order,
+        serverPricing: {
+          subtotal: pricing.subtotal,
+          deliveryCharge: pricing.deliveryCharge,
+          tax: pricing.tax,
+          discount: pricing.discount,
+          totalAmount: pricing.totalAmount,
+        },
+        validatedItems: pricing.validatedItems,
+      },
+      { status: 201 },
+    );
   } catch {
     return NextResponse.json(
       { error: "Invalid order payload." },

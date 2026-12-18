@@ -12,6 +12,11 @@ import {
   type UpdateFoodPatch,
 } from "@/lib/admin-store";
 import { deleteStoredProductImage, isDataUrl } from "@/lib/image-storage";
+import {
+  createFoodSchema,
+  parseRequestBody,
+  updateFoodSchema,
+} from "@/lib/validation";
 
 export async function GET(request: NextRequest) {
   await connection();
@@ -53,19 +58,17 @@ export async function POST(request: NextRequest) {
   const auth = await requirePanelSession(request, ["super-admin", "admin"]);
   if (auth.response) return auth.response;
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const name = typeof body.name === "string" ? body.name.trim() : "";
-    const description =
-      typeof body.description === "string" ? body.description.trim() : "";
-    const rawCategoryId =
-      typeof body.category_id === "string"
-        ? body.category_id
-        : typeof body.categoryId === "string"
-          ? body.categoryId
-          : undefined;
-    const rawCategoryName =
-      typeof body.category === "string" ? body.category : undefined;
-    const price = Number(body.price);
+    const parsed = await parseRequestBody(request, createFoodSchema, {
+      invalidJsonError: "Invalid request payload.",
+    });
+    if (!parsed.ok) return parsed.response;
+
+    const body = parsed.data;
+    const name = body.name;
+    const description = body.description;
+    const rawCategoryId = body.category_id ?? body.categoryId;
+    const rawCategoryName = body.category;
+    const price = body.price;
     const originalPriceRaw =
       body.originalPrice !== undefined &&
       body.originalPrice !== null &&
@@ -99,26 +102,13 @@ export async function POST(request: NextRequest) {
 
     const resolvedMealTimes = await resolveMealTimeRefs({
       mealTimeIds: hasExplicitMealTimes
-        ? Array.isArray(body.mealTimeIds)
-          ? body.mealTimeIds
-          : Array.isArray(body.meal_time_ids)
-            ? body.meal_time_ids
-            : undefined
+        ? (body.mealTimeIds ?? body.meal_time_ids)
         : resolvedCategory.mealTimeIds,
-      mealTimes: hasExplicitMealTimes && Array.isArray(body.mealTimes)
-        ? body.mealTimes
-        : undefined,
+      mealTimes: hasExplicitMealTimes ? body.mealTimes : undefined,
     });
     if (resolvedMealTimes.length === 0) {
       return NextResponse.json(
         { error: "Please select at least one valid meal time." },
-        { status: 400 },
-      );
-    }
-
-    if (!name || !Number.isFinite(price) || price <= 0) {
-      return NextResponse.json(
-        { error: "Product name and a valid selling price are required." },
         { status: 400 },
       );
     }
@@ -144,11 +134,8 @@ export async function POST(request: NextRequest) {
       category_id: resolvedCategory.id,
       food_type: foodType,
       mealTimeIds: resolvedMealTimes.map((mt) => mt.id),
-      imageUrl: typeof body.imageUrl === "string" ? body.imageUrl.trim() : "",
-      prepTime:
-        typeof body.prepTime === "string" && body.prepTime.trim()
-          ? body.prepTime.trim()
-          : "20 mins",
+      imageUrl: body.imageUrl ?? "",
+      prepTime: body.prepTime || "20 mins",
       badge: typeof body.badge === "string" ? body.badge : undefined,
       isAvailable:
         typeof body.isAvailable === "boolean"
@@ -175,19 +162,36 @@ export async function PATCH(request: NextRequest) {
   if (auth.response) return auth.response;
   const { session } = auth;
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const id = typeof body.id === "string" ? body.id.trim() : "";
-    if (!id) {
-      return NextResponse.json(
-        { error: "Food id is required." },
-        { status: 400 },
-      );
-    }
+    const parsed = await parseRequestBody(request, updateFoodSchema, {
+      invalidJsonError: "Invalid request payload.",
+    });
+    if (!parsed.ok) return parsed.response;
 
-    const keys = Object.keys(body).filter((k) => k !== "id");
-    const isAvailabilityOnly =
-      keys.length > 0 &&
-      keys.every((k) => k === "isAvailable" || k === "isActive");
+    const body = parsed.data;
+    const id = body.id;
+
+    const hasAvailabilityField =
+      body.isAvailable !== undefined || body.isActive !== undefined;
+    const hasOtherFields =
+      body.name !== undefined ||
+      body.description !== undefined ||
+      body.price !== undefined ||
+      body.originalPrice !== undefined ||
+      body.food_type !== undefined ||
+      body.foodType !== undefined ||
+      body.category_id !== undefined ||
+      body.categoryId !== undefined ||
+      body.category !== undefined ||
+      body.mealTimeIds !== undefined ||
+      body.meal_time_ids !== undefined ||
+      body.mealTimes !== undefined ||
+      body.imageUrl !== undefined ||
+      body.prepTime !== undefined ||
+      body.badge !== undefined ||
+      body.isPopular !== undefined ||
+      body.isBestSeller !== undefined ||
+      body.isRecommended !== undefined;
+    const isAvailabilityOnly = hasAvailabilityField && !hasOtherFields;
 
     if (session.role !== "super-admin" && !isAvailabilityOnly) {
       return NextResponse.json(
@@ -198,33 +202,19 @@ export async function PATCH(request: NextRequest) {
 
     const patch: UpdateFoodPatch = {};
 
-    if ("name" in body) {
-      const name = typeof body.name === "string" ? body.name.trim() : "";
-      if (!name) {
-        return NextResponse.json(
-          { error: "Product name cannot be empty." },
-          { status: 400 },
-        );
-      }
-      patch.name = name;
+    if (body.name !== undefined) {
+      patch.name = body.name;
     }
 
-    if ("description" in body && typeof body.description === "string") {
-      patch.description = body.description.trim();
+    if (body.description !== undefined) {
+      patch.description = body.description;
     }
 
-    if ("price" in body) {
-      const price = Number(body.price);
-      if (!Number.isFinite(price) || price <= 0) {
-        return NextResponse.json(
-          { error: "Price must be greater than zero." },
-          { status: 400 },
-        );
-      }
-      patch.price = price;
+    if (body.price !== undefined) {
+      patch.price = body.price;
     }
 
-    if ("originalPrice" in body) {
+    if (body.originalPrice !== undefined) {
       if (body.originalPrice === null || body.originalPrice === "") {
         patch.originalPrice = null;
       } else {
@@ -235,7 +225,7 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    if ("food_type" in body || "foodType" in body) {
+    if (body.food_type !== undefined || body.foodType !== undefined) {
       const parsedFoodType = parseFoodType(body.food_type ?? body.foodType);
       if (!parsedFoodType) {
         return NextResponse.json(
@@ -246,15 +236,14 @@ export async function PATCH(request: NextRequest) {
       patch.food_type = parsedFoodType;
     }
 
-    if ("category_id" in body || "categoryId" in body || "category" in body) {
+    if (
+      body.category_id !== undefined ||
+      body.categoryId !== undefined ||
+      body.category !== undefined
+    ) {
       const resolvedCategory = await resolveCategoryRef({
-        categoryId:
-          typeof body.category_id === "string"
-            ? body.category_id
-            : typeof body.categoryId === "string"
-              ? body.categoryId
-              : undefined,
-        category: typeof body.category === "string" ? body.category : undefined,
+        categoryId: body.category_id ?? body.categoryId,
+        category: body.category,
       });
       if (!resolvedCategory) {
         return NextResponse.json(
@@ -266,17 +255,13 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (
-      "mealTimeIds" in body ||
-      "meal_time_ids" in body ||
-      "mealTimes" in body
+      body.mealTimeIds !== undefined ||
+      body.meal_time_ids !== undefined ||
+      body.mealTimes !== undefined
     ) {
       const resolvedMealTimes = await resolveMealTimeRefs({
-        mealTimeIds: Array.isArray(body.mealTimeIds)
-          ? body.mealTimeIds
-          : Array.isArray(body.meal_time_ids)
-            ? body.meal_time_ids
-            : undefined,
-        mealTimes: Array.isArray(body.mealTimes) ? body.mealTimes : undefined,
+        mealTimeIds: body.mealTimeIds ?? body.meal_time_ids,
+        mealTimes: body.mealTimes,
       });
       if (resolvedMealTimes.length === 0) {
         return NextResponse.json(
@@ -287,21 +272,21 @@ export async function PATCH(request: NextRequest) {
       patch.mealTimeIds = resolvedMealTimes.map((mt) => mt.id);
     }
 
-    if ("imageUrl" in body && typeof body.imageUrl === "string") {
+    if (body.imageUrl !== undefined) {
       if (isDataUrl(body.imageUrl)) {
         return NextResponse.json(
           { error: "Base64 image data is not allowed. Please upload an image file." },
           { status: 400 },
         );
       }
-      patch.imageUrl = body.imageUrl.trim();
+      patch.imageUrl = body.imageUrl;
     }
 
-    if ("prepTime" in body && typeof body.prepTime === "string") {
-      patch.prepTime = body.prepTime.trim() || "20 mins";
+    if (body.prepTime !== undefined) {
+      patch.prepTime = body.prepTime || "20 mins";
     }
 
-    if ("badge" in body) {
+    if (body.badge !== undefined) {
       patch.badge =
         typeof body.badge === "string" && body.badge.trim()
           ? body.badge.trim()
