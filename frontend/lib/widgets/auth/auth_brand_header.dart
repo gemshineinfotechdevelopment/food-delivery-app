@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/constants/app_colors.dart';
+
 /// Shared Foodie cloche icon + wordmark brand header for Login and OTP screens.
 class AuthBrandHeader extends StatelessWidget {
   const AuthBrandHeader({super.key, this.compact = false});
@@ -8,6 +10,7 @@ class AuthBrandHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     final scale = compact ? 0.78 : 1.0;
 
     return Column(
@@ -15,7 +18,10 @@ class AuthBrandHeader extends StatelessWidget {
       children: [
         CustomPaint(
           size: Size(68 * scale, 34 * scale),
-          painter: const _FoodieClochePainter(),
+          painter: _FoodieClochePainter(
+            primaryColor: AppColors.primary,
+            accentColor: AppColors.primaryDark.withValues(alpha: 0.72),
+          ),
         ),
         SizedBox(height: compact ? 2 : 4),
         Text(
@@ -24,7 +30,7 @@ class AuthBrandHeader extends StatelessWidget {
           style: TextStyle(
             fontSize: 34 * scale,
             fontWeight: FontWeight.w900,
-            color: const Color(0xFF5D0F0F),
+            color: AppColors.textDark,
             height: 1.0,
             letterSpacing: -0.9,
           ),
@@ -32,7 +38,7 @@ class AuthBrandHeader extends StatelessWidget {
         SizedBox(height: 3 * scale),
         CustomPaint(
           size: Size(92 * scale, 7 * scale),
-          painter: const _FoodieUnderlinePainter(),
+          painter: const _FoodieUnderlinePainter(color: AppColors.primary),
         ),
       ],
     );
@@ -40,15 +46,18 @@ class AuthBrandHeader extends StatelessWidget {
 }
 
 class _FoodieClochePainter extends CustomPainter {
-  const _FoodieClochePainter();
+  const _FoodieClochePainter({
+    required this.primaryColor,
+    required this.accentColor,
+  });
+
+  final Color primaryColor;
+  final Color accentColor;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const orangeRed = Color(0xFFF0441A);
-    const amber = Color(0xFFF59E0B);
-
     final fillPaint = Paint()
-      ..color = orangeRed
+      ..color = primaryColor
       ..style = PaintingStyle.fill;
 
     // Small cloche knob on top
@@ -68,7 +77,7 @@ class _FoodieClochePainter extends CustomPainter {
 
     // Serving tray line
     final trayPaint = Paint()
-      ..color = orangeRed
+      ..color = primaryColor
       ..strokeWidth = size.height * 0.11
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
@@ -79,7 +88,7 @@ class _FoodieClochePainter extends CustomPainter {
 
     // Speed motion dashes on the left
     final dashPaint = Paint()
-      ..color = amber
+      ..color = accentColor
       ..strokeWidth = size.height * 0.10
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
@@ -95,16 +104,20 @@ class _FoodieClochePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _FoodieClochePainter oldDelegate) =>
+      primaryColor != oldDelegate.primaryColor ||
+      accentColor != oldDelegate.accentColor;
 }
 
 class _FoodieUnderlinePainter extends CustomPainter {
-  const _FoodieUnderlinePainter();
+  const _FoodieUnderlinePainter({required this.color});
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFFF59E0B)
+      ..color = color
       ..strokeWidth = size.height * 0.48
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -121,5 +134,6 @@ class _FoodieUnderlinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _FoodieUnderlinePainter oldDelegate) =>
+      color != oldDelegate.color;
 }

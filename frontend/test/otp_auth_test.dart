@@ -376,7 +376,7 @@ void main() {
       expect(find.text('+91'), findsOneWidget);
       expect(find.text('Foodie'), findsOneWidget);
       expect(find.text('Good food,\ndelivered to you'), findsOneWidget);
-      expect(find.text('Skip for now'), findsOneWidget);
+      expect(find.text('Skip for now'), findsNothing);
       await tester.enterText(find.byKey(const Key('login_phone_field')), '1234');
       await tester.pump();
       await tester.tap(find.text('Continue'));
@@ -719,6 +719,80 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(adapter.postedPhones, equals(['9876543210']));
+      expect(find.text('Food Categories'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Demo OTP displays after Continue and shuffles to a new OTP on Resend OTP',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      var currentTime = DateTime(2026, 12, 18, 11, 0, 0);
+      final store = InMemorySessionStore();
+      var seq = 0;
+      const codes = ['482913', '739104'];
+      final authService = AuthService(
+        nowProvider: () => currentTime,
+        sessionStore: store,
+        allowOfflineFallback: true,
+        otpGenerator: ({previousOtp}) {
+          final next = codes[seq % codes.length];
+          seq += 1;
+          return next;
+        },
+      );
+
+      await tester.pumpWidget(
+        FoodDeliveryApp(
+          key: UniqueKey(),
+          sessionStore: store,
+          authService: authService,
+          nowProvider: () => currentTime,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Skip for now is removed
+      expect(find.text('Skip for now'), findsNothing);
+
+      // Enter phone and tap Continue -> displays Demo OTP
+      await tester.enterText(
+        find.byKey(const Key('login_phone_field')),
+        '9876543210',
+      );
+      await tester.pump();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Demo OTP: 482913'), findsOneWidget);
+
+      // Wait 30s cooldown and tap Resend OTP -> shuffles to a new OTP
+      currentTime = currentTime.add(const Duration(seconds: 30));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.ensureVisible(find.byKey(const Key('resend_otp_button')));
+      await tester.tap(find.byKey(const Key('resend_otp_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Demo OTP: 739104'), findsOneWidget);
+      expect(find.text('Demo OTP: 482913'), findsNothing);
+
+      // Old OTP fails, shuffled OTP succeeds
+      await tester.enterText(find.byKey(const Key('otp_code_field')), '482913');
+      await tester.pump();
+      await tester.tap(find.text('Verify OTP'));
+      await tester.pumpAndSettle();
+      expect(find.text('Incorrect OTP. Please try again.'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('otp_code_field')), '739104');
+      await tester.pump();
+      await tester.tap(find.text('Verify OTP'));
+      await tester.pumpAndSettle();
       expect(find.text('Food Categories'), findsOneWidget);
     },
   );
