@@ -19,6 +19,10 @@ import {
   SalesReportIcon,
   SettingsIcon,
 } from "./Icons";
+import {
+  AdminOrderMessageBanner,
+  OrderNotificationCenter,
+} from "./OrderNotificationCenter";
 
 export type PanelRole = "super-admin" | "admin";
 
@@ -202,6 +206,7 @@ export function AdminShell({
               <span className="status-dot" />
               Live Kitchen
             </span>
+            <OrderNotificationCenter role={resolvedRole} />
             {action ?? (
               <Link href={addProductHref} className="btn-primary">
                 <PlusIcon />
@@ -210,6 +215,8 @@ export function AdminShell({
             )}
           </div>
         </header>
+
+        <AdminOrderMessageBanner role={resolvedRole} />
 
         <main className={`admin-content${fullPage ? " admin-content-full" : ""}`}>
           {children}

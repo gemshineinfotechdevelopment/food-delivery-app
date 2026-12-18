@@ -2229,6 +2229,16 @@ export async function listOrders(): Promise<AdminOrderSummary[]> {
   return (await readDb()).orders;
 }
 
+function generateUniqueOrderId(existingIds: Set<string>): string {
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    const candidate = `SC-${Math.floor(10000 + Math.random() * 90000)}`;
+    if (!existingIds.has(candidate)) {
+      return candidate;
+    }
+  }
+  return `SC-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
+}
+
 export async function createOrder(input: {
   id?: string;
   customerName: string;
@@ -2241,12 +2251,19 @@ export async function createOrder(input: {
   deliveryAddress?: string;
 }): Promise<AdminOrderSummary> {
   const db = await readDb();
+  const existingIds = new Set(db.orders.map((o) => o.id));
+  const requestedId = input.id?.trim() ?? "";
+  const resolvedId =
+    requestedId && !existingIds.has(requestedId)
+      ? requestedId
+      : generateUniqueOrderId(existingIds);
+
   const initialStatus: OrderStatus = db.settings.autoConfirmOrders
     ? "confirmed"
     : "placed";
   const nowIso = new Date().toISOString();
   const order: AdminOrderSummary = {
-    id: input.id?.trim() || `SC-${Math.floor(10000 + Math.random() * 90000)}`,
+    id: resolvedId,
     customerName: input.customerName.trim(),
     customerPhone: input.customerPhone.trim(),
     itemsSummary: input.itemsSummary.trim(),
@@ -2274,7 +2291,7 @@ export async function createOrder(input: {
     ? getSupabaseServerClient()
     : null;
   if (supabase) {
-    const { error: orderErr } = await supabase.from("orders").insert({
+    let { error: orderErr } = await supabase.from("orders").insert({
       id: order.id,
       customer_name: order.customerName,
       customer_phone: order.customerPhone,
@@ -2284,6 +2301,26 @@ export async function createOrder(input: {
       payment_method: order.paymentMethod,
       order_date: order.orderDate,
     });
+
+    if (
+      orderErr &&
+      (orderErr.code === "23505" ||
+        orderErr.message.toLowerCase().includes("duplicate key"))
+    ) {
+      order.id = `SC-${Date.now().toString().slice(-6)}${Math.floor(10 + Math.random() * 89)}`;
+      const retry = await supabase.from("orders").insert({
+        id: order.id,
+        customer_name: order.customerName,
+        customer_phone: order.customerPhone,
+        items_summary: order.itemsSummary,
+        total_amount: order.totalAmount,
+        status: order.status,
+        payment_method: order.paymentMethod,
+        order_date: order.orderDate,
+      });
+      orderErr = retry.error;
+    }
+
     if (orderErr) {
       throw new Error(`Failed to store order in PostgreSQL: ${orderErr.message}`);
     }

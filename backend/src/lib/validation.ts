@@ -280,7 +280,10 @@ export const orderItemInputSchema = z.object({
   price: z.union([z.number().finite(), z.string()]).optional(),
   unitPrice: z.union([z.number().finite(), z.string()]).optional(),
   selectedPortion: optionalNullableTrimmedString,
-  selectedAddOns: z.array(z.string()).optional(),
+  selectedAddOns: z
+    .array(z.string())
+    .nullish()
+    .transform((v) => v ?? undefined),
 });
 
 export const createOrderSchema = z.object({

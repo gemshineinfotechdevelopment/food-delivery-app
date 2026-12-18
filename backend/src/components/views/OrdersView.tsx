@@ -47,6 +47,18 @@ export function OrdersView({ role = "super-admin" }: { role?: PanelRole }) {
 
   useEffect(() => {
     void loadOrders();
+
+    function handleIncomingOrder() {
+      void loadOrders();
+    }
+    window.addEventListener("spicecraft:new-order", handleIncomingOrder);
+    const pollTimer = window.setInterval(() => {
+      void loadOrders();
+    }, 10000);
+    return () => {
+      window.removeEventListener("spicecraft:new-order", handleIncomingOrder);
+      window.clearInterval(pollTimer);
+    };
   }, [loadOrders]);
 
   async function handleStatusChange(orderId: string, nextStatus: OrderStatus) {

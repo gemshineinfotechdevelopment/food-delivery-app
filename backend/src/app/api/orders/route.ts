@@ -17,6 +17,7 @@ import {
   type OrderItemInput,
 } from "@/lib/meal-service";
 import { calculateAndValidateOrderPricing } from "@/lib/order-pricing";
+import { publishNewOrderNotification } from "@/lib/order-notifications";
 import { createOrderSchema, parseRequestBody } from "@/lib/validation";
 
 export async function OPTIONS() {
@@ -52,9 +53,16 @@ export async function POST(request: NextRequest) {
   await connection();
   try {
     const parsed = await parseRequestBody(request, createOrderSchema, {
-      invalidJsonError: "Invalid order payload.",
+      invalidJsonError: "Invalid JSON order payload.",
     });
-    if (!parsed.ok) return parsed.response;
+    if (!parsed.ok) {
+      const cloned = parsed.response.clone();
+      void cloned
+        .json()
+        .then((errBody) => console.warn("[POST /api/orders] 400:", errBody))
+        .catch(() => {});
+      return parsed.response;
+    }
 
     const {
       id,
@@ -147,6 +155,8 @@ export async function POST(request: NextRequest) {
       deliveryAddress,
     });
 
+    publishNewOrderNotification(order);
+
     return NextResponse.json(
       {
         order,
@@ -161,10 +171,16 @@ export async function POST(request: NextRequest) {
       },
       { status: 201 },
     );
-  } catch {
+  } catch (error) {
+    console.error("[POST /api/orders]", error);
     return NextResponse.json(
-      { error: "Invalid order payload." },
-      { status: 400 },
+      {
+        error:
+          error instanceof Error && error.message.trim().length > 0
+            ? error.message
+            : "Failed to process order.",
+      },
+      { status: 500 },
     );
   }
 }

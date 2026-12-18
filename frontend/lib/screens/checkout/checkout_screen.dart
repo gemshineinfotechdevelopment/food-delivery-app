@@ -35,6 +35,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _hasAttemptedSubmit = false;
   bool _userEditedName = false;
   bool _userEditedPhone = false;
+  String? _submitError;
 
   static final RegExp _alphaOnlyNameRegex = RegExp(r'^[a-zA-Z]+(?:\s+[a-zA-Z]+)*$');
 
@@ -126,15 +127,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (!_hasAttemptedSubmit) {
       setState(() => _hasAttemptedSubmit = true);
     }
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      setState(() {
+        _submitError =
+            'Please fill in the required Customer Details and Delivery Address above.';
+      });
+      return;
+    }
 
     for (final item in cart.items) {
       final unavailableReason = menu.unavailableReasonForFood(item.food);
       if (unavailableReason != null) {
-        showAppSnackBar(context, '${item.food.name}: $unavailableReason');
+        final msg = '${item.food.name}: $unavailableReason';
+        setState(() => _submitError = msg);
+        showAppSnackBar(context, msg);
         return;
       }
     }
+
+    setState(() => _submitError = null);
 
     final enteredName = _nameController.text.trim();
     final enteredPhoneDigits = _extract10DigitPhone(_phoneController.text);
@@ -198,9 +209,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         await menu.refreshAvailabilityOnly();
       }
       if (!mounted) return;
+      final errorMsg = result.error ?? 'Selected meal is currently unavailable.';
+      setState(() => _submitError = errorMsg);
       showAppSnackBar(
         context,
-        result.error ?? 'Selected meal is currently unavailable.',
+        errorMsg,
       );
       return;
     }
@@ -230,18 +243,48 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       bottomNavigationBar: cart.items.isEmpty
           ? null
           : BottomActionBar(
-              child: CustomAppButton(
-                label: _submitting
-                    ? 'Validating Meal Availability...'
-                    : blockedReason != null
-                        ? 'Meal Window Closed'
-                        : 'Place Order • ₹${cart.totalAmount.toStringAsFixed(2)}',
-                icon: blockedReason != null
-                    ? Icons.lock_clock_rounded
-                    : Icons.check_circle_outline_rounded,
-                onPressed: _submitting || blockedReason != null
-                    ? null
-                    : () => _placeOrder(cart, menu),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_submitError != null) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.nonVegRed.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppColors.nonVegRed.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        _submitError!,
+                        style: const TextStyle(
+                          color: AppColors.nonVegRed,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                  CustomAppButton(
+                    label: _submitting
+                        ? 'Validating Meal Availability...'
+                        : blockedReason != null
+                            ? 'Meal Window Closed'
+                            : 'Place Order • ₹${cart.totalAmount.toStringAsFixed(2)}',
+                    icon: blockedReason != null
+                        ? Icons.lock_clock_rounded
+                        : Icons.check_circle_outline_rounded,
+                    onPressed: _submitting || blockedReason != null
+                        ? null
+                        : () => _placeOrder(cart, menu),
+                  ),
+                ],
               ),
             ),
       body: cart.items.isEmpty

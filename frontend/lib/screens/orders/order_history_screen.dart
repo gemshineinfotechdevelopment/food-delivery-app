@@ -11,10 +11,24 @@ import '../../widgets/common/custom_app_button.dart';
 import '../../widgets/common/custom_empty_state.dart';
 import '../../widgets/orders/order_status_timeline.dart';
 
-class OrderHistoryScreen extends StatelessWidget {
+class OrderHistoryScreen extends StatefulWidget {
   const OrderHistoryScreen({super.key, this.showBackButton = false});
 
   final bool showBackButton;
+
+  @override
+  State<OrderHistoryScreen> createState() => _OrderHistoryScreenState();
+}
+
+class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<CartProvider>().syncOrdersFromBackend();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +36,7 @@ class OrderHistoryScreen extends StatelessWidget {
     final orders = context.select<CartProvider, List<OrderModel>>(
       (cart) => cart.orders,
     );
-    final canPop = showBackButton || context.canPop();
+    final canPop = widget.showBackButton || context.canPop();
 
     return Scaffold(
       backgroundColor: AppColors.background,

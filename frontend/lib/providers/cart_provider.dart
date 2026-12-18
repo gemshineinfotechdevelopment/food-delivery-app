@@ -401,6 +401,132 @@ class CartProvider extends ChangeNotifier {
     return null;
   }
 
+  static OrderStatus _parseOrderStatus(String? raw) {
+    switch (raw?.trim()) {
+      case 'placed':
+        return OrderStatus.placed;
+      case 'confirmed':
+        return OrderStatus.confirmed;
+      case 'preparing':
+        return OrderStatus.preparing;
+      case 'outForDelivery':
+        return OrderStatus.outForDelivery;
+      case 'delivered':
+        return OrderStatus.delivered;
+      default:
+        return OrderStatus.placed;
+    }
+  }
+
+  static List<OrderItemSummary> _parseItemsSummary(
+    String summaryText,
+    double totalAmount,
+  ) {
+    final parts = summaryText
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) {
+      return [
+        OrderItemSummary(
+          name: 'Order Items',
+          quantity: 1,
+          price: totalAmount,
+          isVeg: true,
+        ),
+      ];
+    }
+    final perPart = totalAmount / parts.length;
+    return parts.map((part) {
+      final match = RegExp(r'^(.+?)\s*[×x]\s*(\d+)$').firstMatch(part);
+      final name = match != null ? match.group(1)!.trim() : part;
+      final qty = match != null ? (int.tryParse(match.group(2)!) ?? 1) : 1;
+      return OrderItemSummary(
+        name: name,
+        quantity: qty,
+        price: perPart,
+        isVeg: true,
+      );
+    }).toList();
+  }
+
+  Future<void> syncOrdersFromBackend() async {
+    final phone = _customerPhone.trim();
+    if (!_isLoggedIn || phone.isEmpty) return;
+
+    try {
+      final remoteOrders = await ApiService.fetchOrdersByPhone(phone);
+      if (remoteOrders.isEmpty) return;
+
+      var changed = false;
+      final existingIndex = <String, int>{
+        for (var i = 0; i < _orders.length; i++) _orders[i].id: i,
+      };
+
+      for (final raw in remoteOrders) {
+        final id = (raw['id'] ?? '').toString().trim();
+        if (id.isEmpty) continue;
+        final nextStatus = _parseOrderStatus(raw['status']?.toString());
+        final total = (raw['totalAmount'] as num?)?.toDouble() ?? 0.0;
+
+        final idx = existingIndex[id];
+        if (idx != null) {
+          final current = _orders[idx];
+          if (current.status != nextStatus) {
+            _orders[idx] = OrderModel(
+              id: current.id,
+              items: current.items,
+              subtotal: current.subtotal,
+              deliveryCharge: current.deliveryCharge,
+              tax: current.tax,
+              discount: current.discount,
+              totalAmount: current.totalAmount,
+              orderDate: current.orderDate,
+              estimatedDeliveryTime: current.estimatedDeliveryTime,
+              status: nextStatus,
+              deliveryAddress: current.deliveryAddress,
+              paymentMethod: current.paymentMethod,
+              customerName: current.customerName,
+              customerPhone: current.customerPhone,
+            );
+            changed = true;
+          }
+        } else {
+          final itemsSummary = (raw['itemsSummary'] ?? '').toString();
+          _orders.add(
+            OrderModel(
+              id: id,
+              items: _parseItemsSummary(itemsSummary, total),
+              subtotal: total,
+              deliveryCharge: 0,
+              tax: 0,
+              discount: 0,
+              totalAmount: total,
+              orderDate: (raw['orderDate'] ?? 'Recent').toString(),
+              estimatedDeliveryTime:
+                  nextStatus == OrderStatus.delivered ? 'Delivered' : '25-30 mins',
+              status: nextStatus,
+              deliveryAddress:
+                  (raw['deliveryAddress'] ?? 'Saved Delivery Address').toString(),
+              paymentMethod:
+                  (raw['paymentMethod'] ?? 'Cash on Delivery').toString(),
+              customerName: (raw['customerName'] ?? _customerName).toString(),
+              customerPhone: (raw['customerPhone'] ?? phone).toString(),
+            ),
+          );
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        _persistAndNotify();
+      }
+    } catch (_) {
+      // Keep local orders when backend is unavailable.
+    }
+  }
+
   /// Updates cart item food prices cleanly from live PostgreSQL catalog records.
   void syncPricesWithCatalog(List<FoodModel> liveFoods) {
     if (_items.isEmpty || liveFoods.isEmpty) return;
@@ -461,8 +587,9 @@ class CartProvider extends ChangeNotifier {
     final trimmedName = customerName.trim();
     final trimmedPhone = customerPhone.trim();
 
+    var resolvedOrderId = orderId;
     try {
-      await ApiService.submitOrder(
+      final serverResult = await ApiService.submitOrder(
         id: orderId,
         customerName: trimmedName,
         customerPhone: trimmedPhone,
@@ -474,6 +601,10 @@ class CartProvider extends ChangeNotifier {
         couponCode: _appliedCoupon?.code,
         items: itemsPayload,
       );
+      if (serverResult?.orderId != null &&
+          serverResult!.orderId!.trim().isNotEmpty) {
+        resolvedOrderId = serverResult.orderId!.trim();
+      }
     } on OrderRejectedException catch (e) {
       return (
         order: null,
@@ -485,7 +616,7 @@ class CartProvider extends ChangeNotifier {
     }
 
     final order = _recordPlacedOrder(
-      orderId: orderId,
+      orderId: resolvedOrderId,
       customerName: customerName,
       customerPhone: customerPhone,
       deliveryAddress: deliveryAddress,

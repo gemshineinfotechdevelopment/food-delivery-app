@@ -49,19 +49,26 @@ export function DashboardView({ role = "super-admin" }: { role?: PanelRole }) {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/admin/overview")
-      .then((res) => res.json())
-      .then((json: OverviewResponse) => {
-        if (active) {
-          setData(json);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (active) setLoading(false);
-      });
+    const loadOverview = () => {
+      fetch("/api/admin/overview")
+        .then((res) => res.json())
+        .then((json: OverviewResponse) => {
+          if (active) {
+            setData(json);
+            setLoading(false);
+          }
+        })
+        .catch(() => {
+          if (active) setLoading(false);
+        });
+    };
+
+    loadOverview();
+    window.addEventListener("spicecraft:new-order", loadOverview);
+
     return () => {
       active = false;
+      window.removeEventListener("spicecraft:new-order", loadOverview);
     };
   }, []);
 

@@ -277,7 +277,7 @@ class ApiService {
     );
   }
 
-  static Future<double?> submitOrder({
+  static Future<({String? orderId, double? totalAmount})?> submitOrder({
     required String id,
     required String customerName,
     required String customerPhone,
@@ -315,12 +315,23 @@ class ApiService {
       );
       final data = response.data;
       final serverPricing = data?['serverPricing'];
-      if (serverPricing is Map && serverPricing['totalAmount'] is num) {
-        return (serverPricing['totalAmount'] as num).toDouble();
-      }
       final orderMap = data?['order'];
-      if (orderMap is Map && orderMap['totalAmount'] is num) {
-        return (orderMap['totalAmount'] as num).toDouble();
+      final serverOrderId = orderMap is Map && orderMap['id'] != null
+          ? orderMap['id'].toString().trim()
+          : null;
+      double? serverTotal;
+      if (serverPricing is Map && serverPricing['totalAmount'] is num) {
+        serverTotal = (serverPricing['totalAmount'] as num).toDouble();
+      } else if (orderMap is Map && orderMap['totalAmount'] is num) {
+        serverTotal = (orderMap['totalAmount'] as num).toDouble();
+      }
+      if (serverOrderId != null || serverTotal != null) {
+        return (
+          orderId: (serverOrderId != null && serverOrderId.isNotEmpty)
+              ? serverOrderId
+              : null,
+          totalAmount: serverTotal,
+        );
       }
       return null;
     } on DioException catch (e) {
@@ -343,6 +354,23 @@ class ApiService {
       }
       rethrow;
     }
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchOrdersByPhone(
+    String rawPhone,
+  ) async {
+    final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 6) return const [];
+    final response = await client.get<Map<String, dynamic>>(
+      '/api/orders',
+      queryParameters: {'phone': digits},
+    );
+    final list = response.data?['orders'];
+    if (list is! List) return const [];
+    return list
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList(growable: false);
   }
 
   /// Checks whether [rawPhone] already exists in Supabase PostgreSQL or
