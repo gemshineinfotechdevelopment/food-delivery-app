@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:dio/dio.dart';
 
 import '../models/auth_user_model.dart';
@@ -23,6 +25,7 @@ class _OfflineOtpRecord {
   });
 
   String activeOtp = '123456';
+  bool hasSentBefore = false;
   int attemptCount = 0;
   DateTime? lockedUntil;
   DateTime? otpExpiresAt;
@@ -37,6 +40,7 @@ class AuthService {
     this.sessionStore,
     this.otpValidityDuration = defaultOtpExpiryDuration,
     this.allowOfflineFallback = false,
+    this.otpGenerator,
   }) : _nowProvider = nowProvider ?? DateTime.now;
 
   static const String defaultCountryCode = '+91';
@@ -50,9 +54,22 @@ class AuthService {
   final SessionStore? sessionStore;
   final Duration otpValidityDuration;
   final bool allowOfflineFallback;
+  final String Function({String? previousOtp})? otpGenerator;
+  final Random _random = Random.secure();
 
   // Offline fallback state preserved in-memory only for isolated widget tests
   final Map<String, _OfflineOtpRecord> _offlineRecords = {};
+
+  String _nextShuffledOtp({String? previousOtp}) {
+    if (otpGenerator != null) {
+      return otpGenerator!(previousOtp: previousOtp);
+    }
+    String code;
+    do {
+      code = '${100000 + _random.nextInt(900000)}';
+    } while (previousOtp != null && code == previousOtp);
+    return code;
+  }
 
   DateTime get now => _nowProvider();
 
@@ -337,6 +354,7 @@ class AuthService {
       mobileDigits: digits,
       formattedPhone:
           (data['formattedPhone'] ?? formatIndianPhone(digits)).toString(),
+      demoOtp: data['demoOtp']?.toString(),
       sentAt: effectiveNow,
       expiresAt: expiresAt,
       resendAvailableAt: parsedResendAt,
@@ -427,7 +445,12 @@ class AuthService {
       }
     }
 
-    rec.activeOtp = '123456';
+    if (resend || !rec.hasSentBefore) {
+      rec.activeOtp = (!resend && otpGenerator == null)
+          ? '123456'
+          : _nextShuffledOtp(previousOtp: rec.hasSentBefore ? rec.activeOtp : null);
+      rec.hasSentBefore = true;
+    }
     rec.otpExpiresAt = currentNow.add(otpValidityDuration);
     rec.lastSentAt = currentNow;
     rec.lockedUntil = null;
@@ -513,6 +536,7 @@ class AuthService {
       countryCode: defaultCountryCode,
       mobileDigits: digits,
       formattedPhone: formatIndianPhone(digits),
+      demoOtp: rec.activeOtp,
       sentAt: rec.lastSentAt ?? currentNow,
       expiresAt: rec.otpExpiresAt ?? currentNow.add(otpValidityDuration),
       resendAvailableAt: resendAt,

@@ -31,7 +31,7 @@ class AppRoutes {
       refreshListenable: cartProvider,
       redirect: (context, state) {
         final isLoggingIn = state.matchedLocation == '/login';
-        if (!cartProvider.canAccessApp) {
+        if (!cartProvider.isLoggedIn) {
           return isLoggingIn ? null : '/login';
         }
         if (isLoggingIn) {

@@ -40,6 +40,7 @@ class OtpChallenge {
     required this.formattedPhone,
     required this.sentAt,
     required this.expiresAt,
+    this.demoOtp,
     this.resendAvailableAt,
     this.attemptCount = 0,
     this.remainingAttemptsBeforeLock = 4,
@@ -55,6 +56,7 @@ class OtpChallenge {
   final String formattedPhone;
   final DateTime sentAt;
   final DateTime expiresAt;
+  final String? demoOtp;
   final DateTime? resendAvailableAt;
   final int attemptCount;
   final int remainingAttemptsBeforeLock;
@@ -67,6 +69,8 @@ class OtpChallenge {
   OtpChallenge copyWith({
     DateTime? sentAt,
     DateTime? expiresAt,
+    String? demoOtp,
+    bool clearDemoOtp = false,
     DateTime? resendAvailableAt,
     bool clearResendAvailableAt = false,
     int? attemptCount,
@@ -84,6 +88,7 @@ class OtpChallenge {
       formattedPhone: formattedPhone,
       sentAt: sentAt ?? this.sentAt,
       expiresAt: expiresAt ?? this.expiresAt,
+      demoOtp: clearDemoOtp ? null : (demoOtp ?? this.demoOtp),
       resendAvailableAt: clearResendAvailableAt
           ? null
           : (resendAvailableAt ?? this.resendAvailableAt),

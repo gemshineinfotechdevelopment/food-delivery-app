@@ -32,6 +32,7 @@ export interface SendOtpResponsePayload {
   sent: boolean;
   phoneKey: string;
   formattedPhone: string;
+  demoOtp?: string;
   otpCreatedAt: string | null;
   otpExpiresAt: string | null;
   lastResendAt: string | null;
@@ -74,10 +75,18 @@ const OTP_STORE_FILE = path.join(DATA_DIR, "otp-security-store.json");
 
 let memoryOtpStore: Record<string, OtpSecurityRecord> = {};
 let customOtpTransport: OtpTransportHook | null = null;
+const demoPlainOtpCache = new Map<string, { otp: string; expiresAt: string }>();
+
+function shouldExposeDemoOtp(): boolean {
+  const flag = process.env.EXPOSE_DEMO_OTP?.trim().toLowerCase();
+  if (flag === "false") return false;
+  if (flag === "true") return true;
+  return !process.env.SMS_WEBHOOK_URL?.trim();
+}
 
 /**
  * Registers an SMS/delivery transport callback (or test capture hook).
- * OTPs are never written to logs or returned in HTTP responses.
+ * OTPs are never written to logs.
  */
 export function setOtpDeliveryTransport(hook: OtpTransportHook | null): void {
   customOtpTransport = hook;
@@ -97,6 +106,14 @@ function getOtpHashSecret(): string {
  */
 export function generateSecureOtpCode(): string {
   return String(crypto.randomInt(100000, 1000000));
+}
+
+function generateShuffledOtpCode(previousOtp?: string): string {
+  let code = generateSecureOtpCode();
+  while (previousOtp && code === previousOtp) {
+    code = generateSecureOtpCode();
+  }
+  return code;
 }
 
 function computeOtpDigest(phoneKey: string, otp: string, salt: string): string {
@@ -385,6 +402,7 @@ export async function getOtpSecuritySnapshot(
 ): Promise<{
   phoneKey: string;
   formattedPhone: string;
+  demoOtp?: string;
   attemptCount: number;
   remainingAttemptsBeforeLock: number;
   locked: boolean;
@@ -408,10 +426,19 @@ export async function getOtpSecuritySnapshot(
   const expMs = existing?.otpExpiresAt ? Date.parse(existing.otpExpiresAt) : NaN;
   const hasActiveOtp =
     Boolean(existing?.otpHash) && Number.isFinite(expMs) && expMs > nowMs;
+  const cachedDemo = demoPlainOtpCache.get(phoneKey);
+  const demoOtp =
+    shouldExposeDemoOtp() &&
+    hasActiveOtp &&
+    cachedDemo &&
+    cachedDemo.expiresAt === existing?.otpExpiresAt
+      ? cachedDemo.otp
+      : undefined;
 
   return {
     phoneKey,
     formattedPhone: formatIndianPhone(phoneKey),
+    ...(demoOtp ? { demoOtp } : {}),
     attemptCount,
     remainingAttemptsBeforeLock: remainingBeforeShortLock(attemptCount),
     locked: lockState.locked,
@@ -495,10 +522,18 @@ export async function issueServerDemoOtp(input: {
   }
 
   const cooldown = getResendCooldownState(existing, nowMs);
+  const cachedDemo = demoPlainOtpCache.get(phoneKey);
+  const hasCachedDemoMatch =
+    Boolean(cachedDemo) && cachedDemo?.expiresAt === existing?.otpExpiresAt;
 
   // When user submits phone without explicit resend and still has an unexpired OTP,
   // resume the existing challenge state without issuing a duplicate OTP.
-  if (!input.resend && existing?.otpHash && existing.otpExpiresAt) {
+  if (
+    !input.resend &&
+    existing?.otpHash &&
+    existing.otpExpiresAt &&
+    (!shouldExposeDemoOtp() || hasCachedDemoMatch || cooldown.resendCooldownSeconds > 0)
+  ) {
     const expMs = Date.parse(existing.otpExpiresAt);
     if (Number.isFinite(expMs) && expMs > nowMs) {
       return {
@@ -507,6 +542,9 @@ export async function issueServerDemoOtp(input: {
           sent: true,
           phoneKey,
           formattedPhone: formatIndianPhone(phoneKey),
+          ...(shouldExposeDemoOtp() && hasCachedDemoMatch
+            ? { demoOtp: cachedDemo!.otp }
+            : {}),
           otpCreatedAt: existing.otpCreatedAt,
           otpExpiresAt: existing.otpExpiresAt,
           lastResendAt: existing.lastResendAt,
@@ -582,11 +620,14 @@ export async function issueServerDemoOtp(input: {
     };
   }
 
-  // Generate a brand-new 6-digit OTP and replace previous hash immediately
-  const freshOtp = generateSecureOtpCode();
+  // Generate a brand-new 6-digit OTP (distinct from previous OTP) and replace previous hash immediately
+  const freshOtp = generateShuffledOtpCode(
+    input.resend ? cachedDemo?.otp : undefined,
+  );
   const otpExpiresAt = new Date(nowMs + OTP_EXPIRY_MS).toISOString();
   const resendAvailableAt = new Date(nowMs + RESEND_COOLDOWN_MS).toISOString();
   const formattedPhone = formatIndianPhone(phoneKey);
+  demoPlainOtpCache.set(phoneKey, { otp: freshOtp, expiresAt: otpExpiresAt });
 
   const nextResendWindowStart = windowExpired
     ? nowIso
@@ -628,6 +669,7 @@ export async function issueServerDemoOtp(input: {
       sent: true,
       phoneKey,
       formattedPhone,
+      ...(shouldExposeDemoOtp() ? { demoOtp: freshOtp } : {}),
       otpCreatedAt: nowIso,
       otpExpiresAt,
       lastResendAt: nextRecord.lastResendAt,
@@ -809,6 +851,7 @@ export async function verifyServerDemoOtp(input: {
   }
 
   // 5. Invalidate used OTP and reset attempt counters
+  demoPlainOtpCache.delete(phoneKey);
   const resetRecord: OtpSecurityRecord = {
     ...existing,
     otpHash: "",

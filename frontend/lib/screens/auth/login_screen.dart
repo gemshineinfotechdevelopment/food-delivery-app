@@ -423,10 +423,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _handleSkip() {
-    context.read<CartProvider>().skipLogin();
-  }
-
   @override
   Widget build(BuildContext context) {
     Theme.of(context);
@@ -435,12 +431,38 @@ class _LoginScreenState extends State<LoginScreen> {
     final expired = _isOtpExpired;
     final locked = _isLocked;
 
+    final platterImage = Image.asset(
+      'assets/images/login_hero_platter.jpg',
+      height: challenge == null ? 184 : 100,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => Container(
+        width: 150,
+        height: 150,
+        decoration: BoxDecoration(
+          color: AppColors.primarySoft,
+          borderRadius: BorderRadius.circular(75),
+        ),
+        child: Icon(
+          Icons.lunch_dining_rounded,
+          size: 64,
+          color: AppColors.primary.withValues(alpha: 0.75),
+        ),
+      ),
+    );
+
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFEFC),
+      backgroundColor: AppColors.background,
       body: Stack(
         children: [
-          const Positioned.fill(
-            child: CustomPaint(painter: _FoodieBackdropPainter()),
+          Positioned.fill(
+            child: CustomPaint(
+              painter: _FoodieBackdropPainter(
+                primaryBlobColor: AppColors.primarySoft,
+                secondaryBlobColor: AppColors.primarySoft.withValues(
+                  alpha: AppColors.isDark ? 0.55 : 0.65,
+                ),
+              ),
+            ),
           ),
           SafeArea(
             child: Center(
@@ -469,15 +491,21 @@ class _LoginScreenState extends State<LoginScreen> {
                               top: challenge == null ? 36 : 14,
                               child: CustomPaint(
                                 size: const Size(24, 24),
-                                painter: const _BurstDoodlePainter(),
+                                painter: _BurstDoodlePainter(
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.7,
+                                  ),
+                                ),
                               ),
                             ),
                             Positioned(
                               right: 12,
                               top: challenge == null ? 18 : 4,
-                              child: CustomPaint(
-                                size: const Size(22, 22),
-                                painter: const _HeartDoodlePainter(),
+                              child: const CustomPaint(
+                                size: Size(22, 22),
+                                painter: _HeartDoodlePainter(
+                                  color: AppColors.primary,
+                                ),
                               ),
                             ),
                             Padding(
@@ -486,31 +514,15 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(24),
-                                child: ColorFiltered(
-                                  colorFilter: const ColorFilter.mode(
-                                    Color(0xFFFFFEFC),
-                                    BlendMode.multiply,
-                                  ),
-                                  child: Image.asset(
-                                    'assets/images/login_hero_platter.jpg',
-                                    height: challenge == null ? 184 : 100,
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (_, _, _) => Container(
-                                      width: 150,
-                                      height: 150,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFFFF1E8),
-                                        borderRadius:
-                                            BorderRadius.circular(75),
+                                child: AppColors.isDark
+                                    ? platterImage
+                                    : ColorFiltered(
+                                        colorFilter: ColorFilter.mode(
+                                          AppColors.background,
+                                          BlendMode.multiply,
+                                        ),
+                                        child: platterImage,
                                       ),
-                                      child: const Icon(
-                                        Icons.lunch_dining_rounded,
-                                        size: 64,
-                                        color: Color(0xFFF0441A),
-                                      ),
-                                    ),
-                                  ),
-                                ),
                               ),
                             ),
                           ],
@@ -525,7 +537,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: TextStyle(
                           fontSize: challenge == null ? 28 : 23,
                           fontWeight: FontWeight.w900,
-                          color: const Color(0xFF5D0F0F),
+                          color: AppColors.textDark,
                           height: 1.15,
                           letterSpacing: -0.6,
                         ),
@@ -536,10 +548,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             ? 'Sign in to order your favourites'
                             : 'Verify OTP for ${challenge.formattedPhone}',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF4B5563),
+                          color: AppColors.textMuted,
                         ),
                       ),
                       SizedBox(height: challenge == null ? 20 : 12),
@@ -549,49 +561,33 @@ class _LoginScreenState extends State<LoginScreen> {
                       else
                         _buildInlineOtpStep(challenge, expired, locked),
 
-                      const SizedBox(height: 12),
-
-                      // Skip for now
-                      TextButton(
-                        onPressed: _isVerifyingOtp ? null : _handleSkip,
-                        child: const Text(
-                          'Skip for now',
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFC83A1B),
-                            decoration: TextDecoration.underline,
-                            decorationColor: Color(0xFFC83A1B),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 16),
 
                       // Terms & Privacy Policy
-                      const Text.rich(
+                      Text.rich(
                         TextSpan(
                           style: TextStyle(
                             fontSize: 12,
-                            color: Color(0xFF6B7280),
+                            color: AppColors.textMuted,
                             height: 1.4,
                           ),
-                          children: [
+                          children: const [
                             TextSpan(text: 'By continuing, you agree to our '),
                             TextSpan(
                               text: 'Terms of Service',
                               style: TextStyle(
-                                color: Color(0xFFC83A1B),
+                                color: AppColors.primary,
                                 decoration: TextDecoration.underline,
-                                decorationColor: Color(0xFFC83A1B),
+                                decorationColor: AppColors.primary,
                               ),
                             ),
                             TextSpan(text: ' and '),
                             TextSpan(
                               text: 'Privacy Policy.',
                               style: TextStyle(
-                                color: Color(0xFFC83A1B),
+                                color: AppColors.primary,
                                 decoration: TextDecoration.underline,
-                                decorationColor: Color(0xFFC83A1B),
+                                decorationColor: AppColors.primary,
                               ),
                             ),
                           ],
@@ -641,35 +637,35 @@ class _LoginScreenState extends State<LoginScreen> {
                 LengthLimitingTextInputFormatter(10),
               ],
               onFieldSubmitted: (_) => _sendOtp(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF222222),
+                color: AppColors.textDark,
                 letterSpacing: 0.6,
               ),
               decoration: InputDecoration(
                 counterText: '',
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: AppColors.surface,
                 hintText: 'Enter your mobile number',
-                hintStyle: const TextStyle(
+                hintStyle: TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w500,
-                  color: Color(0xFF6B7280),
+                  color: AppColors.textMuted,
                   letterSpacing: 0,
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFFD5DCE4)),
+                  borderSide: BorderSide(color: AppColors.border),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFFD5DCE4)),
+                  borderSide: BorderSide(color: AppColors.border),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: const BorderSide(
-                    color: Color(0xFFF0441A),
+                    color: AppColors.primary,
                     width: 1.5,
                   ),
                 ),
@@ -687,28 +683,28 @@ class _LoginScreenState extends State<LoginScreen> {
                 prefixIcon: Container(
                   margin: const EdgeInsets.only(right: 12),
                   padding: const EdgeInsets.only(left: 14, right: 12),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     border: Border(
-                      right: BorderSide(color: Color(0xFFD5DCE4)),
+                      right: BorderSide(color: AppColors.border),
                     ),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _IndianFlagBadge(),
-                      SizedBox(width: 4),
+                      const _IndianFlagBadge(),
+                      const SizedBox(width: 4),
                       Icon(
                         Icons.keyboard_arrow_down_rounded,
                         size: 16,
-                        color: Color(0xFF475569),
+                        color: AppColors.textMuted,
                       ),
-                      SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Text(
                         AuthService.defaultCountryCode,
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF1E293B),
+                          color: AppColors.textDark,
                         ),
                       ),
                     ],
@@ -724,9 +720,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           _phoneController.clear();
                           _phoneFocusNode.requestFocus();
                         },
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close_rounded,
-                          color: Color(0xFF94A3B8),
+                          color: AppColors.textMuted,
                           size: 18,
                         ),
                         tooltip: 'Clear number',
@@ -768,10 +764,12 @@ class _LoginScreenState extends State<LoginScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: locked ? const Color(0xFFFECDD3) : const Color(0xFFE2E8F0),
+          color: locked
+              ? AppColors.nonVegRed.withValues(alpha: 0.35)
+              : AppColors.border,
         ),
         boxShadow: [
           BoxShadow(
@@ -800,10 +798,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(width: 8),
                     Text(
                       challenge.formattedPhone,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF222222),
+                        color: AppColors.textDark,
                       ),
                     ),
                   ],
@@ -821,7 +819,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFFF0441A),
+                        color: AppColors.primary,
                       ),
                     ),
                   ),
@@ -843,22 +841,44 @@ class _LoginScreenState extends State<LoginScreen> {
                   color: AppColors.success.withValues(alpha: 0.35),
                 ),
               ),
-              child: const Row(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons.mark_email_read_outlined,
-                    size: 17,
-                    color: AppColors.success,
+                  const Padding(
+                    padding: EdgeInsets.only(top: 1),
+                    child: Icon(
+                      Icons.mark_email_read_outlined,
+                      size: 17,
+                      color: AppColors.success,
+                    ),
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      'Enter the 6-digit OTP sent to your mobile',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.success,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Enter the 6-digit OTP sent to your mobile',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.success,
+                          ),
+                        ),
+                        if ((challenge.demoOtp ?? '').trim().isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Demo OTP: ${challenge.demoOtp!.trim()}',
+                            key: const Key('demo_otp_banner_text'),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.1,
+                              color: AppColors.success,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ],
@@ -892,8 +912,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   decoration: BoxDecoration(
                     color: locked || expired
-                        ? const Color(0xFFFFF1F2)
-                        : const Color(0xFFF8FAFC),
+                        ? AppColors.primarySoft
+                        : AppColors.divider,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -905,7 +925,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       fontWeight: FontWeight.w700,
                       color: locked || expired
                           ? AppColors.nonVegRed
-                          : const Color(0xFF64748B),
+                          : AppColors.textMuted,
                     ),
                   ),
                 ),
@@ -931,7 +951,7 @@ class _LoginScreenState extends State<LoginScreen> {
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFFB45309),
+                color: AppColors.primaryDark,
               ),
             ),
           ],
@@ -984,11 +1004,11 @@ class _LoginScreenState extends State<LoginScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 4,
               children: [
-                const Text(
+                Text(
                   "Didn't receive code?",
                   style: TextStyle(
                     fontSize: 13,
-                    color: Color(0xFF64748B),
+                    color: AppColors.textMuted,
                   ),
                 ),
                 TextButton(
@@ -1020,8 +1040,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               _isResendingOtp ||
                               locked ||
                               _resendRemainingSeconds > 0)
-                          ? const Color(0xFF94A3B8)
-                          : const Color(0xFFF0441A),
+                          ? AppColors.textMuted.withValues(alpha: 0.6)
+                          : AppColors.primary,
                     ),
                   ),
                 ),
@@ -1057,10 +1077,10 @@ class _PrimaryPillButton extends StatelessWidget {
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor:
-              disabled ? const Color(0xFFE2E8F0) : const Color(0xFFF0441A),
-          disabledBackgroundColor: const Color(0xFFE2E8F0),
-          foregroundColor: disabled ? const Color(0xFF64748B) : Colors.white,
+          backgroundColor: disabled ? AppColors.border : AppColors.primary,
+          disabledBackgroundColor: AppColors.border,
+          foregroundColor:
+              disabled ? AppColors.textMuted : AppColors.onPrimary,
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(28),
@@ -1072,7 +1092,9 @@ class _PrimaryPillButton extends StatelessWidget {
                 height: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    AppColors.onPrimary,
+                  ),
                 ),
               )
             : Row(
@@ -1088,8 +1110,8 @@ class _PrimaryPillButton extends StatelessWidget {
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
                         color: disabled
-                            ? const Color(0xFF64748B)
-                            : Colors.white,
+                            ? AppColors.textMuted
+                            : AppColors.onPrimary,
                       ),
                     ),
                   ),
@@ -1097,7 +1119,7 @@ class _PrimaryPillButton extends StatelessWidget {
                   Icon(
                     icon,
                     size: 19,
-                    color: disabled ? const Color(0xFF64748B) : Colors.white,
+                    color: disabled ? AppColors.textMuted : AppColors.onPrimary,
                   ),
                 ],
               ),
@@ -1122,9 +1144,11 @@ class _ErrorBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF1F2),
+        color: AppColors.primarySoft,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFFECDD3)),
+        border: Border.all(
+          color: AppColors.nonVegRed.withValues(alpha: 0.3),
+        ),
       ),
       child: Row(
         children: [
@@ -1160,7 +1184,7 @@ class _IndianFlagBadge extends StatelessWidget {
       height: 16,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(2.5),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 0.6),
+        border: Border.all(color: AppColors.border, width: 0.6),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -1188,12 +1212,18 @@ class _IndianFlagBadge extends StatelessWidget {
 }
 
 class _FoodieBackdropPainter extends CustomPainter {
-  const _FoodieBackdropPainter();
+  const _FoodieBackdropPainter({
+    required this.primaryBlobColor,
+    required this.secondaryBlobColor,
+  });
+
+  final Color primaryBlobColor;
+  final Color secondaryBlobColor;
 
   @override
   void paint(Canvas canvas, Size size) {
     final blobPaint = Paint()
-      ..color = const Color(0xFFFDF0E6)
+      ..color = primaryBlobColor
       ..style = PaintingStyle.fill;
 
     canvas.drawCircle(
@@ -1209,7 +1239,7 @@ class _FoodieBackdropPainter extends CustomPainter {
     canvas.drawCircle(
       Offset(size.width * 0.14, size.height * 0.26),
       size.width * 0.24,
-      Paint()..color = const Color(0xFFFEF5EE),
+      Paint()..color = secondaryBlobColor,
     );
     final bottomPath = Path()
       ..moveTo(0, size.height * 0.94)
@@ -1227,16 +1257,20 @@ class _FoodieBackdropPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _FoodieBackdropPainter oldDelegate) =>
+      primaryBlobColor != oldDelegate.primaryBlobColor ||
+      secondaryBlobColor != oldDelegate.secondaryBlobColor;
 }
 
 class _BurstDoodlePainter extends CustomPainter {
-  const _BurstDoodlePainter();
+  const _BurstDoodlePainter({required this.color});
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFFF59E0B)
+      ..color = color
       ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
@@ -1257,16 +1291,19 @@ class _BurstDoodlePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _BurstDoodlePainter oldDelegate) =>
+      color != oldDelegate.color;
 }
 
 class _HeartDoodlePainter extends CustomPainter {
-  const _HeartDoodlePainter();
+  const _HeartDoodlePainter({required this.color});
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFFEA3C12)
+      ..color = color
       ..strokeWidth = 2.2
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
