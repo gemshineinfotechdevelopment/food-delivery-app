@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import {
   ArrowLeftIcon,
@@ -19,10 +19,7 @@ import {
   SalesReportIcon,
   SettingsIcon,
 } from "./Icons";
-import {
-  AdminOrderMessageBanner,
-  OrderNotificationCenter,
-} from "./OrderNotificationCenter";
+import { OrderNotificationCenter } from "./OrderNotificationCenter";
 
 export type PanelRole = "super-admin" | "admin";
 
@@ -75,6 +72,20 @@ export function AdminShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [unreadOrdersCount, setUnreadOrdersCount] = useState(0);
+
+  useEffect(() => {
+    function handleUnreadCount(event: Event) {
+      const custom = event as CustomEvent<number>;
+      if (typeof custom.detail === "number") {
+        setUnreadOrdersCount(custom.detail);
+      }
+    }
+    window.addEventListener("spicecraft:unread-count", handleUnreadCount);
+    return () => {
+      window.removeEventListener("spicecraft:unread-count", handleUnreadCount);
+    };
+  }, []);
 
   const resolvedRole: PanelRole =
     role ?? (pathname.startsWith("/admin") ? "admin" : "super-admin");
@@ -139,6 +150,13 @@ export function AdminShell({
               >
                 <Icon />
                 <span>{item.label}</span>
+                {item.label === "Orders" && unreadOrdersCount > 0 && (
+                  <span
+                    className={`nav-badge${active ? " nav-badge-active" : ""}`}
+                  >
+                    {unreadOrdersCount > 99 ? "99+" : unreadOrdersCount}
+                  </span>
+                )}
               </Link>
             );
           })}
@@ -215,8 +233,6 @@ export function AdminShell({
             )}
           </div>
         </header>
-
-        <AdminOrderMessageBanner role={resolvedRole} />
 
         <main className={`admin-content${fullPage ? " admin-content-full" : ""}`}>
           {children}

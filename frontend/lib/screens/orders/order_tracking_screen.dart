@@ -12,14 +12,29 @@ import '../../widgets/common/custom_app_button.dart';
 import '../../widgets/common/custom_empty_state.dart';
 import '../../widgets/orders/order_status_timeline.dart';
 
-class OrderTrackingScreen extends StatelessWidget {
+class OrderTrackingScreen extends StatefulWidget {
   const OrderTrackingScreen({super.key, required this.orderId});
 
   final String orderId;
 
   @override
+  State<OrderTrackingScreen> createState() => _OrderTrackingScreenState();
+}
+
+class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<CartProvider>().syncOrdersFromBackend();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     Theme.of(context);
+    final orderId = widget.orderId;
     final order = context.select<CartProvider, OrderModel?>(
       (cart) => cart.findOrderById(orderId),
     );

@@ -26,7 +26,7 @@ class DummyOrderData {
 
   static const List<OrderModel> initialOrders = [
     OrderModel(
-      id: 'SC-10428',
+      id: '10428',
       items: [
         OrderItemSummary(
           name: 'Hyderabadi Dum Biryani',
@@ -58,7 +58,7 @@ class DummyOrderData {
       customerPhone: defaultCustomerPhone,
     ),
     OrderModel(
-      id: 'SC-10391',
+      id: '10391',
       items: [
         OrderItemSummary(
           name: 'Paneer Tikka Makhani Bowl',
@@ -90,7 +90,7 @@ class DummyOrderData {
       customerPhone: defaultCustomerPhone,
     ),
     OrderModel(
-      id: 'SC-10312',
+      id: '10312',
       items: [
         OrderItemSummary(
           name: 'Crispy Ghee Masala Dosa',

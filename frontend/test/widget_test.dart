@@ -241,7 +241,7 @@ void main() {
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('Order History'), findsOneWidget);
-    expect(find.text('Order #SC-10430'), findsOneWidget);
+    expect(find.text('Order #10001'), findsOneWidget);
     expect(find.text('1x Veg Biryani'), findsWidgets);
   });
 
