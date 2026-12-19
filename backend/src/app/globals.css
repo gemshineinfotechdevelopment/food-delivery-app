@@ -2199,7 +2199,7 @@ textarea {
  * ==========================================================================*/
 .cust-filters-bar {
   display: grid;
-  grid-template-columns: minmax(220px, 1.8fr) repeat(3, minmax(150px, 1fr));
+  grid-template-columns: minmax(220px, 1.8fr) repeat(2, minmax(150px, 1fr));
   gap: 12px;
   margin-bottom: 18px;
 }
@@ -3090,4 +3090,36 @@ textarea {
 .order-msg-dismiss-btn {
   padding: 6px 12px;
   font-size: 12.5px;
+}
+
+.order-detail-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.order-detail-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+}
+
+.order-detail-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.order-detail-value {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-dark);
+  text-align: right;
+  word-break: break-word;
 }

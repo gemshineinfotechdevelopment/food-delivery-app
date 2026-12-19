@@ -229,7 +229,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Order Progress'), findsOneWidget);
-    expect(find.text('Order Placed'), findsOneWidget);
+    expect(find.text('Order Placed'), findsWidgets);
     expect(find.text('Out for Delivery'), findsOneWidget);
 
     // Back to Home -> verify stored name & address in Home header + Profile

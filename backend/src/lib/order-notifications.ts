@@ -14,6 +14,7 @@ export interface OrderNotificationItem {
   paymentMethod: string;
   orderDate: string;
   createdAt: string;
+  customerEmail?: string;
   deliveryAddress?: string;
 }
 
@@ -49,6 +50,7 @@ export function toOrderNotification(
     paymentMethod: order.paymentMethod,
     orderDate: order.orderDate,
     createdAt: order.createdAt ?? order.orderDate,
+    customerEmail: order.customerEmail,
     deliveryAddress: order.deliveryAddress,
   };
 }

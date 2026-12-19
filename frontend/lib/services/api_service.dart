@@ -277,7 +277,8 @@ class ApiService {
     );
   }
 
-  static Future<({String? orderId, double? totalAmount, String? orderDate})?>
+  static Future<
+      ({String? orderId, double? totalAmount, String? orderDate, String? status})?>
       submitOrder({
     required String id,
     required String customerName,
@@ -323,6 +324,9 @@ class ApiService {
       final serverOrderDate = orderMap is Map && orderMap['orderDate'] != null
           ? orderMap['orderDate'].toString().trim()
           : null;
+      final serverStatus = orderMap is Map && orderMap['status'] != null
+          ? orderMap['status'].toString().trim()
+          : null;
       double? serverTotal;
       if (serverPricing is Map && serverPricing['totalAmount'] is num) {
         serverTotal = (serverPricing['totalAmount'] as num).toDouble();
@@ -331,7 +335,8 @@ class ApiService {
       }
       if (serverOrderId != null ||
           serverTotal != null ||
-          serverOrderDate != null) {
+          serverOrderDate != null ||
+          serverStatus != null) {
         return (
           orderId: (serverOrderId != null && serverOrderId.isNotEmpty)
               ? serverOrderId
@@ -339,6 +344,9 @@ class ApiService {
           totalAmount: serverTotal,
           orderDate: (serverOrderDate != null && serverOrderDate.isNotEmpty)
               ? serverOrderDate
+              : null,
+          status: (serverStatus != null && serverStatus.isNotEmpty)
+              ? serverStatus
               : null,
         );
       }

@@ -1,18 +1,21 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { PanelRole } from "@/components/AdminShell";
-import {
-  BellIcon,
-  CloseIcon,
-  VolumeOffIcon,
-  VolumeOnIcon,
-} from "@/components/Icons";
+import { BellIcon, CloseIcon } from "@/components/Icons";
+import type { OrderStatus } from "@/lib/admin-types";
 import type { OrderNotificationItem } from "@/lib/order-notifications";
 
 const SOUND_STORAGE_KEY = "spicecraft_notif_sound_enabled";
+
+const STATUS_OPTIONS: { value: OrderStatus; label: string }[] = [
+  { value: "placed", label: "Order Placed" },
+  { value: "confirmed", label: "Confirmed" },
+  { value: "preparing", label: "Preparing" },
+  { value: "outForDelivery", label: "Out for Delivery" },
+  { value: "delivered", label: "Delivered" },
+];
 
 const STATUS_BADGE_MAP: Record<string, string> = {
   placed: "Order Placed",
@@ -101,22 +104,21 @@ function playKitchenChime(): void {
 }
 
 export function OrderNotificationCenter({ role }: { role: PanelRole }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<OrderNotificationItem[]>([]);
   const [seenIds, setSeenIds] = useState<Set<string>>(() => new Set());
   const [toasts, setToasts] = useState<OrderNotificationItem[]>([]);
+  const [selectedOrder, setSelectedOrder] =
+    useState<OrderNotificationItem | null>(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [desktopPermission, setDesktopPermission] = useState<
-    NotificationPermission | "unsupported"
-  >("unsupported");
 
   const knownOrderIdsRef = useRef<Set<string>>(new Set());
   const initializedRef = useRef(false);
   const soundEnabledRef = useRef(true);
 
   const isSuperAdmin = role === "super-admin";
-  const ordersHref = isSuperAdmin ? "/orders" : "/admin/orders";
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -131,9 +133,6 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
       }
     } catch {
       // Ignore storage access errors.
-    }
-    if ("Notification" in window) {
-      setDesktopPermission(window.Notification.permission);
     }
   }, []);
 
@@ -166,7 +165,9 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
           );
           desktopNotif.onclick = () => {
             window.focus();
-            router.push(ordersHref);
+            setSelectedOrder(item);
+            setDetailError(null);
+            setOpen(false);
             desktopNotif.close();
           };
         } catch {
@@ -180,7 +181,7 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
         );
       }
     },
-    [isSuperAdmin, ordersHref, router],
+    [isSuperAdmin],
   );
 
   const fetchNotifications = useCallback(async () => {
@@ -319,13 +320,19 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
   }, [fetchNotifications, triggerAlertsForNewOrder]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open && !selectedOrder) return;
     function handleEsc(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        if (selectedOrder) {
+          setSelectedOrder(null);
+        } else {
+          setOpen(false);
+        }
+      }
     }
     window.addEventListener("keydown", handleEsc);
     return () => window.removeEventListener("keydown", handleEsc);
-  }, [open]);
+  }, [open, selectedOrder]);
 
   const unreadCount = useMemo(
     () => notifications.filter((item) => !seenIds.has(item.id)).length,
@@ -339,14 +346,6 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
     );
   }, [unreadCount]);
 
-  function markAllAsRead() {
-    const updated = new Set(seenIds);
-    notifications.forEach((item) => updated.add(item.id));
-    setSeenIds(updated);
-    saveSeenIds(role, updated);
-    setToasts([]);
-  }
-
   function markSingleAsRead(id: string) {
     if (seenIds.has(id)) return;
     const updated = new Set(seenIds);
@@ -359,31 +358,42 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
     markSingleAsRead(item.id);
     setToasts((prev) => prev.filter((t) => t.id !== item.id));
     setOpen(false);
-    router.push(ordersHref);
+    setDetailError(null);
+    setSelectedOrder(item);
   }
 
-  function toggleSound() {
-    const next = !soundEnabled;
-    setSoundEnabled(next);
-    if (typeof window !== "undefined") {
-      try {
-        window.localStorage.setItem(SOUND_STORAGE_KEY, String(next));
-      } catch {
-        // Ignore storage write errors.
-      }
-    }
-    if (next) {
-      playKitchenChime();
-    }
-  }
-
-  async function requestDesktopPermission() {
-    if (typeof window === "undefined" || !("Notification" in window)) return;
+  async function handleDetailStatusChange(
+    orderId: string,
+    nextStatus: OrderStatus,
+  ) {
+    setUpdatingStatus(true);
+    setDetailError(null);
     try {
-      const result = await window.Notification.requestPermission();
-      setDesktopPermission(result);
+      const res = await fetch("/api/admin/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: orderId, status: nextStatus }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setDetailError(json.error ?? "Unable to update order status.");
+        return;
+      }
+      setSelectedOrder((prev) =>
+        prev && prev.orderId === orderId
+          ? { ...prev, status: nextStatus }
+          : prev,
+      );
+      window.dispatchEvent(
+        new CustomEvent("spicecraft:order-status-updated", {
+          detail: { id: orderId, status: nextStatus },
+        }),
+      );
+      window.dispatchEvent(new CustomEvent("spicecraft:new-order"));
     } catch {
-      // Ignore permission rejection.
+      setDetailError("Network error while updating order status.");
+    } finally {
+      setUpdatingStatus(false);
     }
   }
 
@@ -422,31 +432,8 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
             <div className="notif-dropdown-header">
               <div>
                 <h4 className="notif-dropdown-title">Order Notifications</h4>
-                <p className="notif-dropdown-subtitle">
-                  {unreadCount > 0
-                    ? `${unreadCount} new incoming ${unreadCount === 1 ? "order" : "orders"}`
-                    : "All recent orders reviewed"}
-                </p>
               </div>
               <div className="notif-header-controls">
-                <button
-                  type="button"
-                  className="notif-icon-btn"
-                  onClick={toggleSound}
-                  title={soundEnabled ? "Mute alert chime" : "Enable alert chime"}
-                  aria-label={soundEnabled ? "Mute alert chime" : "Enable alert chime"}
-                >
-                  {soundEnabled ? <VolumeOnIcon /> : <VolumeOffIcon />}
-                </button>
-                {unreadCount > 0 && (
-                  <button
-                    type="button"
-                    className="notif-mark-read-btn"
-                    onClick={markAllAsRead}
-                  >
-                    Mark all read
-                  </button>
-                )}
                 <button
                   type="button"
                   className="notif-icon-btn"
@@ -457,19 +444,6 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
                 </button>
               </div>
             </div>
-
-            {desktopPermission === "default" && (
-              <div className="notif-desktop-prompt">
-                <span>Get browser popup alerts for new orders</span>
-                <button
-                  type="button"
-                  className="notif-mark-read-btn"
-                  onClick={requestDesktopPermission}
-                >
-                  Enable
-                </button>
-              </div>
-            )}
 
             <div className="notif-drawer-list">
               {notifications.length === 0 ? (
@@ -514,20 +488,6 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
                 })
               )}
             </div>
-
-            <div className="notif-dropdown-footer">
-              <button
-                type="button"
-                className="btn-primary"
-                style={{ width: "100%", justifyContent: "center" }}
-                onClick={() => {
-                  setOpen(false);
-                  router.push(ordersHref);
-                }}
-              >
-                Open Orders Page
-              </button>
-            </div>
           </aside>
         </>
       )}
@@ -536,7 +496,20 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
       {toasts.length > 0 && !open && (
         <div className="notif-toast-stack" aria-live="polite">
           {toasts.map((toast) => (
-            <div key={toast.id} className="notif-toast-card">
+            <div
+              key={toast.id}
+              className="notif-toast-card"
+              style={{ cursor: "pointer" }}
+              onClick={() => handleOpenOrder(toast)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  handleOpenOrder(toast);
+                }
+              }}
+            >
               <div className="notif-toast-head">
                 <div className="notif-toast-badge">
                   <span className="notif-pulse-dot" />
@@ -545,7 +518,8 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
                 <button
                   type="button"
                   className="notif-toast-close"
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation();
                     markSingleAsRead(toast.id);
                     setToasts((prev) => prev.filter((t) => t.id !== toast.id));
                   }}
@@ -567,13 +541,158 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
                 <button
                   type="button"
                   className="btn-primary notif-toast-btn"
-                  onClick={() => handleOpenOrder(toast)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenOrder(toast);
+                  }}
                 >
-                  View Order
+                  View Detail
                 </button>
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* In-Place User Order Detail Modal (without leaving current page) */}
+      {selectedOrder && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setSelectedOrder(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Order details for order ${selectedOrder.orderId}`}
+        >
+          <div
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 520 }}
+          >
+            <div className="modal-header">
+              <div>
+                <h3 className="card-title">
+                  Order #{selectedOrder.orderId}
+                </h3>
+                <p className="card-subtitle">
+                  {formatNotificationTime(selectedOrder)}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setSelectedOrder(null)}
+                aria-label="Close order detail"
+              >
+                <CloseIcon />
+              </button>
+            </div>
+
+            <div className="modal-body">
+              {detailError && (
+                <div className="alert-banner" style={{ marginBottom: 12 }}>
+                  <span>{detailError}</span>
+                </div>
+              )}
+
+              <div className="order-detail-grid">
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Customer Name</span>
+                  <span className="order-detail-value">
+                    {selectedOrder.customerName || "—"}
+                  </span>
+                </div>
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Phone Number</span>
+                  <span className="order-detail-value">
+                    {selectedOrder.customerPhone || "—"}
+                  </span>
+                </div>
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Email</span>
+                  <span className="order-detail-value">
+                    {selectedOrder.customerEmail?.trim() || "Not provided"}
+                  </span>
+                </div>
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Delivery Address</span>
+                  <span className="order-detail-value">
+                    {selectedOrder.deliveryAddress?.trim() || "Not provided"}
+                  </span>
+                </div>
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Payment Method</span>
+                  <span className="order-detail-value">
+                    {selectedOrder.paymentMethod || "—"}
+                  </span>
+                </div>
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Ordered Items</span>
+                  <span className="order-detail-value">
+                    {selectedOrder.itemsSummary}
+                  </span>
+                </div>
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Order Status</span>
+                  <span className="order-detail-value">
+                    <span className="badge-solid-red">
+                      {STATUS_BADGE_MAP[selectedOrder.status] ??
+                        selectedOrder.status}
+                    </span>
+                  </span>
+                </div>
+                <div
+                  className="order-detail-row"
+                  style={{ alignItems: "center" }}
+                >
+                  <span className="order-detail-label">Update Status</span>
+                  <span className="order-detail-value">
+                    <select
+                      className="select"
+                      aria-label={`Update status for order ${selectedOrder.orderId}`}
+                      style={{
+                        width: "auto",
+                        minWidth: 140,
+                        height: 32,
+                        padding: "4px 8px",
+                        fontSize: 12.5,
+                        borderRadius: 8,
+                      }}
+                      value={selectedOrder.status}
+                      disabled={updatingStatus}
+                      onChange={(e) =>
+                        handleDetailStatusChange(
+                          selectedOrder.orderId,
+                          e.target.value as OrderStatus,
+                        )
+                      }
+                    >
+                      {STATUS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </span>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  marginTop: 18,
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => setSelectedOrder(null)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </>

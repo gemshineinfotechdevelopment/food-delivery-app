@@ -589,7 +589,7 @@ const INITIAL_DATABASE: AdminDatabase = {
     deliveryFee: 30,
     taxPercent: 5,
     acceptingOrders: true,
-    autoConfirmOrders: true,
+    autoConfirmOrders: false,
     showUnavailableItems: false,
   },
 };
@@ -2299,9 +2299,7 @@ export async function createOrder(input: {
       ? requestedId
       : generateNextNumericOrderId(existingIds);
 
-  const initialStatus: OrderStatus = db.settings.autoConfirmOrders
-    ? "confirmed"
-    : "placed";
+  const initialStatus: OrderStatus = "placed";
   const nowIso = new Date().toISOString();
   const order: AdminOrderSummary = {
     id: resolvedId,

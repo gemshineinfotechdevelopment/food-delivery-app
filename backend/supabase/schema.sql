@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS restaurant_settings (
   delivery_fee NUMERIC(10, 2) NOT NULL DEFAULT 30,
   tax_percent NUMERIC(5, 2) NOT NULL DEFAULT 5,
   accepting_orders BOOLEAN NOT NULL DEFAULT TRUE,
-  auto_confirm_orders BOOLEAN NOT NULL DEFAULT TRUE,
+  auto_confirm_orders BOOLEAN NOT NULL DEFAULT FALSE,
   show_unavailable_items BOOLEAN NOT NULL DEFAULT FALSE,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

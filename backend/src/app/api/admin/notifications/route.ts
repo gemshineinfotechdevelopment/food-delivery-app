@@ -2,6 +2,10 @@ import { connection, NextRequest, NextResponse } from "next/server";
 
 import { requirePanelSession } from "@/lib/admin-auth";
 import { listOrders } from "@/lib/admin-store";
+import {
+  listCustomersWithRules,
+  normalizePhoneKey,
+} from "@/lib/customer-store";
 import { toOrderNotification } from "@/lib/order-notifications";
 
 export async function GET(request: NextRequest) {
@@ -22,9 +26,35 @@ export async function GET(request: NextRequest) {
     return timeB - timeA;
   });
 
-  const notifications = sorted
+  let notifications = sorted
     .slice(0, limit)
     .map((order) => toOrderNotification(order, auth.session.role));
+
+  try {
+    const { customers } = await listCustomersWithRules();
+    const byPhone = new Map(
+      customers.map((customer) => [normalizePhoneKey(customer.phone), customer]),
+    );
+    notifications = notifications.map((item) => {
+      const matched = byPhone.get(normalizePhoneKey(item.customerPhone));
+      if (!matched) return item;
+      return {
+        ...item,
+        ...(item.customerEmail?.trim()
+          ? {}
+          : matched.email.trim()
+            ? { customerEmail: matched.email.trim() }
+            : {}),
+        ...(item.deliveryAddress?.trim()
+          ? {}
+          : matched.deliveryAddress.trim()
+            ? { deliveryAddress: matched.deliveryAddress.trim() }
+            : {}),
+      };
+    });
+  } catch {
+    // Keep base notification details if customer enrichment fails.
+  }
 
   return NextResponse.json({
     notifications,

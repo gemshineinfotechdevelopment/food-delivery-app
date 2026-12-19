@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { AdminShell, type PanelRole } from "@/components/AdminShell";
-import { DashboardIcon, OrdersIcon, SettingsIcon } from "@/components/Icons";
+import {
+  CloseIcon,
+  DashboardIcon,
+  OrdersIcon,
+  SettingsIcon,
+} from "@/components/Icons";
 import type { AdminOrderSummary, OrderStatus } from "@/lib/admin-types";
 
 const STATUS_OPTIONS: { value: OrderStatus; label: string }[] = [
@@ -28,6 +33,10 @@ export function OrdersView({ role = "super-admin" }: { role?: PanelRole }) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | OrderStatus>("all");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<AdminOrderSummary | null>(
+    null,
+  );
+  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,15 +60,61 @@ export function OrdersView({ role = "super-admin" }: { role?: PanelRole }) {
     function handleIncomingOrder() {
       void loadOrders();
     }
+    function handleOpenOrderDetail(event: Event) {
+      const custom = event as CustomEvent<{ orderId?: string }>;
+      const targetId = custom.detail?.orderId?.trim();
+      if (targetId) {
+        setPendingOrderId(targetId);
+        void loadOrders();
+      }
+    }
+
+    const queryOrderId = new URLSearchParams(window.location.search)
+      .get("orderId")
+      ?.trim();
+    if (queryOrderId) {
+      setPendingOrderId(queryOrderId);
+    }
+
     window.addEventListener("spicecraft:new-order", handleIncomingOrder);
+    window.addEventListener(
+      "spicecraft:open-order-detail",
+      handleOpenOrderDetail,
+    );
     const pollTimer = window.setInterval(() => {
       void loadOrders();
     }, 10000);
     return () => {
       window.removeEventListener("spicecraft:new-order", handleIncomingOrder);
+      window.removeEventListener(
+        "spicecraft:open-order-detail",
+        handleOpenOrderDetail,
+      );
       window.clearInterval(pollTimer);
     };
   }, [loadOrders]);
+
+  useEffect(() => {
+    if (!pendingOrderId || orders.length === 0) return;
+    const match = orders.find((o) => o.id === pendingOrderId);
+    if (!match) return;
+    setSelectedOrder(match);
+    setPendingOrderId(null);
+    if (window.location.search.includes("orderId=")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [orders, pendingOrderId]);
+
+  useEffect(() => {
+    if (!selectedOrder) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setSelectedOrder(null);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedOrder]);
 
   async function handleStatusChange(orderId: string, nextStatus: OrderStatus) {
     setUpdatingId(orderId);
@@ -247,42 +302,32 @@ export function OrdersView({ role = "super-admin" }: { role?: PanelRole }) {
             <thead>
               <tr>
                 <th>Order ID</th>
-                <th>Customer</th>
                 <th>Items</th>
-                <th>Payment</th>
-                {isSuperAdmin && <th>Total</th>}
                 <th>Status</th>
                 <th>Update Status</th>
+                <th>Detail</th>
               </tr>
             </thead>
             <tbody>
               {filteredOrders.map((order) => (
                 <tr key={order.id}>
                   <td>
-                    <div className="table-cell-title">{order.id}</div>
+                    <div
+                      className="table-cell-title"
+                      style={{
+                        color:
+                          order.status === "placed"
+                            ? "var(--red-primary)"
+                            : "var(--text-dark)",
+                      }}
+                    >
+                      {order.id}
+                    </div>
                     <div className="table-cell-sub">{order.orderDate}</div>
                   </td>
+                  <td style={{ maxWidth: 280 }}>{order.itemsSummary}</td>
                   <td>
-                    <div className="table-cell-title">{order.customerName}</div>
-                    <div className="table-cell-sub">{order.customerPhone}</div>
-                  </td>
-                  <td style={{ maxWidth: 260 }}>{order.itemsSummary}</td>
-                  <td>
-                    <span className="badge-white">{order.paymentMethod}</span>
-                  </td>
-                  {isSuperAdmin && (
-                    <td>
-                      <strong>₹{Math.round(order.totalAmount)}</strong>
-                    </td>
-                  )}
-                  <td>
-                    <span
-                      className={
-                        order.status === "delivered"
-                          ? "badge-white"
-                          : "badge-solid-red"
-                      }
-                    >
+                    <span className="badge-solid-red">
                       {STATUS_LABELS[order.status]}
                     </span>
                   </td>
@@ -290,7 +335,16 @@ export function OrdersView({ role = "super-admin" }: { role?: PanelRole }) {
                     <select
                       className="select"
                       aria-label={`Update status for ${order.id}`}
-                      style={{ minWidth: 160, padding: "7px 10px" }}
+                      style={{
+                        width: "auto",
+                        minWidth: 132,
+                        maxWidth: 150,
+                        height: 30,
+                        padding: "4px 8px",
+                        fontSize: 12.5,
+                        lineHeight: 1.25,
+                        borderRadius: 8,
+                      }}
                       value={order.status}
                       disabled={updatingId === order.id}
                       onChange={(e) =>
@@ -307,12 +361,22 @@ export function OrdersView({ role = "super-admin" }: { role?: PanelRole }) {
                       ))}
                     </select>
                   </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      style={{ padding: "6px 12px", fontSize: 13 }}
+                      onClick={() => setSelectedOrder(order)}
+                    >
+                      Detail
+                    </button>
+                  </td>
                 </tr>
               ))}
               {!loading && filteredOrders.length === 0 && (
                 <tr>
                   <td
-                    colSpan={isSuperAdmin ? 7 : 6}
+                    colSpan={5}
                     style={{ textAlign: "center", color: "var(--text-muted)" }}
                   >
                     No orders match your search or filter.
@@ -323,6 +387,96 @@ export function OrdersView({ role = "super-admin" }: { role?: PanelRole }) {
           </table>
         </div>
       </section>
+
+      {selectedOrder && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setSelectedOrder(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Customer details for order ${selectedOrder.id}`}
+        >
+          <div
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 520 }}
+          >
+            <div className="modal-header">
+              <div>
+                <h3 className="card-title">Customer Details</h3>
+                <p className="card-subtitle">
+                  Order #{selectedOrder.id} • {selectedOrder.orderDate}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setSelectedOrder(null)}
+                aria-label="Close customer details"
+              >
+                <CloseIcon />
+              </button>
+            </div>
+
+            <div className="modal-body">
+              <div className="order-detail-grid">
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Customer Name</span>
+                  <span className="order-detail-value">
+                    {selectedOrder.customerName || "—"}
+                  </span>
+                </div>
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Phone Number</span>
+                  <span className="order-detail-value">
+                    {selectedOrder.customerPhone || "—"}
+                  </span>
+                </div>
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Email</span>
+                  <span className="order-detail-value">
+                    {selectedOrder.customerEmail?.trim() || "Not provided"}
+                  </span>
+                </div>
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Delivery Address</span>
+                  <span className="order-detail-value">
+                    {selectedOrder.deliveryAddress?.trim() || "Not provided"}
+                  </span>
+                </div>
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Payment Method</span>
+                  <span className="order-detail-value">
+                    {selectedOrder.paymentMethod || "—"}
+                  </span>
+                </div>
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Ordered Items</span>
+                  <span className="order-detail-value">
+                    {selectedOrder.itemsSummary}
+                  </span>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  marginTop: 18,
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => setSelectedOrder(null)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </AdminShell>
   );
 }

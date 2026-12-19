@@ -631,6 +631,7 @@ class CartProvider extends ChangeNotifier {
     final formattedTime = _formatOrderTimestamp();
     var resolvedOrderId = orderId;
     var resolvedOrderDate = formattedTime;
+    OrderStatus resolvedStatus = OrderStatus.placed;
     try {
       final serverResult = await ApiService.submitOrder(
         id: orderId,
@@ -652,6 +653,10 @@ class CartProvider extends ChangeNotifier {
           serverResult!.orderDate!.trim().isNotEmpty) {
         resolvedOrderDate = serverResult.orderDate!.trim();
       }
+      if (serverResult?.status != null &&
+          serverResult!.status!.trim().isNotEmpty) {
+        resolvedStatus = _parseOrderStatus(serverResult.status);
+      }
     } on OrderRejectedException catch (e) {
       return (
         order: null,
@@ -669,6 +674,7 @@ class CartProvider extends ChangeNotifier {
       deliveryAddress: deliveryAddress,
       paymentMethod: paymentMethod,
       orderDate: resolvedOrderDate,
+      status: resolvedStatus,
     );
     return (order: order, error: null, priceMismatch: false);
   }
@@ -754,6 +760,7 @@ class CartProvider extends ChangeNotifier {
     required String deliveryAddress,
     required String paymentMethod,
     String? orderDate,
+    OrderStatus status = OrderStatus.placed,
   }) {
     final resolvedDate =
         (orderDate != null && orderDate.trim().isNotEmpty)
@@ -779,7 +786,7 @@ class CartProvider extends ChangeNotifier {
       totalAmount: totalAmount,
       orderDate: resolvedDate,
       estimatedDeliveryTime: '25-30 mins',
-      status: OrderStatus.confirmed,
+      status: status,
       deliveryAddress: deliveryAddress,
       paymentMethod: paymentMethod,
       customerName: customerName,

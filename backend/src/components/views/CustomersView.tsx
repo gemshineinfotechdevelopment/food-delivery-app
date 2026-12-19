@@ -78,9 +78,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
   const [categoryFilter, setCategoryFilter] = useState<
     "all" | CustomerCategory
   >("all");
-  const [statusFilter, setStatusFilter] = useState<
-    "all" | CustomerAccountStatus
-  >("all");
   const [sortBy, setSortBy] = useState<CustomerSortOption>("recent");
 
   // Selected customer for Details view
@@ -147,9 +144,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
       if (categoryFilter !== "all" && customer.category !== categoryFilter) {
         return false;
       }
-      if (statusFilter !== "all" && customer.accountStatus !== statusFilter) {
-        return false;
-      }
       if (!q) return true;
       return (
         customer.id.toLowerCase().includes(q) ||
@@ -172,7 +166,7 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
       return [...list].sort((a, b) => a.totalSpent - b.totalSpent);
     }
     return list;
-  }, [customers, search, categoryFilter, statusFilter, sortBy]);
+  }, [customers, search, categoryFilter, sortBy]);
 
   const activeCount = customers.filter(
     (c) => c.accountStatus === "active",
@@ -753,16 +747,9 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
 
           <div className="kpi-card">
             <div>
-              <p className="kpi-label">Category & Status</p>
+              <p className="kpi-label">Category</p>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
                 <span className={catMeta.badgeClass}>{catMeta.label}</span>
-                <span
-                  className={`cust-badge ${
-                    isBlocked ? "cust-status-blocked" : "cust-status-active"
-                  }`}
-                >
-                  {isBlocked ? "Blocked" : "Active"}
-                </span>
               </div>
             </div>
           </div>
@@ -807,16 +794,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
               <div>
                 <p className="cust-info-label">Customer Category</p>
                 <span className={catMeta.badgeClass}>{catMeta.label}</span>
-              </div>
-              <div>
-                <p className="cust-info-label">Account Status</p>
-                <span
-                  className={`cust-badge ${
-                    isBlocked ? "cust-status-blocked" : "cust-status-active"
-                  }`}
-                >
-                  {isBlocked ? "Blocked" : "Active"}
-                </span>
               </div>
             </div>
           </section>
@@ -1127,19 +1104,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
 
           <select
             className="select"
-            aria-label="Filter by account status"
-            value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as "all" | CustomerAccountStatus)
-            }
-          >
-            <option value="all">All Account Statuses</option>
-            <option value="active">Active</option>
-            <option value="blocked">Blocked</option>
-          </select>
-
-          <select
-            className="select"
             aria-label="Sort customers"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as CustomerSortOption)}
@@ -1165,7 +1129,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
                 <th>Total Spent</th>
                 <th>Last Order Date</th>
                 <th>Category</th>
-                <th>Status</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -1214,17 +1177,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
                     <td>
                       <span className={cat.badgeClass}>{cat.label}</span>
                     </td>
-                    <td>
-                      <span
-                        className={`cust-badge ${
-                          isBlocked
-                            ? "cust-status-blocked"
-                            : "cust-status-active"
-                        }`}
-                      >
-                        {isBlocked ? "Blocked" : "Active"}
-                      </span>
-                    </td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <div className="cust-actions-cell">
                         <button
@@ -1266,7 +1218,7 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
               {!loading && filteredCustomers.length === 0 && (
                 <tr>
                   <td
-                    colSpan={11}
+                    colSpan={10}
                     style={{ textAlign: "center", color: "var(--text-muted)" }}
                   >
                     No customers match your search or filter.
