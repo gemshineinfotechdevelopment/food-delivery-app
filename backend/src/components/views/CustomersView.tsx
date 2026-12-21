@@ -10,7 +10,6 @@ import {
   OrdersIcon,
   PlusIcon,
   SettingsIcon,
-  TrashIcon,
 } from "@/components/Icons";
 import type {
   CustomerAccountStatus,
@@ -19,13 +18,6 @@ import type {
   CustomerSummary,
   OrderStatus,
 } from "@/lib/admin-types";
-
-type CustomerSortOption =
-  | "recent"
-  | "orders_desc"
-  | "orders_asc"
-  | "spent_desc"
-  | "spent_asc";
 
 const CATEGORY_META: Record<
   CustomerCategory,
@@ -78,7 +70,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
   const [categoryFilter, setCategoryFilter] = useState<
     "all" | CustomerCategory
   >("all");
-  const [sortBy, setSortBy] = useState<CustomerSortOption>("recent");
 
   // Selected customer for Details view
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(
@@ -90,8 +81,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
     useState<CustomerSummary | null>(null);
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
-  const [editEmail, setEditEmail] = useState("");
-  const [editAddresses, setEditAddresses] = useState<string[]>([""]);
   const [editStatus, setEditStatus] =
     useState<CustomerAccountStatus>("active");
   const [savingEdit, setSavingEdit] = useState(false);
@@ -140,7 +129,7 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
 
   const filteredCustomers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = customers.filter((customer) => {
+    return customers.filter((customer) => {
       if (categoryFilter !== "all" && customer.category !== categoryFilter) {
         return false;
       }
@@ -148,25 +137,10 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
       return (
         customer.id.toLowerCase().includes(q) ||
         customer.name.toLowerCase().includes(q) ||
-        customer.phone.toLowerCase().includes(q) ||
-        customer.email.toLowerCase().includes(q)
+        customer.phone.toLowerCase().includes(q)
       );
     });
-
-    if (sortBy === "orders_desc") {
-      return [...list].sort((a, b) => b.totalOrders - a.totalOrders);
-    }
-    if (sortBy === "orders_asc") {
-      return [...list].sort((a, b) => a.totalOrders - b.totalOrders);
-    }
-    if (sortBy === "spent_desc") {
-      return [...list].sort((a, b) => b.totalSpent - a.totalSpent);
-    }
-    if (sortBy === "spent_asc") {
-      return [...list].sort((a, b) => a.totalSpent - b.totalSpent);
-    }
-    return list;
-  }, [customers, search, categoryFilter, sortBy]);
+  }, [customers, search, categoryFilter]);
 
   const activeCount = customers.filter(
     (c) => c.accountStatus === "active",
@@ -182,10 +156,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
     setEditingCustomer(customer);
     setEditName(customer.name);
     setEditPhone(customer.phone);
-    setEditEmail(customer.email);
-    setEditAddresses(
-      customer.addresses.length > 0 ? [...customer.addresses] : [""],
-    );
     setEditStatus(customer.accountStatus);
     setError(null);
   }
@@ -199,10 +169,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
     setNotice(null);
 
     try {
-      const cleanedAddresses = editAddresses
-        .map((a) => a.trim())
-        .filter((a) => a.length > 0);
-
       const res = await fetch("/api/admin/customers", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -211,8 +177,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
           id: editingCustomer.id,
           name: editName.trim(),
           phone: editPhone.trim(),
-          email: editEmail.trim(),
-          addresses: cleanedAddresses,
           accountStatus: editStatus,
         }),
       });
@@ -322,7 +286,7 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
                 <div>
                   <h3 className="card-title">Edit Customer Details</h3>
                   <p className="card-subtitle">
-                    {editingCustomer.id} • Update contact info, delivery addresses, or status
+                    {editingCustomer.id} • Update customer contact info or status
                   </p>
                 </div>
                 <button
@@ -364,20 +328,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
                   </div>
 
                   <div className="form-field">
-                    <label className="form-label" htmlFor="cust-email">
-                      Email Address
-                    </label>
-                    <input
-                      id="cust-email"
-                      type="email"
-                      className="input"
-                      placeholder="customer@example.com"
-                      value={editEmail}
-                      onChange={(e) => setEditEmail(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="form-field">
                     <label className="form-label" htmlFor="cust-status">
                       Account Status
                     </label>
@@ -392,72 +342,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
                       <option value="active">Active</option>
                       <option value="blocked">Blocked</option>
                     </select>
-                  </div>
-                </div>
-
-                <div className="form-field" style={{ marginTop: 14 }}>
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      marginBottom: 6,
-                    }}
-                  >
-                    <label className="form-label" style={{ margin: 0 }}>
-                      Delivery Addresses
-                    </label>
-                    <button
-                      type="button"
-                      className="cust-action-btn"
-                      onClick={() => setEditAddresses((prev) => [...prev, ""])}
-                    >
-                      + Add Address
-                    </button>
-                  </div>
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 8,
-                    }}
-                  >
-                    {editAddresses.map((addr, idx) => (
-                      <div
-                        key={idx}
-                        style={{ display: "flex", gap: 8, alignItems: "center" }}
-                      >
-                        <input
-                          className="input"
-                          placeholder={
-                            idx === 0
-                              ? "Primary delivery address"
-                              : `Alternate delivery address #${idx + 1}`
-                          }
-                          value={addr}
-                          onChange={(e) => {
-                            const value = e.target.value;
-                            setEditAddresses((prev) =>
-                              prev.map((item, i) => (i === idx ? value : item)),
-                            );
-                          }}
-                        />
-                        {editAddresses.length > 1 && (
-                          <button
-                            type="button"
-                            className="btn-icon-only"
-                            title="Remove address"
-                            onClick={() =>
-                              setEditAddresses((prev) =>
-                                prev.filter((_, i) => i !== idx),
-                              )
-                            }
-                          >
-                            <TrashIcon />
-                          </button>
-                        )}
-                      </div>
-                    ))}
                   </div>
                 </div>
 
@@ -707,31 +591,10 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
         )}
 
         {/* Customer Summary KPIs */}
-        <div className="kpi-grid">
-          <div className="kpi-card">
-            <div>
-              <p className="kpi-label">Total Orders</p>
-              <p className="kpi-value">{selectedCustomer.totalOrders}</p>
-              <p className="kpi-meta">Lifetime completed & active</p>
-            </div>
-            <div className="kpi-icon">
-              <OrdersIcon />
-            </div>
-          </div>
-
-          <div className="kpi-card">
-            <div>
-              <p className="kpi-label">Total Spending</p>
-              <p className="kpi-value">
-                {formatCurrency(selectedCustomer.totalSpent)}
-              </p>
-              <p className="kpi-meta">Across all orders</p>
-            </div>
-            <div className="kpi-icon">
-              <CustomersIcon />
-            </div>
-          </div>
-
+        <div
+          className="kpi-grid"
+          style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}
+        >
           <div className="kpi-card">
             <div>
               <p className="kpi-label">Last Order Date</p>
@@ -755,99 +618,41 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
           </div>
         </div>
 
-        {/* Personal Details + Delivery Addresses */}
-        <div className="cust-details-grid">
-          <section className="card">
-            <div className="toolbar" style={{ marginBottom: 14 }}>
-              <div>
-                <h3 className="card-title">Personal Details</h3>
-                <p className="card-subtitle">Verified customer contact record</p>
-              </div>
-              <button
-                type="button"
-                className="cust-action-btn"
-                onClick={() => openEditModal(selectedCustomer)}
-              >
-                Edit
-              </button>
+        {/* Personal Details */}
+        <section className="card" style={{ marginBottom: 20 }}>
+          <div className="toolbar" style={{ marginBottom: 14 }}>
+            <div>
+              <h3 className="card-title">Personal Details</h3>
+              <p className="card-subtitle">Verified customer contact record</p>
             </div>
+            <button
+              type="button"
+              className="cust-action-btn"
+              onClick={() => openEditModal(selectedCustomer)}
+            >
+              Edit
+            </button>
+          </div>
 
-            <div className="cust-info-list">
-              <div>
-                <p className="cust-info-label">Customer ID</p>
-                <p className="cust-info-value">{selectedCustomer.id}</p>
-              </div>
-              <div>
-                <p className="cust-info-label">Customer Name</p>
-                <p className="cust-info-value">{selectedCustomer.name}</p>
-              </div>
-              <div>
-                <p className="cust-info-label">Phone Number</p>
-                <p className="cust-info-value">{selectedCustomer.phone}</p>
-              </div>
-              <div>
-                <p className="cust-info-label">Email</p>
-                <p className="cust-info-value">
-                  {selectedCustomer.email || "Not provided"}
-                </p>
-              </div>
-              <div>
-                <p className="cust-info-label">Customer Category</p>
-                <span className={catMeta.badgeClass}>{catMeta.label}</span>
-              </div>
+          <div className="cust-info-list">
+            <div>
+              <p className="cust-info-label">Customer ID</p>
+              <p className="cust-info-value">{selectedCustomer.id}</p>
             </div>
-          </section>
-
-          <section className="card">
-            <div className="toolbar" style={{ marginBottom: 14 }}>
-              <div>
-                <h3 className="card-title">
-                  Delivery Addresses ({selectedCustomer.addresses.length})
-                </h3>
-                <p className="card-subtitle">
-                  Saved customer delivery locations
-                </p>
-              </div>
-              <button
-                type="button"
-                className="cust-action-btn"
-                onClick={() => openEditModal(selectedCustomer)}
-              >
-                + Manage
-              </button>
+            <div>
+              <p className="cust-info-label">Customer Name</p>
+              <p className="cust-info-value">{selectedCustomer.name}</p>
             </div>
-
-            {selectedCustomer.addresses.length === 0 ? (
-              <p
-                style={{
-                  margin: 0,
-                  padding: "16px 12px",
-                  borderRadius: 10,
-                  border: "1px dashed #e5e7eb",
-                  color: "var(--text-muted)",
-                  fontSize: 13.5,
-                }}
-              >
-                No delivery address saved yet. Click <strong>+ Manage</strong> to add one.
-              </p>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {selectedCustomer.addresses.map((addr, idx) => (
-                  <div key={addr} className="cust-address-item">
-                    <span style={{ fontSize: 13.5, fontWeight: 500 }}>
-                      {addr}
-                    </span>
-                    {idx === 0 && (
-                      <span className="cust-badge cust-status-active">
-                        Primary
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
+            <div>
+              <p className="cust-info-label">Phone Number</p>
+              <p className="cust-info-value">{selectedCustomer.phone}</p>
+            </div>
+            <div>
+              <p className="cust-info-label">Customer Category</p>
+              <span className={catMeta.badgeClass}>{catMeta.label}</span>
+            </div>
+          </div>
+        </section>
 
         {/* Complete Order History */}
         <section className="card" style={{ marginBottom: 20 }}>
@@ -1073,7 +878,7 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
               Customer Directory ({filteredCustomers.length})
             </h3>
             <p className="card-subtitle">
-              Click any customer row to view addresses, complete orders, and payment history
+              Click any customer row to view order and payment history
             </p>
           </div>
         </div>
@@ -1101,19 +906,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
             <option value="inactive">Inactive Customer</option>
             <option value="blocked">Blocked Customer</option>
           </select>
-
-          <select
-            className="select"
-            aria-label="Sort customers"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as CustomerSortOption)}
-          >
-            <option value="recent">Sort: Latest Order</option>
-            <option value="orders_desc">Total Orders (High to Low)</option>
-            <option value="orders_asc">Total Orders (Low to High)</option>
-            <option value="spent_desc">Total Spent (High to Low)</option>
-            <option value="spent_asc">Total Spent (Low to High)</option>
-          </select>
         </div>
 
         <div className="table-wrap">
@@ -1123,10 +915,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
                 <th>Customer ID</th>
                 <th>Customer Name</th>
                 <th>Phone Number</th>
-                <th>Email</th>
-                <th>Delivery Address</th>
-                <th>Total Orders</th>
-                <th>Total Spent</th>
                 <th>Last Order Date</th>
                 <th>Category</th>
                 <th>Actions</th>
@@ -1150,27 +938,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
                       <div className="table-cell-title">{customer.name}</div>
                     </td>
                     <td style={{ whiteSpace: "nowrap" }}>{customer.phone}</td>
-                    <td>{customer.email || "—"}</td>
-                    <td style={{ maxWidth: 210 }}>
-                      {customer.deliveryAddress ? (
-                        <div>
-                          <span>{customer.deliveryAddress}</span>
-                          {customer.addresses.length > 1 && (
-                            <div className="table-cell-sub">
-                              +{customer.addresses.length - 1} more address
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <span style={{ color: "var(--text-muted)" }}>—</span>
-                      )}
-                    </td>
-                    <td>
-                      <strong>{customer.totalOrders}</strong>
-                    </td>
-                    <td>
-                      <strong>{formatCurrency(customer.totalSpent)}</strong>
-                    </td>
                     <td style={{ whiteSpace: "nowrap" }}>
                       {customer.lastOrderDate}
                     </td>
@@ -1218,7 +985,7 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
               {!loading && filteredCustomers.length === 0 && (
                 <tr>
                   <td
-                    colSpan={10}
+                    colSpan={6}
                     style={{ textAlign: "center", color: "var(--text-muted)" }}
                   >
                     No customers match your search or filter.
@@ -1228,7 +995,7 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
               {loading && (
                 <tr>
                   <td
-                    colSpan={11}
+                    colSpan={6}
                     style={{ textAlign: "center", color: "var(--text-muted)" }}
                   >
                     Loading customer records...
