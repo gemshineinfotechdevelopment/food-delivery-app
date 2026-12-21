@@ -112,7 +112,7 @@ class _PriceValidationAdapter implements HttpClientAdapter {
       submittedTotals.add(clientTotal);
 
       final subtotal = currentDbDosaPrice * qty;
-      final delivery = subtotal >= 299 ? 0.0 : 35.0;
+      final delivery = subtotal >= 299 ? 0.0 : 30.0;
       final tax = subtotal * 0.05;
       final serverTotal =
           ((subtotal + delivery + tax) * 100).roundToDouble() / 100;
@@ -239,13 +239,13 @@ void main() {
       await tester.tap(find.text('Proceed to Checkout'));
       await tester.pumpAndSettle();
 
-      // Checkout refreshes live PostgreSQL price -> ₹199 + ₹35 delivery + ₹9.95 GST = ₹243.95
-      expect(find.text('Place Order • ₹243.95'), findsOneWidget);
+      // Checkout refreshes live PostgreSQL price -> ₹199 + ₹30 delivery + ₹9.95 GST = ₹238.95
+      expect(find.text('Place Order • ₹238.95'), findsOneWidget);
 
-      await tester.tap(find.text('Place Order • ₹243.95'));
+      await tester.tap(find.text('Place Order • ₹238.95'));
       await tester.pumpAndSettle();
 
-      expect(adapter.storedOrderTotals, equals([243.95]));
+      expect(adapter.storedOrderTotals, equals([238.95]));
 
       // Tampered client price / totalAmount is rejected by server price validation
       OrderRejectedException? rejected;
@@ -269,7 +269,7 @@ void main() {
       });
       expect(rejected, isNotNull);
       expect(rejected!.isPriceMismatch, isTrue);
-      expect(rejected!.serverTotalAmount, equals(243.95));
+      expect(rejected!.serverTotalAmount, equals(238.95));
       expect(adapter.rejectCount, equals(1));
     },
   );

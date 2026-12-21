@@ -82,8 +82,9 @@ export function OrdersView({ role = "super-admin" }: { role?: PanelRole }) {
       handleOpenOrderDetail,
     );
     const pollTimer = window.setInterval(() => {
+      if (document.hidden) return;
       void loadOrders();
-    }, 10000);
+    }, 25000);
     return () => {
       window.removeEventListener("spicecraft:new-order", handleIncomingOrder);
       window.removeEventListener(

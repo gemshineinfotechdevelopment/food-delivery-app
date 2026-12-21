@@ -865,8 +865,29 @@ function readLocalDb(): AdminDatabase {
   }
 }
 
+const DB_CACHE_TTL_MS = 10_000;
+const SCHEMA_READY_TTL_MS = 60_000;
+
+let cachedDb: AdminDatabase | null = null;
+let cachedDbExpiresAt = 0;
+let inFlightReadDb: Promise<AdminDatabase> | null = null;
+let dbCacheGeneration = 0;
+
+let supabaseSeedDone = false;
+let inFlightSeedPromise: Promise<void> | null = null;
+
+let cachedSchemaReadyAt = 0;
+
+function invalidateDbCache(): void {
+  cachedDb = null;
+  cachedDbExpiresAt = 0;
+  inFlightReadDb = null;
+  dbCacheGeneration += 1;
+}
+
 function writeLocalDb(nextDb: AdminDatabase): void {
   memoryFallback = nextDb;
+  invalidateDbCache();
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(DATA_FILE, JSON.stringify(nextDb, null, 2));
@@ -876,17 +897,28 @@ function writeLocalDb(nextDb: AdminDatabase): void {
 }
 
 async function seedSupabaseIfEmpty(): Promise<void> {
+  if (supabaseSeedDone) return;
+  if (inFlightSeedPromise) {
+    await inFlightSeedPromise;
+    return;
+  }
+
   const supabase = getSupabaseServerClient();
   if (!supabase) return;
 
-  const [mtRes, catRes] = await Promise.all([
-    supabase.from("meal_times").select("id").limit(1),
-    supabase.from("categories").select("id").limit(1),
-  ]);
-  if (mtRes.error || catRes.error) return;
-  if ((mtRes.data?.length ?? 0) > 0 || (catRes.data?.length ?? 0) > 0) return;
+  const task = (async () => {
+    const [mtRes, catRes] = await Promise.all([
+      supabase.from("meal_times").select("id").limit(1),
+      supabase.from("categories").select("id").limit(1),
+    ]);
+    if (mtRes.error || catRes.error) return;
+    if ((mtRes.data?.length ?? 0) > 0 || (catRes.data?.length ?? 0) > 0) {
+      supabaseSeedDone = true;
+      cachedSchemaReadyAt = Date.now() + SCHEMA_READY_TTL_MS;
+      return;
+    }
 
-  const seedSource = readLocalDb();
+    const seedSource = readLocalDb();
 
   await supabase.from("meal_times").upsert(
     seedSource.mealTimes.map((mt) => ({
@@ -1006,9 +1038,21 @@ async function seedSupabaseIfEmpty(): Promise<void> {
   } catch {
     // Ignore if admin_users migration has not been applied yet
   }
+  supabaseSeedDone = true;
+  cachedSchemaReadyAt = Date.now() + SCHEMA_READY_TTL_MS;
+  })();
+
+  inFlightSeedPromise = task;
+  try {
+    await task;
+  } finally {
+    if (inFlightSeedPromise === task) {
+      inFlightSeedPromise = null;
+    }
+  }
 }
 
-async function readDb(): Promise<AdminDatabase> {
+async function fetchDbFromSource(): Promise<AdminDatabase> {
   const supabase = getSupabaseServerClient();
   if (!supabase) {
     return readLocalDb();
@@ -1163,6 +1207,38 @@ async function readDb(): Promise<AdminDatabase> {
   }
 }
 
+async function readDb(options?: { bypassCache?: boolean }): Promise<AdminDatabase> {
+  const bypassCache = Boolean(options?.bypassCache);
+  if (!bypassCache && cachedDb && Date.now() < cachedDbExpiresAt) {
+    return cachedDb;
+  }
+
+  if (!bypassCache && inFlightReadDb) {
+    return inFlightReadDb;
+  }
+
+  const generation = dbCacheGeneration;
+  const loadPromise = fetchDbFromSource().then((db) => {
+    if (generation === dbCacheGeneration) {
+      cachedDb = db;
+      cachedDbExpiresAt = Date.now() + DB_CACHE_TTL_MS;
+    }
+    return db;
+  });
+
+  if (!bypassCache) {
+    inFlightReadDb = loadPromise;
+  }
+
+  try {
+    return await loadPromise;
+  } finally {
+    if (!bypassCache && inFlightReadDb === loadPromise) {
+      inFlightReadDb = null;
+    }
+  }
+}
+
 async function checkSupabaseStatus(): Promise<{
   ready: boolean;
   reason?: string;
@@ -1171,6 +1247,7 @@ async function checkSupabaseStatus(): Promise<{
   if (!supabase) return { ready: false, reason: "missing_config" };
   const { error } = await supabase.from("meal_times").select("id").limit(1);
   if (error) {
+    cachedSchemaReadyAt = 0;
     if (error.code === "PGRST205" || error.code === "42P01") {
       return { ready: false, reason: "missing_tables" };
     }
@@ -1180,10 +1257,13 @@ async function checkSupabaseStatus(): Promise<{
     console.error("[Supabase] Table check failed:", error.message);
     return { ready: false, reason: error.message };
   }
+  cachedSchemaReadyAt = Date.now() + SCHEMA_READY_TTL_MS;
   return { ready: true };
 }
 
 async function isSupabaseSchemaReady(): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+  if (Date.now() < cachedSchemaReadyAt) return true;
   return (await checkSupabaseStatus()).ready;
 }
 
@@ -1273,7 +1353,7 @@ export async function createCategory(
     mealTimes?: string[];
   },
 ): Promise<AdminCategory> {
-  const db = await readDb();
+  const db = await readDb({ bypassCache: true });
   const slug = slugifyCategory(input.name);
   const resolvedMealTimes = resolveMealTimeList(
     input.mealTimeIds,
@@ -1323,6 +1403,7 @@ export async function createCategory(
         })),
       );
     }
+    invalidateDbCache();
     return category;
   }
 
@@ -1339,7 +1420,7 @@ export async function updateCategory(
     }
   >,
 ): Promise<AdminCategory | null> {
-  const db = await readDb();
+  const db = await readDb({ bypassCache: true });
   const index = db.categories.findIndex((c) => c.id === id);
   if (index < 0) return null;
   const existing = db.categories[index];
@@ -1389,6 +1470,7 @@ export async function updateCategory(
         );
       }
     }
+    invalidateDbCache();
     return updated;
   }
 
@@ -1411,7 +1493,11 @@ export async function deleteCategory(id: string): Promise<boolean> {
       .from("categories")
       .delete({ count: "exact" })
       .eq("id", id);
-    return !error && (count ?? 1) > 0;
+    if (!error && (count ?? 1) > 0) {
+      invalidateDbCache();
+      return true;
+    }
+    return false;
   }
 
   const db = readLocalDb();
@@ -1453,7 +1539,7 @@ export async function createMealTime(input: {
   isActive?: boolean;
   manualOverride?: MealManualOverride;
 }): Promise<{ mealTime?: AdminMealTime; error?: string; status?: number }> {
-  const db = await readDb();
+  const db = await readDb({ bypassCache: true });
   const trimmedName = input.name.trim();
   if (!trimmedName) {
     return { error: "Meal time name is required.", status: 400 };
@@ -1527,6 +1613,7 @@ export async function createMealTime(input: {
       },
       { onConflict: "id" },
     );
+    invalidateDbCache();
     return { mealTime };
   }
 
@@ -1545,7 +1632,7 @@ export async function updateMealTime(
     manualOverride?: MealManualOverride;
   },
 ): Promise<{ mealTime?: AdminMealTime; error?: string; status?: number }> {
-  const db = await readDb();
+  const db = await readDb({ bypassCache: true });
   const index = db.mealTimes.findIndex((mt) => mt.id === id);
   if (index < 0) {
     return { error: "Meal time not found.", status: 404 };
@@ -1640,6 +1727,7 @@ export async function updateMealTime(
       },
       { onConflict: "id" },
     );
+    invalidateDbCache();
     return { mealTime: updated };
   }
 
@@ -1674,7 +1762,11 @@ export async function deleteMealTime(id: string): Promise<boolean> {
       .from("meal_times")
       .delete({ count: "exact" })
       .eq("id", id);
-    return !error && (count ?? 1) > 0;
+    if (!error && (count ?? 1) > 0) {
+      invalidateDbCache();
+      return true;
+    }
+    return false;
   }
 
   const db = readLocalDb();
@@ -1839,7 +1931,7 @@ export interface CreateFoodInput {
 export async function createFood(
   input: CreateFoodInput,
 ): Promise<AdminFoodItem> {
-  const db = await readDb();
+  const db = await readDb({ bypassCache: true });
   const matchedCat = db.categories.find((c) => c.id === input.category_id);
   const categoryName = matchedCat?.name ?? input.category_id;
   const resolvedMealTimes = resolveMealTimeList(
@@ -1914,6 +2006,7 @@ export async function createFood(
         throw new Error(`Failed to save meal times to PostgreSQL: ${mtErr.message}`);
       }
     }
+    invalidateDbCache();
     return food;
   }
 
@@ -1943,7 +2036,7 @@ export async function updateFood(
   id: string,
   patch: UpdateFoodPatch,
 ): Promise<AdminFoodItem | null> {
-  const db = await readDb();
+  const db = await readDb({ bypassCache: true });
   const index = db.foods.findIndex((f) => f.id === id);
   if (index < 0) return null;
   const existing = db.foods[index];
@@ -2044,6 +2137,7 @@ export async function updateFood(
         }
       }
     }
+    invalidateDbCache();
     return updated;
   }
 
@@ -2061,7 +2155,11 @@ export async function deleteFood(id: string): Promise<boolean> {
       .from("products")
       .delete({ count: "exact" })
       .eq("id", id);
-    return !error && (count ?? 1) > 0;
+    if (!error && (count ?? 1) > 0) {
+      invalidateDbCache();
+      return true;
+    }
+    return false;
   }
 
   const db = readLocalDb();
@@ -2079,7 +2177,7 @@ export async function getSettings(): Promise<AdminSettings> {
 export async function updateSettings(
   patch: Partial<AdminSettings>,
 ): Promise<AdminSettings> {
-  const db = await readDb();
+  const db = await readDb({ bypassCache: true });
   const nextSettings: AdminSettings = {
     ...db.settings,
     ...patch,
@@ -2107,6 +2205,7 @@ export async function updateSettings(
       },
       { onConflict: "id" },
     );
+    invalidateDbCache();
     return nextSettings;
   }
 
@@ -2290,7 +2389,7 @@ export async function createOrder(input: {
   customerEmail?: string;
   deliveryAddress?: string;
 }): Promise<AdminOrderSummary> {
-  const db = await readDb();
+  const db = await readDb({ bypassCache: true });
   const existingIds = new Set(db.orders.map((o) => o.id));
   const requestedId = input.id?.trim() ?? "";
   const isPureNumeric = /^\d+$/.test(requestedId);
@@ -2359,6 +2458,7 @@ export async function createOrder(input: {
     if (orderErr) {
       throw new Error(`Failed to store order in PostgreSQL: ${orderErr.message}`);
     }
+    invalidateDbCache();
     return order;
   }
 
@@ -2371,7 +2471,7 @@ export async function updateOrderStatus(
   id: string,
   status: OrderStatus,
 ): Promise<AdminOrderSummary | null> {
-  const db = await readDb();
+  const db = await readDb({ bypassCache: true });
   const index = db.orders.findIndex((o) => o.id === id);
   if (index < 0) return null;
   const updated: AdminOrderSummary = {
@@ -2392,6 +2492,7 @@ export async function updateOrderStatus(
         `Failed to update order status in PostgreSQL: ${updateErr.message}`,
       );
     }
+    invalidateDbCache();
     return updated;
   }
 

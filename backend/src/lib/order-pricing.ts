@@ -1,7 +1,7 @@
 import type { AdminCategory, AdminFoodItem } from "./admin-types";
 
 export const FREE_DELIVERY_THRESHOLD = 299;
-export const STANDARD_DELIVERY_FEE = 35;
+export const STANDARD_DELIVERY_FEE = 30;
 export const GST_RATE = 0.05;
 
 interface ServerCouponRule {

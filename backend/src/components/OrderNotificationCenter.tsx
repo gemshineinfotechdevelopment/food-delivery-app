@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import type { PanelRole } from "@/components/AdminShell";
 import { BellIcon, CloseIcon } from "@/components/Icons";
@@ -103,10 +104,44 @@ function playKitchenChime(): void {
   }
 }
 
+const NOTIF_MOUNT_THROTTLE_MS = 8_000;
+const NOTIF_POLL_WITH_SSE_MS = 20_000;
+const NOTIF_POLL_FALLBACK_MS = 6_000;
+
+interface SharedNotifCacheEntry {
+  notifications: OrderNotificationItem[];
+  seenIds: Set<string>;
+  knownOrderIds: Set<string>;
+  initialized: boolean;
+  lastFetchedAt: number;
+}
+
+const sharedNotifCache = new Map<PanelRole, SharedNotifCacheEntry>();
+
+function getNotifCache(role: PanelRole): SharedNotifCacheEntry {
+  let entry = sharedNotifCache.get(role);
+  if (!entry) {
+    entry = {
+      notifications: [],
+      seenIds: loadSeenIds(role) ?? new Set<string>(),
+      knownOrderIds: new Set<string>(),
+      initialized: false,
+      lastFetchedAt: 0,
+    };
+    sharedNotifCache.set(role, entry);
+  }
+  return entry;
+}
+
 export function OrderNotificationCenter({ role }: { role: PanelRole }) {
+  const initialCache = useMemo(() => getNotifCache(role), [role]);
   const [open, setOpen] = useState(false);
-  const [notifications, setNotifications] = useState<OrderNotificationItem[]>([]);
-  const [seenIds, setSeenIds] = useState<Set<string>>(() => new Set());
+  const [notifications, setNotifications] = useState<OrderNotificationItem[]>(
+    () => initialCache.notifications,
+  );
+  const [seenIds, setSeenIds] = useState<Set<string>>(
+    () => new Set(initialCache.seenIds),
+  );
   const [toasts, setToasts] = useState<OrderNotificationItem[]>([]);
   const [selectedOrder, setSelectedOrder] =
     useState<OrderNotificationItem | null>(null);
@@ -114,9 +149,10 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
 
-  const knownOrderIdsRef = useRef<Set<string>>(new Set());
-  const initializedRef = useRef(false);
+  const knownOrderIdsRef = useRef<Set<string>>(initialCache.knownOrderIds);
+  const initializedRef = useRef(initialCache.initialized);
   const soundEnabledRef = useRef(true);
+  const sseConnectedRef = useRef(false);
 
   const isSuperAdmin = role === "super-admin";
 
@@ -185,11 +221,13 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
   );
 
   const fetchNotifications = useCallback(async () => {
+    const cache = getNotifCache(role);
     try {
       const res = await fetch("/api/admin/notifications?limit=15", {
         cache: "no-store",
       });
       if (!res.ok) return;
+      cache.lastFetchedAt = Date.now();
       const json = (await res.json()) as {
         notifications?: OrderNotificationItem[];
       };
@@ -199,10 +237,12 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
 
       if (!initializedRef.current) {
         initializedRef.current = true;
+        cache.initialized = true;
         list.forEach((item) => knownOrderIdsRef.current.add(item.id));
 
         const storedSeen = loadSeenIds(role);
         if (storedSeen) {
+          cache.seenIds = new Set(storedSeen);
           setSeenIds(storedSeen);
           const recentUnseen = list.filter((item) => {
             if (storedSeen.has(item.id)) return false;
@@ -221,11 +261,13 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
               .filter((item) => item.status === "delivered")
               .map((item) => item.id),
           );
+          cache.seenIds = new Set(initialSeen);
           setSeenIds(initialSeen);
           saveSeenIds(role, initialSeen);
         }
+        cache.notifications = list;
         setNotifications(list);
-      setToasts((prev) => prev.filter((t) => activeIds.has(t.id)));
+        setToasts((prev) => prev.filter((t) => activeIds.has(t.id)));
         return;
       }
 
@@ -234,6 +276,7 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
       );
       list.forEach((item) => knownOrderIdsRef.current.add(item.id));
 
+      cache.notifications = list;
       setNotifications(list);
       setToasts((prev) => prev.filter((t) => activeIds.has(t.id)));
 
@@ -248,15 +291,43 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
   }, [role, triggerAlertsForNewOrder]);
 
   useEffect(() => {
-    void fetchNotifications();
+    const cache = getNotifCache(role);
+    knownOrderIdsRef.current = cache.knownOrderIds;
+    initializedRef.current = cache.initialized;
 
-    const pollTimer = window.setInterval(() => {
+    if (
+      !cache.initialized ||
+      Date.now() - cache.lastFetchedAt > NOTIF_MOUNT_THROTTLE_MS
+    ) {
       void fetchNotifications();
-    }, 4000);
+    }
+
+    let pollTimer: number | undefined;
+    const schedulePoll = () => {
+      if (pollTimer !== undefined) {
+        window.clearInterval(pollTimer);
+      }
+      const intervalMs = sseConnectedRef.current
+        ? NOTIF_POLL_WITH_SSE_MS
+        : NOTIF_POLL_FALLBACK_MS;
+      pollTimer = window.setInterval(() => {
+        if (document.hidden) return;
+        void fetchNotifications();
+      }, intervalMs);
+    };
+    schedulePoll();
 
     let eventSource: EventSource | null = null;
     if (typeof window !== "undefined" && "EventSource" in window) {
       eventSource = new EventSource("/api/admin/notifications/stream");
+      eventSource.addEventListener("connected", () => {
+        sseConnectedRef.current = true;
+        schedulePoll();
+      });
+      eventSource.onerror = () => {
+        sseConnectedRef.current = false;
+        schedulePoll();
+      };
       eventSource.addEventListener("new-order", (event) => {
         try {
           const payload = JSON.parse((event as MessageEvent).data) as {
@@ -269,7 +340,9 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
 
           setNotifications((prev) => {
             const withoutDup = prev.filter((item) => item.id !== incoming.id);
-            return [incoming, ...withoutDup].slice(0, 15);
+            const next = [incoming, ...withoutDup].slice(0, 15);
+            cache.notifications = next;
+            return next;
           });
 
           if (isNew) {
@@ -288,36 +361,46 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
       if (!orderId || !nextStatus) return;
 
       if (nextStatus === "delivered") {
-        setNotifications((prev) => prev.filter((item) => item.id !== orderId));
+        setNotifications((prev) => {
+          const next = prev.filter((item) => item.id !== orderId);
+          cache.notifications = next;
+          return next;
+        });
         setToasts((prev) => prev.filter((toast) => toast.id !== orderId));
         setSeenIds((prev) => {
           if (prev.has(orderId)) return prev;
           const next = new Set(prev);
           next.add(orderId);
+          cache.seenIds = new Set(next);
           saveSeenIds(role, next);
           return next;
         });
       } else {
-        setNotifications((prev) =>
-          prev.map((item) =>
+        setNotifications((prev) => {
+          const next = prev.map((item) =>
             item.id === orderId
               ? { ...item, status: nextStatus as OrderNotificationItem["status"] }
               : item,
-          ),
-        );
+          );
+          cache.notifications = next;
+          return next;
+        });
       }
     };
     window.addEventListener("spicecraft:order-status-updated", handleStatusUpdated);
 
     return () => {
-      window.clearInterval(pollTimer);
+      sseConnectedRef.current = false;
+      if (pollTimer !== undefined) {
+        window.clearInterval(pollTimer);
+      }
       window.removeEventListener(
         "spicecraft:order-status-updated",
         handleStatusUpdated,
       );
       eventSource?.close();
     };
-  }, [fetchNotifications, triggerAlertsForNewOrder]);
+  }, [fetchNotifications, role, triggerAlertsForNewOrder]);
 
   useEffect(() => {
     if (!open && !selectedOrder) return;
@@ -350,8 +433,21 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
     if (seenIds.has(id)) return;
     const updated = new Set(seenIds);
     updated.add(id);
+    getNotifCache(role).seenIds = new Set(updated);
     setSeenIds(updated);
     saveSeenIds(role, updated);
+  }
+
+  function markAllAsRead() {
+    if (unreadCount === 0) return;
+    const updated = new Set(seenIds);
+    for (const item of notifications) {
+      updated.add(item.id);
+    }
+    getNotifCache(role).seenIds = new Set(updated);
+    setSeenIds(updated);
+    saveSeenIds(role, updated);
+    setToasts([]);
   }
 
   function handleOpenOrder(item: OrderNotificationItem) {
@@ -417,23 +513,35 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
       </div>
 
       {/* Right-Side Slide-Over Notification Panel */}
-      {open && (
-        <>
-          <div
-            className="notif-drawer-backdrop"
-            onClick={() => setOpen(false)}
-            aria-hidden="true"
-          />
-          <aside
-            className="notif-side-drawer"
-            role="dialog"
-            aria-label="Order Notifications"
-          >
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <>
+            <div
+              className="notif-drawer-backdrop"
+              onClick={() => setOpen(false)}
+              aria-hidden="true"
+            />
+            <aside
+              className="notif-side-drawer"
+              role="dialog"
+              aria-label="Order Notifications"
+            >
             <div className="notif-dropdown-header">
               <div>
                 <h4 className="notif-dropdown-title">Order Notifications</h4>
               </div>
               <div className="notif-header-controls">
+                {notifications.length > 0 && (
+                  <button
+                    type="button"
+                    className="notif-mark-read-btn"
+                    onClick={markAllAsRead}
+                    disabled={unreadCount === 0}
+                  >
+                    Read All
+                  </button>
+                )}
                 <button
                   type="button"
                   className="notif-icon-btn"
@@ -488,13 +596,17 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
                 })
               )}
             </div>
-          </aside>
-        </>
-      )}
+            </aside>
+          </>,
+          document.body,
+        )}
 
       {/* Right-Side Live Incoming Order Toast Notifications */}
-      {toasts.length > 0 && !open && (
-        <div className="notif-toast-stack" aria-live="polite">
+      {toasts.length > 0 &&
+        !open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="notif-toast-stack" aria-live="polite">
           {toasts.map((toast) => (
             <div
               key={toast.id}
@@ -551,18 +663,21 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
               </div>
             </div>
           ))}
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
 
       {/* In-Place User Order Detail Modal (without leaving current page) */}
-      {selectedOrder && (
-        <div
-          className="modal-backdrop"
-          onClick={() => setSelectedOrder(null)}
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Order details for order ${selectedOrder.orderId}`}
-        >
+      {selectedOrder &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="modal-backdrop"
+            onClick={() => setSelectedOrder(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Order details for order ${selectedOrder.orderId}`}
+          >
           <div
             className="modal-card"
             onClick={(e) => e.stopPropagation()}
@@ -693,8 +808,9 @@ export function OrderNotificationCenter({ role }: { role: PanelRole }) {
               </div>
             </div>
           </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

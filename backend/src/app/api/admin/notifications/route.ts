@@ -3,7 +3,7 @@ import { connection, NextRequest, NextResponse } from "next/server";
 import { requirePanelSession } from "@/lib/admin-auth";
 import { listOrders } from "@/lib/admin-store";
 import {
-  listCustomersWithRules,
+  listCustomerProfilesByPhone,
   normalizePhoneKey,
 } from "@/lib/customer-store";
 import { toOrderNotification } from "@/lib/order-notifications";
@@ -31,13 +31,11 @@ export async function GET(request: NextRequest) {
     .map((order) => toOrderNotification(order, auth.session.role));
 
   try {
-    const { customers } = await listCustomersWithRules();
-    const byPhone = new Map(
-      customers.map((customer) => [normalizePhoneKey(customer.phone), customer]),
-    );
+    const byPhone = await listCustomerProfilesByPhone();
     notifications = notifications.map((item) => {
       const matched = byPhone.get(normalizePhoneKey(item.customerPhone));
       if (!matched) return item;
+      const deliveryAddress = matched.addresses?.[0]?.trim() ?? "";
       return {
         ...item,
         ...(item.customerEmail?.trim()
@@ -47,8 +45,8 @@ export async function GET(request: NextRequest) {
             : {}),
         ...(item.deliveryAddress?.trim()
           ? {}
-          : matched.deliveryAddress.trim()
-            ? { deliveryAddress: matched.deliveryAddress.trim() }
+          : deliveryAddress
+            ? { deliveryAddress }
             : {}),
       };
     });
