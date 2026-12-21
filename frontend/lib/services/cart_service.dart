@@ -6,7 +6,7 @@ class CartService {
   const CartService();
 
   static const double freeDeliveryThreshold = 299;
-  static const double standardDeliveryFee = 35;
+  static const double standardDeliveryFee = 30;
   static const double gstRate = 0.05;
 
   double calculateSubtotal(List<CartItemModel> items) {

@@ -4,7 +4,7 @@ import { requirePanelSession } from "@/lib/admin-auth";
 import { listOrders, updateOrderStatus } from "@/lib/admin-store";
 import type { AdminOrderSummary, OrderStatus } from "@/lib/admin-types";
 import {
-  listCustomersWithRules,
+  listCustomerProfilesByPhone,
   normalizePhoneKey,
 } from "@/lib/customer-store";
 import { parseRequestBody, updateAdminOrderStatusSchema } from "@/lib/validation";
@@ -13,13 +13,11 @@ async function enrichOrdersWithCustomerDetails(
   orders: AdminOrderSummary[],
 ): Promise<AdminOrderSummary[]> {
   try {
-    const { customers } = await listCustomersWithRules();
-    const byPhone = new Map(
-      customers.map((customer) => [normalizePhoneKey(customer.phone), customer]),
-    );
+    const byPhone = await listCustomerProfilesByPhone();
     return orders.map((order) => {
       const matched = byPhone.get(normalizePhoneKey(order.customerPhone));
       if (!matched) return order;
+      const deliveryAddress = matched.addresses?.[0]?.trim() ?? "";
       return {
         ...order,
         ...(order.customerEmail?.trim()
@@ -29,8 +27,8 @@ async function enrichOrdersWithCustomerDetails(
             : {}),
         ...(order.deliveryAddress?.trim()
           ? {}
-          : matched.deliveryAddress.trim()
-            ? { deliveryAddress: matched.deliveryAddress.trim() }
+          : deliveryAddress
+            ? { deliveryAddress }
             : {}),
       };
     });

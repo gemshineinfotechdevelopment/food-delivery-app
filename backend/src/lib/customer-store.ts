@@ -258,7 +258,27 @@ export function categorizeCustomer(params: {
   };
 }
 
-async function readPersistedProfilesAndRules(): Promise<{
+const CUSTOMER_CACHE_TTL_MS = 10_000;
+
+let cachedCustomerState: {
+  profilesById: Map<string, CustomerProfileRecord>;
+  rules: CustomerCategoryRules;
+} | null = null;
+let cachedCustomerExpiresAt = 0;
+let inFlightCustomerRead: Promise<{
+  profilesById: Map<string, CustomerProfileRecord>;
+  rules: CustomerCategoryRules;
+}> | null = null;
+let customerCacheGeneration = 0;
+
+function invalidateCustomerCache(): void {
+  cachedCustomerState = null;
+  cachedCustomerExpiresAt = 0;
+  inFlightCustomerRead = null;
+  customerCacheGeneration += 1;
+}
+
+async function fetchPersistedProfilesAndRules(): Promise<{
   profilesById: Map<string, CustomerProfileRecord>;
   rules: CustomerCategoryRules;
 }> {
@@ -317,7 +337,56 @@ async function readPersistedProfilesAndRules(): Promise<{
   return { profilesById, rules };
 }
 
+async function readPersistedProfilesAndRules(options?: {
+  bypassCache?: boolean;
+}): Promise<{
+  profilesById: Map<string, CustomerProfileRecord>;
+  rules: CustomerCategoryRules;
+}> {
+  const bypassCache = Boolean(options?.bypassCache);
+  if (!bypassCache && cachedCustomerState && Date.now() < cachedCustomerExpiresAt) {
+    return cachedCustomerState;
+  }
+
+  if (!bypassCache && inFlightCustomerRead) {
+    return inFlightCustomerRead;
+  }
+
+  const generation = customerCacheGeneration;
+  const loadPromise = fetchPersistedProfilesAndRules().then((result) => {
+    if (generation === customerCacheGeneration) {
+      cachedCustomerState = result;
+      cachedCustomerExpiresAt = Date.now() + CUSTOMER_CACHE_TTL_MS;
+    }
+    return result;
+  });
+
+  if (!bypassCache) {
+    inFlightCustomerRead = loadPromise;
+  }
+
+  try {
+    return await loadPromise;
+  } finally {
+    if (!bypassCache && inFlightCustomerRead === loadPromise) {
+      inFlightCustomerRead = null;
+    }
+  }
+}
+
+export async function listCustomerProfilesByPhone(): Promise<
+  Map<string, CustomerProfileRecord>
+> {
+  const { profilesById } = await readPersistedProfilesAndRules();
+  const byPhone = new Map<string, CustomerProfileRecord>();
+  for (const profile of profilesById.values()) {
+    byPhone.set(normalizePhoneKey(profile.phone || profile.phoneKey), profile);
+  }
+  return byPhone;
+}
+
 async function saveProfileRecord(record: CustomerProfileRecord): Promise<void> {
+  invalidateCustomerCache();
   const local = readLocalCustomerStore();
   local.profiles[record.id] = record;
   writeLocalCustomerStore(local);
@@ -553,6 +622,7 @@ export async function setCustomerAccountStatus(
 export async function updateCategoryRules(
   input: Partial<CustomerCategoryRules>,
 ): Promise<CustomerCategoryRules> {
+  invalidateCustomerCache();
   const next = normalizeRules(input);
 
   const local = readLocalCustomerStore();
@@ -826,6 +896,7 @@ export async function authenticateOrCreateCustomerByPhone(rawPhone: string): Pro
     const local = readLocalCustomerStore();
     local.profiles[updatedRecord.id] = updatedRecord;
     writeLocalCustomerStore(local);
+    invalidateCustomerCache();
 
     if (supabase) {
       const { error: updateErr } = await supabase
@@ -864,6 +935,7 @@ export async function authenticateOrCreateCustomerByPhone(rawPhone: string): Pro
   const local = readLocalCustomerStore();
   local.profiles[newRecord.id] = newRecord;
   writeLocalCustomerStore(local);
+  invalidateCustomerCache();
 
   if (supabase) {
     const { data: upserted, error: upsertErr } = await supabase
