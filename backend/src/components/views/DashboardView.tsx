@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { AdminShell, type PanelRole } from "@/components/AdminShell";
+import { PaginationBar } from "@/components/PaginationBar";
 import {
   CategoriesIcon,
   DashboardIcon,
@@ -39,9 +40,12 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
   delivered: "Delivered",
 };
 
+const RECENT_ORDERS_PAGE_SIZE = 10;
+
 export function DashboardView({ role = "super-admin" }: { role?: PanelRole }) {
   const [data, setData] = useState<OverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [ordersPage, setOrdersPage] = useState(1);
 
   const isSuperAdmin = role === "super-admin";
   const ordersHref = isSuperAdmin ? "/orders" : "/admin/orders";
@@ -71,6 +75,17 @@ export function DashboardView({ role = "super-admin" }: { role?: PanelRole }) {
       window.removeEventListener("spicecraft:new-order", loadOverview);
     };
   }, []);
+
+  const recentOrders = data?.recentOrders ?? [];
+  const totalOrderPages = Math.max(
+    1,
+    Math.ceil(recentOrders.length / RECENT_ORDERS_PAGE_SIZE),
+  );
+  const safeOrdersPage = Math.min(ordersPage, totalOrderPages);
+  const paginatedRecentOrders = recentOrders.slice(
+    (safeOrdersPage - 1) * RECENT_ORDERS_PAGE_SIZE,
+    safeOrdersPage * RECENT_ORDERS_PAGE_SIZE,
+  );
 
   return (
     <AdminShell
@@ -184,7 +199,7 @@ export function DashboardView({ role = "super-admin" }: { role?: PanelRole }) {
               </tr>
             </thead>
             <tbody>
-              {(data?.recentOrders ?? []).map((order) => (
+              {paginatedRecentOrders.map((order) => (
                 <tr key={order.id}>
                   <td style={{ whiteSpace: "nowrap" }}>
                     <strong>{order.id}</strong>
@@ -238,6 +253,15 @@ export function DashboardView({ role = "super-admin" }: { role?: PanelRole }) {
             </tbody>
           </table>
         </div>
+
+        <PaginationBar
+          currentPage={safeOrdersPage}
+          totalPages={totalOrderPages}
+          totalItems={recentOrders.length}
+          pageSize={RECENT_ORDERS_PAGE_SIZE}
+          itemLabel="orders"
+          onPageChange={setOrdersPage}
+        />
       </section>
 
       <section className="card">
@@ -325,6 +349,7 @@ export function DashboardView({ role = "super-admin" }: { role?: PanelRole }) {
             </tbody>
           </table>
         </div>
+
       </section>
     </AdminShell>
   );

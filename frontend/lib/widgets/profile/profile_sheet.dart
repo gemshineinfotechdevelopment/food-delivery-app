@@ -34,52 +34,14 @@ class _ProfileSheetContent extends StatelessWidget {
   final BuildContext sheetContext;
 
   void _showEditProfileSheet(CartProvider cart) {
-    final nameCtrl = TextEditingController(text: cart.customerName);
-    final phoneCtrl = TextEditingController(text: cart.customerPhone);
-    final emailCtrl = TextEditingController(text: cart.customerEmail);
-
     showAppBottomSheet<void>(
       parentContext,
       isScrollControlled: true,
-      builder: (editContext) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Edit Profile', style: AppTextStyles.h2),
-          const SizedBox(height: 14),
-          TextField(
-            controller: nameCtrl,
-            decoration: const InputDecoration(labelText: 'Full Name'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: phoneCtrl,
-            decoration: const InputDecoration(labelText: 'Mobile Number'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: emailCtrl,
-            decoration: const InputDecoration(labelText: 'Email Address'),
-          ),
-          const SizedBox(height: 16),
-          CustomAppButton(
-            label: 'Save Changes',
-            onPressed: () {
-              cart.updateProfile(
-                name: nameCtrl.text,
-                phone: phoneCtrl.text,
-                email: emailCtrl.text,
-              );
-              Navigator.pop(editContext);
-            },
-          ),
-        ],
+      builder: (editContext) => _EditProfileSheetBody(
+        cart: cart,
+        onSaved: () => Navigator.pop(editContext),
       ),
-    ).whenComplete(() {
-      nameCtrl.dispose();
-      phoneCtrl.dispose();
-      emailCtrl.dispose();
-    });
+    );
   }
 
   void _showSupportDialog() {
@@ -340,6 +302,82 @@ class _ProfileSheetContent extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _EditProfileSheetBody extends StatefulWidget {
+  const _EditProfileSheetBody({
+    required this.cart,
+    required this.onSaved,
+  });
+
+  final CartProvider cart;
+  final VoidCallback onSaved;
+
+  @override
+  State<_EditProfileSheetBody> createState() => _EditProfileSheetBodyState();
+}
+
+class _EditProfileSheetBodyState extends State<_EditProfileSheetBody> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _phoneCtrl;
+  late final TextEditingController _emailCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.cart.customerName);
+    _phoneCtrl = TextEditingController(text: widget.cart.customerPhone);
+    _emailCtrl = TextEditingController(text: widget.cart.customerEmail);
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  void _handleSave() {
+    FocusScope.of(context).unfocus();
+    widget.cart.updateProfile(
+      name: _nameCtrl.text,
+      phone: _phoneCtrl.text,
+      email: _emailCtrl.text,
+    );
+    widget.onSaved();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Edit Profile', style: AppTextStyles.h2),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _nameCtrl,
+          decoration: const InputDecoration(labelText: 'Full Name'),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _phoneCtrl,
+          decoration: const InputDecoration(labelText: 'Mobile Number'),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _emailCtrl,
+          decoration: const InputDecoration(labelText: 'Email Address'),
+        ),
+        const SizedBox(height: 16),
+        CustomAppButton(
+          label: 'Save Changes',
+          onPressed: _handleSave,
+        ),
+      ],
     );
   }
 }

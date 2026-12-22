@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { AdminShell, type PanelRole } from "@/components/AdminShell";
+import { PaginationBar } from "@/components/PaginationBar";
 import {
   CloseIcon,
   CustomersIcon,
@@ -65,11 +66,12 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // List filters & sorting
+  // List filters & pagination
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<
     "all" | CustomerCategory
   >("all");
+  const [page, setPage] = useState(1);
 
   // Selected customer for Details view
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(
@@ -81,6 +83,8 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
     useState<CustomerSummary | null>(null);
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editAddresses, setEditAddresses] = useState<string[]>([""]);
   const [editStatus, setEditStatus] =
     useState<CustomerAccountStatus>("active");
   const [savingEdit, setSavingEdit] = useState(false);
@@ -137,10 +141,23 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
       return (
         customer.id.toLowerCase().includes(q) ||
         customer.name.toLowerCase().includes(q) ||
-        customer.phone.toLowerCase().includes(q)
+        customer.phone.toLowerCase().includes(q) ||
+        customer.deliveryAddress.toLowerCase().includes(q) ||
+        customer.addresses.some((addr) => addr.toLowerCase().includes(q))
       );
     });
   }, [customers, search, categoryFilter]);
+
+  const CUSTOMERS_PAGE_SIZE = 20;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredCustomers.length / CUSTOMERS_PAGE_SIZE),
+  );
+  const safePage = Math.min(page, totalPages);
+  const paginatedCustomers = useMemo(() => {
+    const start = (safePage - 1) * CUSTOMERS_PAGE_SIZE;
+    return filteredCustomers.slice(start, start + CUSTOMERS_PAGE_SIZE);
+  }, [filteredCustomers, safePage]);
 
   const activeCount = customers.filter(
     (c) => c.accountStatus === "active",
@@ -156,6 +173,12 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
     setEditingCustomer(customer);
     setEditName(customer.name);
     setEditPhone(customer.phone);
+    setEditEmail(customer.email);
+    setEditAddresses(
+      customer.addresses.length > 0
+        ? customer.addresses
+        : [customer.deliveryAddress || ""],
+    );
     setEditStatus(customer.accountStatus);
     setError(null);
   }
@@ -169,6 +192,9 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
     setNotice(null);
 
     try {
+      const cleanedAddresses = editAddresses
+        .map((addr) => addr.trim())
+        .filter((addr) => addr.length > 0);
       const res = await fetch("/api/admin/customers", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -177,6 +203,8 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
           id: editingCustomer.id,
           name: editName.trim(),
           phone: editPhone.trim(),
+          email: editEmail.trim(),
+          addresses: cleanedAddresses,
           accountStatus: editStatus,
         }),
       });
@@ -342,6 +370,25 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
                       <option value="active">Active</option>
                       <option value="blocked">Blocked</option>
                     </select>
+                  </div>
+
+                  <div className="form-field form-field-full">
+                    <label className="form-label" htmlFor="cust-address">
+                      Delivery Address
+                    </label>
+                    <textarea
+                      id="cust-address"
+                      className="textarea"
+                      rows={2}
+                      placeholder="Enter customer delivery address..."
+                      value={editAddresses[0] ?? ""}
+                      onChange={(e) =>
+                        setEditAddresses((prev) => [
+                          e.target.value,
+                          ...prev.slice(1),
+                        ])
+                      }
+                    />
                   </div>
                 </div>
 
@@ -651,6 +698,36 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
               <p className="cust-info-label">Customer Category</p>
               <span className={catMeta.badgeClass}>{catMeta.label}</span>
             </div>
+            <div style={{ gridColumn: "1 / -1" }}>
+              <p className="cust-info-label">Delivery Address</p>
+              {selectedCustomer.addresses.length > 0 ? (
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                    marginTop: 4,
+                  }}
+                >
+                  {selectedCustomer.addresses.map((addr, idx) => (
+                    <div key={`${addr}-${idx}`} className="cust-address-item">
+                      <span className="cust-info-value" style={{ fontWeight: 500 }}>
+                        {addr}
+                      </span>
+                      {idx === 0 && (
+                        <span className="badge-red" style={{ flexShrink: 0 }}>
+                          Primary
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="cust-info-value" style={{ color: "var(--text-muted)" }}>
+                  {selectedCustomer.deliveryAddress?.trim() || "Not provided"}
+                </p>
+              )}
+            </div>
           </div>
         </section>
 
@@ -886,18 +963,22 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
         <div className="cust-filters-bar">
           <input
             className="input"
-            placeholder="Search by customer name or phone number..."
+            placeholder="Search by customer name, phone, or address..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
           />
 
           <select
             className="select"
             aria-label="Filter by customer category"
             value={categoryFilter}
-            onChange={(e) =>
-              setCategoryFilter(e.target.value as "all" | CustomerCategory)
-            }
+            onChange={(e) => {
+              setCategoryFilter(e.target.value as "all" | CustomerCategory);
+              setPage(1);
+            }}
           >
             <option value="all">All Categories</option>
             <option value="new">New Customer</option>
@@ -921,7 +1002,7 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
               </tr>
             </thead>
             <tbody>
-              {filteredCustomers.map((customer) => {
+              {paginatedCustomers.map((customer) => {
                 const cat = CATEGORY_META[customer.category];
                 const isBlocked = customer.accountStatus === "blocked";
 
@@ -1005,6 +1086,15 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
             </tbody>
           </table>
         </div>
+
+        <PaginationBar
+          currentPage={safePage}
+          totalPages={totalPages}
+          totalItems={filteredCustomers.length}
+          pageSize={CUSTOMERS_PAGE_SIZE}
+          itemLabel="customers"
+          onPageChange={setPage}
+        />
       </section>
 
       {renderModals()}
