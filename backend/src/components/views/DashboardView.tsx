@@ -349,6 +349,7 @@ export function DashboardView({ role = "super-admin" }: { role?: PanelRole }) {
             </tbody>
           </table>
         </div>
+
       </section>
     </AdminShell>
   );
