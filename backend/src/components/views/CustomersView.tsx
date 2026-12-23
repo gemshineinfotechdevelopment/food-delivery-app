@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { AdminShell, type PanelRole } from "@/components/AdminShell";
+import { PaginationBar } from "@/components/PaginationBar";
 import {
   CloseIcon,
   CustomersIcon,
@@ -65,11 +66,12 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // List filters & sorting
+  // List filters & pagination
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<
     "all" | CustomerCategory
   >("all");
+  const [page, setPage] = useState(1);
 
   // Selected customer for Details view
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(
@@ -141,6 +143,17 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
       );
     });
   }, [customers, search, categoryFilter]);
+
+  const CUSTOMERS_PAGE_SIZE = 20;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredCustomers.length / CUSTOMERS_PAGE_SIZE),
+  );
+  const safePage = Math.min(page, totalPages);
+  const paginatedCustomers = useMemo(() => {
+    const start = (safePage - 1) * CUSTOMERS_PAGE_SIZE;
+    return filteredCustomers.slice(start, start + CUSTOMERS_PAGE_SIZE);
+  }, [filteredCustomers, safePage]);
 
   const activeCount = customers.filter(
     (c) => c.accountStatus === "active",
@@ -888,16 +901,20 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
             className="input"
             placeholder="Search by customer name or phone number..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
           />
 
           <select
             className="select"
             aria-label="Filter by customer category"
             value={categoryFilter}
-            onChange={(e) =>
-              setCategoryFilter(e.target.value as "all" | CustomerCategory)
-            }
+            onChange={(e) => {
+              setCategoryFilter(e.target.value as "all" | CustomerCategory);
+              setPage(1);
+            }}
           >
             <option value="all">All Categories</option>
             <option value="new">New Customer</option>
@@ -921,7 +938,7 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
               </tr>
             </thead>
             <tbody>
-              {filteredCustomers.map((customer) => {
+              {paginatedCustomers.map((customer) => {
                 const cat = CATEGORY_META[customer.category];
                 const isBlocked = customer.accountStatus === "blocked";
 
@@ -1005,6 +1022,15 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
             </tbody>
           </table>
         </div>
+
+        <PaginationBar
+          currentPage={safePage}
+          totalPages={totalPages}
+          totalItems={filteredCustomers.length}
+          pageSize={CUSTOMERS_PAGE_SIZE}
+          itemLabel="customers"
+          onPageChange={setPage}
+        />
       </section>
 
       {renderModals()}

@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { listOrders } from "./admin-store";
@@ -33,7 +34,9 @@ interface LocalCustomerStore {
   rules: CustomerCategoryRules;
 }
 
-const DATA_DIR = path.join(process.cwd(), ".data");
+const DATA_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "spicecraft-data")
+  : path.join(process.cwd(), ".data");
 const CUSTOMERS_FILE = path.join(DATA_DIR, "customers-store.json");
 
 let memoryStore: LocalCustomerStore = {

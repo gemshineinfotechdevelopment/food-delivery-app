@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import type { SupabaseClient, User } from "@supabase/supabase-js";
@@ -22,7 +23,9 @@ export interface PanelUserRecord {
   updatedAt: string;
 }
 
-const DATA_DIR = path.join(process.cwd(), ".data");
+const DATA_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "spicecraft-data")
+  : path.join(process.cwd(), ".data");
 const ADMIN_USERS_FILE = path.join(DATA_DIR, "admin-users.json");
 
 const PBKDF2_ITERATIONS = 100_000;

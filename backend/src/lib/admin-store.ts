@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import type {
@@ -594,7 +595,9 @@ const INITIAL_DATABASE: AdminDatabase = {
   },
 };
 
-const DATA_DIR = path.join(process.cwd(), ".data");
+const DATA_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "spicecraft-data")
+  : path.join(process.cwd(), ".data");
 const DATA_FILE = path.join(DATA_DIR, "admin-db.json");
 
 let memoryFallback: AdminDatabase = structuredClone(INITIAL_DATABASE);

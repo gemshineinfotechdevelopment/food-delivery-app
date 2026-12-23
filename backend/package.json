@@ -21,7 +21,6 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
-    "test:e2e": "playwright test",
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19.3.0",
