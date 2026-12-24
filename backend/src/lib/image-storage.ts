@@ -1,17 +1,15 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { getSupabaseServerClient } from "./supabase";
 
 export const MAX_PRODUCT_IMAGE_BYTES = 1024 * 1024; // 1 MB (1024 KB)
 
-const LOCAL_UPLOAD_DIR = path.join(
-  process.cwd(),
-  ".data",
-  "uploads",
-  "products",
-);
+const LOCAL_UPLOAD_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "spicecraft-data", "uploads", "products")
+  : path.join(process.cwd(), ".data", "uploads", "products");
 const LOCAL_PUBLIC_PREFIX = "/api/uploads/products/";
 const SUPABASE_BUCKET = "product-images";
 

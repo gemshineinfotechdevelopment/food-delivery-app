@@ -83,8 +83,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
     useState<CustomerSummary | null>(null);
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
-  const [editEmail, setEditEmail] = useState("");
-  const [editAddresses, setEditAddresses] = useState<string[]>([""]);
   const [editStatus, setEditStatus] =
     useState<CustomerAccountStatus>("active");
   const [savingEdit, setSavingEdit] = useState(false);
@@ -141,9 +139,7 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
       return (
         customer.id.toLowerCase().includes(q) ||
         customer.name.toLowerCase().includes(q) ||
-        customer.phone.toLowerCase().includes(q) ||
-        customer.deliveryAddress.toLowerCase().includes(q) ||
-        customer.addresses.some((addr) => addr.toLowerCase().includes(q))
+        customer.phone.toLowerCase().includes(q)
       );
     });
   }, [customers, search, categoryFilter]);
@@ -173,12 +169,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
     setEditingCustomer(customer);
     setEditName(customer.name);
     setEditPhone(customer.phone);
-    setEditEmail(customer.email);
-    setEditAddresses(
-      customer.addresses.length > 0
-        ? customer.addresses
-        : [customer.deliveryAddress || ""],
-    );
     setEditStatus(customer.accountStatus);
     setError(null);
   }
@@ -192,9 +182,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
     setNotice(null);
 
     try {
-      const cleanedAddresses = editAddresses
-        .map((addr) => addr.trim())
-        .filter((addr) => addr.length > 0);
       const res = await fetch("/api/admin/customers", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -203,8 +190,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
           id: editingCustomer.id,
           name: editName.trim(),
           phone: editPhone.trim(),
-          email: editEmail.trim(),
-          addresses: cleanedAddresses,
           accountStatus: editStatus,
         }),
       });
@@ -370,25 +355,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
                       <option value="active">Active</option>
                       <option value="blocked">Blocked</option>
                     </select>
-                  </div>
-
-                  <div className="form-field form-field-full">
-                    <label className="form-label" htmlFor="cust-address">
-                      Delivery Address
-                    </label>
-                    <textarea
-                      id="cust-address"
-                      className="textarea"
-                      rows={2}
-                      placeholder="Enter customer delivery address..."
-                      value={editAddresses[0] ?? ""}
-                      onChange={(e) =>
-                        setEditAddresses((prev) => [
-                          e.target.value,
-                          ...prev.slice(1),
-                        ])
-                      }
-                    />
                   </div>
                 </div>
 
@@ -698,36 +664,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
               <p className="cust-info-label">Customer Category</p>
               <span className={catMeta.badgeClass}>{catMeta.label}</span>
             </div>
-            <div style={{ gridColumn: "1 / -1" }}>
-              <p className="cust-info-label">Delivery Address</p>
-              {selectedCustomer.addresses.length > 0 ? (
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 8,
-                    marginTop: 4,
-                  }}
-                >
-                  {selectedCustomer.addresses.map((addr, idx) => (
-                    <div key={`${addr}-${idx}`} className="cust-address-item">
-                      <span className="cust-info-value" style={{ fontWeight: 500 }}>
-                        {addr}
-                      </span>
-                      {idx === 0 && (
-                        <span className="badge-red" style={{ flexShrink: 0 }}>
-                          Primary
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="cust-info-value" style={{ color: "var(--text-muted)" }}>
-                  {selectedCustomer.deliveryAddress?.trim() || "Not provided"}
-                </p>
-              )}
-            </div>
           </div>
         </section>
 
@@ -963,7 +899,7 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
         <div className="cust-filters-bar">
           <input
             className="input"
-            placeholder="Search by customer name, phone, or address..."
+            placeholder="Search by customer name or phone number..."
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);

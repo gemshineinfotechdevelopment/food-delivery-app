@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import type { CustomerProfileRecord } from "./admin-types";
@@ -70,7 +71,9 @@ export type OtpTransportHook = (payload: {
   expiresAt: string;
 }) => Promise<void> | void;
 
-const DATA_DIR = path.join(process.cwd(), ".data");
+const DATA_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "spicecraft-data")
+  : path.join(process.cwd(), ".data");
 const OTP_STORE_FILE = path.join(DATA_DIR, "otp-security-store.json");
 
 let memoryOtpStore: Record<string, OtpSecurityRecord> = {};
