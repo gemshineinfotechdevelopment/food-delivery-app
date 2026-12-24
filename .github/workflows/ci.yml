@@ -38,7 +38,7 @@ jobs:
 
       - name: Verify Next.js production build
         env:
-          APP_ENV: development
+          APP_ENV: production
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
           SUPABASE_URL: https://example.supabase.co
@@ -68,3 +68,6 @@ jobs:
 
       - name: Run Flutter tests
         run: flutter test --no-pub
+
+      - name: Verify Flutter web production build
+        run: flutter build web --release --dart-define=API_BASE_URL=https://food-delivery-app-cbz2.vercel.app --dart-define=APP_ENV=production

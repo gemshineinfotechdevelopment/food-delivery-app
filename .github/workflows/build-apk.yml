@@ -32,7 +32,7 @@ jobs:
         run: flutter pub get
 
       - name: Build production APK
-        run: flutter build apk --release --dart-define=API_BASE_URL=https://food-delivery-app-cbz2.vercel.app
+        run: flutter build apk --release --dart-define=API_BASE_URL=https://food-delivery-app-cbz2.vercel.app --dart-define=APP_ENV=production
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
