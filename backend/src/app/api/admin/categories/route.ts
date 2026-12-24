@@ -7,6 +7,7 @@ import {
   listCategories,
   updateCategory,
 } from "@/lib/admin-store";
+import { deleteStoredProductImage, isDataUrl } from "@/lib/image-storage";
 import {
   createCategorySchema,
   parseRequestBody,
@@ -30,6 +31,12 @@ export async function POST(request: NextRequest) {
     if (!parsed.ok) return parsed.response;
 
     const { name, subtitle = "", imageUrl = "", isActive } = parsed.data;
+    if (isDataUrl(imageUrl)) {
+      return NextResponse.json(
+        { error: "Base64 image data is not allowed. Please upload an image file." },
+        { status: 400 },
+      );
+    }
     const mealTimeIds =
       parsed.data.mealTimeIds ?? parsed.data.meal_time_ids;
     const mealTimes = parsed.data.mealTimes;
@@ -86,6 +93,18 @@ export async function PATCH(request: NextRequest) {
     const mealTimeIds = body.mealTimeIds ?? body.meal_time_ids;
     const mealTimes = body.mealTimes;
 
+    if (body.imageUrl !== undefined && isDataUrl(body.imageUrl)) {
+      return NextResponse.json(
+        { error: "Base64 image data is not allowed. Please upload an image file." },
+        { status: 400 },
+      );
+    }
+
+    const existingCategory =
+      body.imageUrl !== undefined
+        ? (await listCategories()).find((c) => c.id === id)
+        : undefined;
+
     const updated = await updateCategory(id, {
       ...(body.name !== undefined ? { name: body.name } : {}),
       ...(body.subtitle !== undefined ? { subtitle: body.subtitle } : {}),
@@ -100,6 +119,13 @@ export async function PATCH(request: NextRequest) {
         { error: "Category not found." },
         { status: 404 },
       );
+    }
+    if (
+      existingCategory &&
+      body.imageUrl !== undefined &&
+      existingCategory.imageUrl !== updated.imageUrl
+    ) {
+      await deleteStoredProductImage(existingCategory.imageUrl);
     }
     return NextResponse.json({ category: updated });
   } catch {
@@ -120,9 +146,13 @@ export async function DELETE(request: NextRequest) {
       { status: 400 },
     );
   }
+  const existingCategory = (await listCategories()).find((c) => c.id === id);
   const removed = await deleteCategory(id);
   if (!removed) {
     return NextResponse.json({ error: "Category not found." }, { status: 404 });
+  }
+  if (existingCategory) {
+    await deleteStoredProductImage(existingCategory.imageUrl);
   }
   return NextResponse.json({ deleted: true });
 }

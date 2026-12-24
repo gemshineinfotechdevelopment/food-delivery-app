@@ -13,6 +13,7 @@ import {
   SearchIcon,
   TrashIcon,
 } from "@/components/Icons";
+import { ProductImageUpload } from "@/components/ProductImageUpload";
 import type { AdminCategory, AdminFoodItem } from "@/lib/admin-types";
 
 export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
@@ -44,6 +45,7 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [togglingCatId, setTogglingCatId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -95,6 +97,7 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
     setCatSubtitle("");
     setCatImageUrl("");
     setCatIsActive(true);
+    setImageUploading(false);
     setFormError(null);
   }
 
@@ -129,6 +132,11 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
 
     if (!catName.trim()) {
       setFormError("Please enter a category name.");
+      return;
+    }
+
+    if (imageUploading) {
+      setFormError("Please wait for the image upload to finish.");
       return;
     }
 
@@ -333,15 +341,15 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
             </div>
 
             <div className="form-field form-field-full">
-              <label className="form-label" htmlFor="cat-img">
-                Category Image URL
+              <label className="form-label" htmlFor="product-image-upload">
+                Category Image
               </label>
-              <input
-                id="cat-img"
-                className="input"
-                placeholder="https://..."
+              <ProductImageUpload
                 value={catImageUrl}
-                onChange={(e) => setCatImageUrl(e.target.value)}
+                onChange={setCatImageUrl}
+                onUploadingChange={setImageUploading}
+                disabled={saving}
+                folder="categories"
               />
             </div>
 
@@ -390,14 +398,20 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
               >
                 Cancel
               </button>
-              <button type="submit" className="btn-primary" disabled={saving}>
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={saving || imageUploading}
+              >
                 <PlusIcon />
                 <span>
-                  {saving
-                    ? "Saving..."
-                    : editingCategoryId
-                      ? "Save Category"
-                      : "Create Category"}
+                  {imageUploading
+                    ? "Uploading Image..."
+                    : saving
+                      ? "Saving..."
+                      : editingCategoryId
+                        ? "Save Category"
+                        : "Create Category"}
                 </span>
               </button>
             </div>

@@ -5,6 +5,7 @@ import {
   deleteStoredProductImage,
   ImageValidationError,
   saveProductImage,
+  type ImageUploadFolder,
 } from "@/lib/image-storage";
 
 export async function POST(request: NextRequest) {
@@ -14,6 +15,9 @@ export async function POST(request: NextRequest) {
     const formData = await request.formData();
     const fileEntry = formData.get("file");
     const previousTempUrl = formData.get("previousTempUrl");
+    const rawFolder = formData.get("folder");
+    const folder: ImageUploadFolder =
+      rawFolder === "categories" ? "categories" : "products";
 
     if (!(fileEntry instanceof File)) {
       return NextResponse.json(
@@ -22,7 +26,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const uploaded = await saveProductImage(fileEntry);
+    const uploaded = await saveProductImage(fileEntry, folder);
 
     if (
       typeof previousTempUrl === "string" &&

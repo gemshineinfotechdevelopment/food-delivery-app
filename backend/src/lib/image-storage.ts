@@ -7,6 +7,8 @@ import { getSupabaseServerClient } from "./supabase";
 
 export const MAX_PRODUCT_IMAGE_BYTES = 1024 * 1024; // 1 MB (1024 KB)
 
+export type ImageUploadFolder = "products" | "categories";
+
 const LOCAL_UPLOAD_DIR = process.env.VERCEL
   ? path.join(os.tmpdir(), "spicecraft-data", "uploads", "products")
   : path.join(process.cwd(), ".data", "uploads", "products");
@@ -150,6 +152,7 @@ async function ensureSupabaseBucket(): Promise<boolean> {
 
 export async function saveProductImage(
   file: File,
+  folder: ImageUploadFolder = "products",
 ): Promise<UploadedImageResult> {
   if (!(file instanceof File)) {
     throw new ImageValidationError("No image file was provided.");
@@ -178,12 +181,13 @@ export async function saveProductImage(
 
   const buffer = validateAndNormalizeImageBuffer(rawBuffer, ext);
 
-  const filename = `prod_${Date.now()}_${crypto.randomUUID().slice(0, 8)}${ext}`;
+  const prefix = folder === "categories" ? "cat" : "prod";
+  const filename = `${prefix}_${Date.now()}_${crypto.randomUUID().slice(0, 8)}${ext}`;
 
   // Use Supabase Storage when configured; otherwise persist in local storage.
   const supabase = getSupabaseServerClient();
   if (supabase && (await ensureSupabaseBucket())) {
-    const objectPath = `products/${filename}`;
+    const objectPath = `${folder}/${filename}`;
     const { error: uploadError } = await supabase.storage
       .from(SUPABASE_BUCKET)
       .upload(objectPath, buffer, {

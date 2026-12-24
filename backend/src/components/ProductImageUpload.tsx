@@ -15,12 +15,14 @@ import {
   isSupportedImageFile,
   MAX_IMAGE_UPLOAD_BYTES,
 } from "@/lib/image-compression";
+import type { ImageUploadFolder } from "@/lib/image-storage";
 
 export interface ProductImageUploadProps {
   value: string;
   onChange: (nextUrl: string) => void;
   onUploadingChange?: (uploading: boolean) => void;
   disabled?: boolean;
+  folder?: ImageUploadFolder;
 }
 
 type UploadStatus = "idle" | "compressing" | "uploading" | "success" | "error";
@@ -37,6 +39,7 @@ export function ProductImageUpload({
   onChange,
   onUploadingChange,
   disabled = false,
+  folder = "products",
 }: ProductImageUploadProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const xhrRef = useRef<XMLHttpRequest | null>(null);
@@ -167,6 +170,7 @@ export function ProductImageUpload({
 
       const formData = new FormData();
       formData.append("file", uploadTarget);
+      formData.append("folder", folder);
       if (value && sessionTempUrlsRef.current.has(value)) {
         formData.append("previousTempUrl", value);
       }
@@ -231,7 +235,7 @@ export function ProductImageUpload({
 
       xhr.send(formData);
     },
-    [onChange, revokeLocalPreview, setUploadingFlag, value],
+    [folder, onChange, revokeLocalPreview, setUploadingFlag, value],
   );
 
   function handleInputChange(e: ChangeEvent<HTMLInputElement>) {
