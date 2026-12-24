@@ -445,6 +445,7 @@ export async function listCustomersWithRules(): Promise<{
 
   const nowMs = Date.now();
   const customers: CustomerSummary[] = [];
+  const latestActivityById = new Map<string, number>();
 
   for (const phoneKey of allKeys) {
     const rawOrders = ordersByPhoneKey.get(phoneKey) ?? [];
@@ -510,6 +511,21 @@ export async function listCustomersWithRules(): Promise<{
       date: ord.orderDate || ord.createdAt || "—",
     }));
 
+    const savedUpdatedMs = saved?.updatedAt
+      ? Date.parse(saved.updatedAt)
+      : Number.NaN;
+    const savedCreatedMs = saved?.createdAt
+      ? Date.parse(saved.createdAt)
+      : Number.NaN;
+    latestActivityById.set(
+      id,
+      Math.max(
+        lastOrderMs ?? 0,
+        Number.isFinite(savedUpdatedMs) ? savedUpdatedMs : 0,
+        Number.isFinite(savedCreatedMs) ? savedCreatedMs : 0,
+      ),
+    );
+
     customers.push({
       id,
       name,
@@ -531,8 +547,8 @@ export async function listCustomersWithRules(): Promise<{
   }
 
   customers.sort((a, b) => {
-    const aMs = a.lastOrderTimestamp ? Date.parse(a.lastOrderTimestamp) : 0;
-    const bMs = b.lastOrderTimestamp ? Date.parse(b.lastOrderTimestamp) : 0;
+    const aMs = latestActivityById.get(a.id) ?? 0;
+    const bMs = latestActivityById.get(b.id) ?? 0;
     return bMs - aMs;
   });
 

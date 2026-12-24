@@ -9,36 +9,13 @@ import {
   CustomersIcon,
   EditIcon,
   OrdersIcon,
-  PlusIcon,
   SettingsIcon,
 } from "@/components/Icons";
 import type {
   CustomerAccountStatus,
-  CustomerCategory,
-  CustomerCategoryRules,
   CustomerSummary,
   OrderStatus,
 } from "@/lib/admin-types";
-
-const CATEGORY_META: Record<
-  CustomerCategory,
-  { label: string; badgeClass: string }
-> = {
-  new: { label: "New Customer", badgeClass: "cust-badge cust-badge-new" },
-  regular: {
-    label: "Regular Customer",
-    badgeClass: "cust-badge cust-badge-regular",
-  },
-  vip: { label: "VIP Customer", badgeClass: "cust-badge cust-badge-vip" },
-  inactive: {
-    label: "Inactive Customer",
-    badgeClass: "cust-badge cust-badge-inactive",
-  },
-  blocked: {
-    label: "Blocked Customer",
-    badgeClass: "cust-badge cust-badge-blocked",
-  },
-};
 
 const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   placed: "Order Placed",
@@ -48,29 +25,18 @@ const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   delivered: "Delivered",
 };
 
-const DEFAULT_RULES: CustomerCategoryRules = {
-  regularMinOrders: 2,
-  vipMinOrders: 5,
-  vipMinSpent: 2000,
-  inactiveDays: 30,
-};
-
 function formatCurrency(amount: number): string {
   return `₹${Math.round(amount).toLocaleString("en-IN")}`;
 }
 
 export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
   const [customers, setCustomers] = useState<CustomerSummary[]>([]);
-  const [rules, setRules] = useState<CustomerCategoryRules>(DEFAULT_RULES);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // List filters & pagination
+  // List filter & pagination
   const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<
-    "all" | CustomerCategory
-  >("all");
   const [page, setPage] = useState(1);
 
   // Selected customer for Details view
@@ -87,12 +53,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
     useState<CustomerAccountStatus>("active");
   const [savingEdit, setSavingEdit] = useState(false);
 
-  // Category Rules modal state
-  const [rulesModalOpen, setRulesModalOpen] = useState(false);
-  const [draftRules, setDraftRules] =
-    useState<CustomerCategoryRules>(DEFAULT_RULES);
-  const [savingRules, setSavingRules] = useState(false);
-
   // Row block toggle busy ID
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
@@ -101,7 +61,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
       const res = await fetch("/api/admin/customers");
       const json = (await res.json()) as {
         customers?: CustomerSummary[];
-        rules?: CustomerCategoryRules;
         error?: string;
       };
       if (!res.ok) {
@@ -109,10 +68,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
         return;
       }
       setCustomers(json.customers ?? []);
-      if (json.rules) {
-        setRules(json.rules);
-        setDraftRules(json.rules);
-      }
     } catch {
       setError("Network error while loading customers.");
     } finally {
@@ -132,9 +87,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
   const filteredCustomers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return customers.filter((customer) => {
-      if (categoryFilter !== "all" && customer.category !== categoryFilter) {
-        return false;
-      }
       if (!q) return true;
       return (
         customer.id.toLowerCase().includes(q) ||
@@ -142,7 +94,7 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
         customer.phone.toLowerCase().includes(q)
       );
     });
-  }, [customers, search, categoryFilter]);
+  }, [customers, search]);
 
   const CUSTOMERS_PAGE_SIZE = 20;
   const totalPages = Math.max(
@@ -157,9 +109,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
 
   const activeCount = customers.filter(
     (c) => c.accountStatus === "active",
-  ).length;
-  const vipRegularCount = customers.filter(
-    (c) => c.category === "vip" || c.category === "regular",
   ).length;
   const blockedCount = customers.filter(
     (c) => c.accountStatus === "blocked",
@@ -195,14 +144,12 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
       });
       const json = (await res.json()) as {
         customers?: CustomerSummary[];
-        rules?: CustomerCategoryRules;
         error?: string;
       };
       if (!res.ok) {
         setError(json.error ?? "Unable to save customer changes.");
       } else {
         if (json.customers) setCustomers(json.customers);
-        if (json.rules) setRules(json.rules);
         setNotice(`Updated details for ${editName.trim()}.`);
         setEditingCustomer(null);
       }
@@ -232,14 +179,12 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
       });
       const json = (await res.json()) as {
         customers?: CustomerSummary[];
-        rules?: CustomerCategoryRules;
         error?: string;
       };
       if (!res.ok) {
         setError(json.error ?? "Unable to update account status.");
       } else {
         if (json.customers) setCustomers(json.customers);
-        if (json.rules) setRules(json.rules);
         setNotice(
           `${customer.name} is now ${nextStatus === "blocked" ? "Blocked" : "Active"}.`,
         );
@@ -248,44 +193,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
       setError("Network error while updating account status.");
     } finally {
       setTogglingId(null);
-    }
-  }
-
-  async function handleSaveRules(e: FormEvent) {
-    e.preventDefault();
-    setSavingRules(true);
-    setError(null);
-    setNotice(null);
-
-    try {
-      const res = await fetch("/api/admin/customers", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "update_rules",
-          ...draftRules,
-        }),
-      });
-      const json = (await res.json()) as {
-        customers?: CustomerSummary[];
-        rules?: CustomerCategoryRules;
-        error?: string;
-      };
-      if (!res.ok) {
-        setError(json.error ?? "Failed to update category rules.");
-      } else {
-        if (json.customers) setCustomers(json.customers);
-        if (json.rules) {
-          setRules(json.rules);
-          setDraftRules(json.rules);
-        }
-        setRulesModalOpen(false);
-        setNotice("Customer categorization rules updated.");
-      }
-    } catch {
-      setError("Network error while updating category rules.");
-    } finally {
-      setSavingRules(false);
     }
   }
 
@@ -387,162 +294,12 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
           </div>
         )}
 
-        {rulesModalOpen && (
-          <div className="modal-backdrop" role="dialog" aria-modal="true">
-            <div className="modal-card" style={{ maxWidth: 520 }}>
-              <div className="modal-header">
-                <div>
-                  <h3 className="card-title">Customer Category Rules</h3>
-                  <p className="card-subtitle">
-                    Configure automatic customer segmentation thresholds
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="modal-close-btn"
-                  aria-label="Close rules modal"
-                  onClick={() => setRulesModalOpen(false)}
-                >
-                  <CloseIcon />
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveRules} className="modal-body">
-                <div className="form-grid">
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="rule-regular-orders">
-                      Regular Customer (Min Orders)
-                    </label>
-                    <input
-                      id="rule-regular-orders"
-                      type="number"
-                      min={1}
-                      className="input"
-                      value={draftRules.regularMinOrders}
-                      onChange={(e) =>
-                        setDraftRules((r) => ({
-                          ...r,
-                          regularMinOrders: Number(e.target.value) || 1,
-                        }))
-                      }
-                      required
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="rule-vip-orders">
-                      VIP Customer (Min Orders)
-                    </label>
-                    <input
-                      id="rule-vip-orders"
-                      type="number"
-                      min={1}
-                      className="input"
-                      value={draftRules.vipMinOrders}
-                      onChange={(e) =>
-                        setDraftRules((r) => ({
-                          ...r,
-                          vipMinOrders: Number(e.target.value) || 1,
-                        }))
-                      }
-                      required
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="rule-vip-spent">
-                      VIP Customer (Min Total Spent ₹)
-                    </label>
-                    <input
-                      id="rule-vip-spent"
-                      type="number"
-                      min={0}
-                      className="input"
-                      value={draftRules.vipMinSpent}
-                      onChange={(e) =>
-                        setDraftRules((r) => ({
-                          ...r,
-                          vipMinSpent: Number(e.target.value) || 0,
-                        }))
-                      }
-                      required
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="form-label" htmlFor="rule-inactive-days">
-                      Inactive Customer (Days Without Order)
-                    </label>
-                    <input
-                      id="rule-inactive-days"
-                      type="number"
-                      min={1}
-                      className="input"
-                      value={draftRules.inactiveDays}
-                      onChange={(e) =>
-                        setDraftRules((r) => ({
-                          ...r,
-                          inactiveDays: Number(e.target.value) || 1,
-                        }))
-                      }
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    marginTop: 14,
-                    padding: "10px 12px",
-                    borderRadius: 10,
-                    background: "#f9fafb",
-                    border: "1px solid #e5e7eb",
-                    fontSize: 12.5,
-                    color: "var(--text-muted)",
-                    lineHeight: 1.5,
-                  }}
-                >
-                  <strong>Priority:</strong> Blocked accounts &rarr; Inactive (no order in{" "}
-                  {draftRules.inactiveDays}+ days) &rarr; VIP ({draftRules.vipMinOrders}+ orders or{" "}
-                  {formatCurrency(draftRules.vipMinSpent)}+ spent) &rarr; Regular (
-                  {draftRules.regularMinOrders}+ orders) &rarr; New Customer.
-                </div>
-
-                <div
-                  className="modal-actions"
-                  style={{
-                    display: "flex",
-                    justifyContent: "flex-end",
-                    gap: 10,
-                    marginTop: 18,
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    onClick={() => setRulesModalOpen(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn-primary"
-                    disabled={savingRules}
-                  >
-                    {savingRules ? "Saving..." : "Save Rules"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
       </>
     );
   }
 
   // Dedicated Customer Details View
   if (selectedCustomer) {
-    const catMeta = CATEGORY_META[selectedCustomer.category];
     const isBlocked = selectedCustomer.accountStatus === "blocked";
 
     return (
@@ -623,10 +380,14 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
 
           <div className="kpi-card">
             <div>
-              <p className="kpi-label">Category</p>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
-                <span className={catMeta.badgeClass}>{catMeta.label}</span>
-              </div>
+              <p className="kpi-label">Total Orders</p>
+              <p className="kpi-value">{selectedCustomer.orders.length}</p>
+              <p className="kpi-meta">
+                {formatCurrency(selectedCustomer.totalSpent)} total spent
+              </p>
+            </div>
+            <div className="kpi-icon">
+              <OrdersIcon />
             </div>
           </div>
         </div>
@@ -661,8 +422,14 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
               <p className="cust-info-value">{selectedCustomer.phone}</p>
             </div>
             <div>
-              <p className="cust-info-label">Customer Category</p>
-              <span className={catMeta.badgeClass}>{catMeta.label}</span>
+              <p className="cust-info-label">Account Status</p>
+              <span
+                className={
+                  isBlocked ? "cust-badge cust-badge-blocked" : "badge-white"
+                }
+              >
+                {isBlocked ? "Blocked" : "Active"}
+              </span>
             </div>
           </div>
         </section>
@@ -795,20 +562,8 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
     <AdminShell
       role={role}
       title="Customers"
-      subtitle="Manage restaurant customers, automatic segments, and order activity"
-      action={
-        <button
-          type="button"
-          className="btn-outline"
-          onClick={() => {
-            setDraftRules(rules);
-            setRulesModalOpen(true);
-          }}
-        >
-          <SettingsIcon />
-          <span>Category Rules</span>
-        </button>
-      }
+      subtitle="Manage restaurant customers, account status, and order activity"
+      action={<></>}
     >
       {notice && (
         <div className="alert-banner">
@@ -836,12 +591,12 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
         </div>
       )}
 
-      <div className="kpi-grid">
+      <div className="kpi-grid kpi-grid-3">
         <div className="kpi-card">
           <div>
             <p className="kpi-label">Total Customers</p>
             <p className="kpi-value">{loading ? "—" : customers.length}</p>
-            <p className="kpi-meta">Deduplicated from orders</p>
+            <p className="kpi-meta">Registered &amp; order records</p>
           </div>
           <div className="kpi-icon">
             <CustomersIcon />
@@ -856,19 +611,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
           </div>
           <div className="kpi-icon">
             <OrdersIcon />
-          </div>
-        </div>
-
-        <div className="kpi-card">
-          <div>
-            <p className="kpi-label">Regular & VIP</p>
-            <p className="kpi-value">{loading ? "—" : vipRegularCount}</p>
-            <p className="kpi-meta">
-              {rules.regularMinOrders}+ orders or {formatCurrency(rules.vipMinSpent)}+ spent
-            </p>
-          </div>
-          <div className="kpi-icon">
-            <PlusIcon />
           </div>
         </div>
 
@@ -896,7 +638,7 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
           </div>
         </div>
 
-        <div className="cust-filters-bar">
+        <div className="cust-filters-bar" style={{ gridTemplateColumns: "1fr" }}>
           <input
             className="input"
             placeholder="Search by customer name or phone number..."
@@ -906,23 +648,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
               setPage(1);
             }}
           />
-
-          <select
-            className="select"
-            aria-label="Filter by customer category"
-            value={categoryFilter}
-            onChange={(e) => {
-              setCategoryFilter(e.target.value as "all" | CustomerCategory);
-              setPage(1);
-            }}
-          >
-            <option value="all">All Categories</option>
-            <option value="new">New Customer</option>
-            <option value="regular">Regular Customer</option>
-            <option value="vip">VIP Customer</option>
-            <option value="inactive">Inactive Customer</option>
-            <option value="blocked">Blocked Customer</option>
-          </select>
         </div>
 
         <div className="table-wrap">
@@ -933,13 +658,11 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
                 <th>Customer Name</th>
                 <th>Phone Number</th>
                 <th>Last Order Date</th>
-                <th>Category</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               {paginatedCustomers.map((customer) => {
-                const cat = CATEGORY_META[customer.category];
                 const isBlocked = customer.accountStatus === "blocked";
 
                 return (
@@ -957,9 +680,6 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
                     <td style={{ whiteSpace: "nowrap" }}>{customer.phone}</td>
                     <td style={{ whiteSpace: "nowrap" }}>
                       {customer.lastOrderDate}
-                    </td>
-                    <td>
-                      <span className={cat.badgeClass}>{cat.label}</span>
                     </td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <div className="cust-actions-cell">
@@ -1002,17 +722,17 @@ export function CustomersView({ role = "super-admin" }: { role?: PanelRole }) {
               {!loading && filteredCustomers.length === 0 && (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={5}
                     style={{ textAlign: "center", color: "var(--text-muted)" }}
                   >
-                    No customers match your search or filter.
+                    No customers match your search.
                   </td>
                 </tr>
               )}
               {loading && (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={5}
                     style={{ textAlign: "center", color: "var(--text-muted)" }}
                   >
                     Loading customer records...
