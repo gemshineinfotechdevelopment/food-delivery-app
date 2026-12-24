@@ -99,10 +99,14 @@ class ApiService {
   const ApiService._();
 
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static const String _prodBaseUrl = 'https://food-delivery-app-cbz2.vercel.app';
 
   static String get baseUrl {
     if (_envBaseUrl.trim().isNotEmpty) {
       return _envBaseUrl.trim().replaceAll(RegExp(r'/$'), '');
+    }
+    if (kReleaseMode) {
+      return _prodBaseUrl;
     }
     if (kIsWeb) {
       return 'http://localhost:3000';
@@ -128,8 +132,8 @@ class ApiService {
   static final Dio _defaultDio = Dio(
     BaseOptions(
       baseUrl: baseUrl,
-      connectTimeout: const Duration(seconds: 6),
-      receiveTimeout: const Duration(seconds: 6),
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 20),
       headers: const {'Accept': 'application/json'},
     ),
   );
