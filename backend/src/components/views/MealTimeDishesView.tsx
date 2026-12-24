@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 
 import { AdminShell, type PanelRole } from "@/components/AdminShell";
 import { ArrowLeftIcon, MealTimeIcon, PlusIcon } from "@/components/Icons";
+import { ProductThumb } from "@/components/ProductThumb";
 import type {
   AdminFoodItem,
   AdminMealTime,
@@ -289,8 +290,7 @@ function MealTimeDishesContent({ role }: { role: PanelRole }) {
                           gap: 12,
                         }}
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
+                        <ProductThumb
                           src={food.imageUrl}
                           alt={food.name}
                           className="thumb-img"

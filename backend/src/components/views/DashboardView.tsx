@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { AdminShell, type PanelRole } from "@/components/AdminShell";
 import { PaginationBar } from "@/components/PaginationBar";
+import { ProductThumb } from "@/components/ProductThumb";
 import {
   CategoriesIcon,
   DashboardIcon,
@@ -296,8 +297,7 @@ export function DashboardView({ role = "super-admin" }: { role?: PanelRole }) {
                     <div
                       style={{ display: "flex", alignItems: "center", gap: 12 }}
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <ProductThumb
                         src={food.imageUrl}
                         alt={food.name}
                         className="thumb-img"

@@ -11,6 +11,7 @@ import {
   TrashIcon,
 } from "@/components/Icons";
 import { ProductImageUpload } from "@/components/ProductImageUpload";
+import { ProductThumb } from "@/components/ProductThumb";
 import type {
   AdminCategory,
   AdminFoodItem,
@@ -843,8 +844,7 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
               {visibleProducts.map((product) => (
                 <article key={product.id} className="product-row">
                   <div className="product-row-left">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <ProductThumb
                       src={product.imageUrl}
                       alt={product.name}
                       className="product-row-img"
