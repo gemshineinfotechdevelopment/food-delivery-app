@@ -5,28 +5,11 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { AdminShell, type PanelRole } from "@/components/AdminShell";
 import { ArrowLeftIcon, MealTimeIcon, PlusIcon } from "@/components/Icons";
-import type { AdminMealTime, MealManualOverride } from "@/lib/admin-types";
+import type { AdminMealTime } from "@/lib/admin-types";
 
 interface MealTimeWithMeta extends AdminMealTime {
   productCount?: number;
   isOpenNow?: boolean;
-  statusMessage?: string;
-}
-
-const MODE_LABELS: Record<MealManualOverride, string> = {
-  auto: "Auto Schedule",
-  enabled: "Manual Enable",
-  disabled: "Manual Disable",
-};
-
-function resolveMealMode(mealTime: MealTimeWithMeta): MealManualOverride {
-  if (!mealTime.isActive || mealTime.manualOverride === "disabled") {
-    return "disabled";
-  }
-  if (mealTime.manualOverride === "enabled") {
-    return "enabled";
-  }
-  return "auto";
 }
 
 function formatTime12h(value: string): string {
@@ -56,11 +39,9 @@ export function MealManagementView({
   const [name, setName] = useState("");
   const [startTime, setStartTime] = useState("08:00");
   const [endTime, setEndTime] = useState("11:30");
-  const [manualOverride, setManualOverride] =
-    useState<MealManualOverride>("auto");
+  const [isActive, setIsActive] = useState(true);
 
   const [saving, setSaving] = useState(false);
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -80,7 +61,7 @@ export function MealManagementView({
     setName("");
     setStartTime("08:00");
     setEndTime("11:30");
-    setManualOverride("auto");
+    setIsActive(true);
     setFormError(null);
   }
 
@@ -96,7 +77,7 @@ export function MealManagementView({
     setName(mealTime.name);
     setStartTime(mealTime.startTime || "08:00");
     setEndTime(mealTime.endTime || "11:30");
-    setManualOverride(resolveMealMode(mealTime));
+    setIsActive(mealTime.isActive);
     setNotice(null);
     setShowForm(true);
   }
@@ -136,8 +117,7 @@ export function MealManagementView({
           name: trimmed,
           startTime,
           endTime,
-          isActive: manualOverride !== "disabled",
-          manualOverride,
+          isActive,
         }),
       });
       const json = (await res.json()) as { error?: string };
@@ -159,58 +139,13 @@ export function MealManagementView({
     }
   }
 
-  async function handleSetMode(
-    mealTime: MealTimeWithMeta,
-    nextMode: MealManualOverride,
-  ) {
-    const currentMode = resolveMealMode(mealTime);
-    if (currentMode === nextMode || updatingId === mealTime.id) return;
-
-    setUpdatingId(mealTime.id);
-    setNotice(null);
-    try {
-      const nextActive = nextMode !== "disabled";
-      const res = await fetch("/api/admin/meal-times", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: mealTime.id,
-          isActive: nextActive,
-          manualOverride: nextMode,
-        }),
-      });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setNotice(json.error ?? `Failed to update "${mealTime.name}".`);
-        return;
-      }
-
-      if (nextMode === "enabled") {
-        setNotice(
-          `"${mealTime.name}" manually enabled — open for orders regardless of time.`,
-        );
-      } else if (nextMode === "disabled") {
-        setNotice(
-          `"${mealTime.name}" manually disabled — closed for customer orders.`,
-        );
-      } else {
-        setNotice(
-          `"${mealTime.name}" set to automatic schedule (${formatTime12h(mealTime.startTime)} – ${formatTime12h(mealTime.endTime)}).`,
-        );
-      }
-      await loadMealTimes();
-    } catch {
-      setNotice(`Network error while updating "${mealTime.name}".`);
-    } finally {
-      setUpdatingId(null);
-    }
-  }
-
   async function handleToggleActive(mealTime: MealTimeWithMeta) {
-    const currentMode = resolveMealMode(mealTime);
-    const nextMode: MealManualOverride =
-      currentMode === "disabled" ? "auto" : "disabled";
-    await handleSetMode(mealTime, nextMode);
+    await fetch("/api/admin/meal-times", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: mealTime.id, isActive: !mealTime.isActive }),
+    });
+    await loadMealTimes();
   }
 
   async function handleDelete(mealTime: MealTimeWithMeta) {
@@ -344,39 +279,28 @@ export function MealManagementView({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                flexWrap: "wrap",
-                gap: 12,
-                padding: "12px 14px",
+                padding: "10px 12px",
                 borderRadius: 10,
                 border: "1px solid var(--border-light)",
                 background: "var(--bg-subtle)",
               }}
             >
               <div>
-                <div className="form-toggle-title">Availability Mode</div>
+                <div className="form-toggle-title">Active Meal Time</div>
                 <div className="form-toggle-subtitle">
-                  {manualOverride === "enabled"
-                    ? "Force open now (ignores serving hours)"
-                    : manualOverride === "disabled"
-                      ? "Manually disabled (closed for customers)"
-                      : `Automatic schedule (${formatTime12h(startTime)} – ${formatTime12h(endTime)})`}
+                  Active from {formatTime12h(startTime)} –{" "}
+                  {formatTime12h(endTime)}
                 </div>
               </div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {(["auto", "enabled", "disabled"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={
-                      manualOverride === mode ? "btn-primary" : "btn-outline"
-                    }
-                    style={{ padding: "7px 12px", fontSize: 12.5 }}
-                    onClick={() => setManualOverride(mode)}
-                  >
-                    {MODE_LABELS[mode]}
-                  </button>
-                ))}
-              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isActive}
+                onClick={() => setIsActive((v) => !v)}
+                className={`toggle-switch ${isActive ? "toggle-switch-on" : ""}`}
+              >
+                <span className="toggle-knob" />
+              </button>
             </div>
 
             <div
@@ -428,17 +352,12 @@ export function MealManagementView({
           <div className="meal-cards-grid">
             {mealTimes.map((mealTime) => {
               const dishCount = mealTime.productCount ?? 0;
-              const mode = resolveMealMode(mealTime);
-              const isLive = mode === "enabled" || (mode === "auto" && Boolean(mealTime.isOpenNow));
-              const isBusy = updatingId === mealTime.id;
-              const statusLabel =
-                mode === "disabled"
-                  ? "Manual OFF"
-                  : mode === "enabled"
-                    ? "Manual ON"
-                    : isLive
-                      ? "Live Now"
-                      : "Off Hours";
+              const isLive = mealTime.isActive && mealTime.isOpenNow;
+              const statusLabel = !mealTime.isActive
+                ? "Disabled"
+                : isLive
+                  ? "Live Now"
+                  : "Off Hours";
 
               return (
                 <article
@@ -525,80 +444,12 @@ export function MealManagementView({
                       <button
                         type="button"
                         role="switch"
-                        aria-checked={mode !== "disabled"}
+                        aria-checked={mealTime.isActive}
                         aria-label={`Toggle ${mealTime.name}`}
-                        disabled={isBusy}
                         onClick={() => void handleToggleActive(mealTime)}
-                        className={`toggle-switch ${mode !== "disabled" ? "toggle-switch-on" : ""}`}
+                        className={`toggle-switch ${mealTime.isActive ? "toggle-switch-on" : ""}`}
                       >
                         <span className="toggle-knob" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      flexWrap: "wrap",
-                      gap: 8,
-                      padding: "10px 12px",
-                      borderRadius: 10,
-                      border: "1px solid var(--border-light)",
-                      background: "var(--bg-subtle)",
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <span
-                      style={{
-                        fontSize: 12,
-                        fontWeight: 600,
-                        color: "var(--text-muted)",
-                      }}
-                    >
-                      Manual Control:
-                    </span>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 6,
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleSetMode(mealTime, "auto")}
-                        className={
-                          mode === "auto" ? "btn-primary" : "btn-outline"
-                        }
-                        style={{ padding: "5px 10px", fontSize: 12 }}
-                      >
-                        Auto
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleSetMode(mealTime, "enabled")}
-                        className={
-                          mode === "enabled" ? "btn-primary" : "btn-outline"
-                        }
-                        style={{ padding: "5px 10px", fontSize: 12 }}
-                      >
-                        Enable
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleSetMode(mealTime, "disabled")}
-                        className={
-                          mode === "disabled" ? "btn-primary" : "btn-outline"
-                        }
-                        style={{ padding: "5px 10px", fontSize: 12 }}
-                      >
-                        Disable
                       </button>
                     </div>
                   </div>
