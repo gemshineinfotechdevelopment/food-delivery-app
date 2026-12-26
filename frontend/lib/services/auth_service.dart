@@ -82,11 +82,14 @@ class AuthService {
     return digits;
   }
 
-  /// Validates a 10-digit Indian mobile number before sending OTP.
+  /// Validates a 10-digit Indian mobile number (must start with 6–9) before sending OTP.
   String? validateMobile(String? rawPhone) {
     final digits = extractDigits(rawPhone ?? '');
-    if (digits.length != 10 || digits == '0000000000') {
+    if (digits.length != 10) {
       return 'Please enter a valid 10-digit mobile number';
+    }
+    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(digits)) {
+      return 'Please enter a valid mobile number';
     }
     return null;
   }

@@ -162,7 +162,7 @@ export function normalizeIndianPhoneDigits(rawPhone: string): string | null {
       : digits.length === 10
         ? digits
         : "";
-  if (!/^\d{10}$/.test(phoneKey) || phoneKey === "0000000000") {
+  if (!/^[6-9]\d{9}$/.test(phoneKey)) {
     return null;
   }
   return phoneKey;
