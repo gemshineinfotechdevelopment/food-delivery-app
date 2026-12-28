@@ -14,6 +14,7 @@ class MenuCatalogPayload {
     required this.mealTimes,
     required this.activeMealTimes,
     this.coupons = const [],
+    this.hasCouponsField = false,
     this.serverTimeIst,
   });
 
@@ -22,6 +23,7 @@ class MenuCatalogPayload {
   final List<MealTimeSlot> mealTimes;
   final List<MealTimeSlot> activeMealTimes;
   final List<CouponModel> coupons;
+  final bool hasCouponsField;
   final String? serverTimeIst;
 }
 
@@ -210,6 +212,7 @@ class ApiService {
       mealTimes: rawMealTimes,
       activeMealTimes: rawActiveMealTimes,
       coupons: rawCoupons,
+      hasCouponsField: decoded.containsKey('coupons'),
       serverTimeIst: decoded['serverTimeIst']?.toString(),
     );
   }

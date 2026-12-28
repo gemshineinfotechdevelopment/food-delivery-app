@@ -53,6 +53,7 @@ class MenuProvider extends ChangeNotifier {
   List<MealTimeSlot> _mealTimes = List.of(MealTimeCatalog.slots);
   List<CouponModel> _coupons = List.of(DummyFoodData.coupons);
   String? _serverTimeIst;
+  bool _hasServerCoupons = false;
   bool _isLoading = false;
   bool _isBackendConnected = false;
   bool _hasLoadedOnce = false;
@@ -63,6 +64,7 @@ class MenuProvider extends ChangeNotifier {
   List<FoodModel> get allFoods => _foods;
   List<MealTimeSlot> get mealTimes => _mealTimes;
   List<CouponModel> get coupons => List.unmodifiable(_coupons);
+  bool get hasServerCoupons => _hasServerCoupons;
   String? get serverTimeIst => _serverTimeIst;
   bool get isLoading => _isLoading;
   bool get isBackendConnected => _isBackendConnected;
@@ -325,8 +327,9 @@ class MenuProvider extends ChangeNotifier {
       if (payload.mealTimes.isNotEmpty) {
         _mealTimes = payload.mealTimes;
       }
-      if (payload.coupons.isNotEmpty) {
+      if (payload.hasCouponsField) {
         _coupons = payload.coupons;
+        _hasServerCoupons = true;
       }
       _serverTimeIst = payload.serverTimeIst;
       _isBackendConnected = true;
