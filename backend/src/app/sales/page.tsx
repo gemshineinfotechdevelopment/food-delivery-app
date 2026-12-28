@@ -251,10 +251,10 @@ export default function SalesPage() {
           )}
         </div>
 
-        <div className="toolbar">
+        <div className="toolbar" style={{ marginBottom: 12 }}>
           <div
             className="toolbar-filters"
-            style={{ width: "100%", justifyContent: "space-between" }}
+            style={{ width: "100%", justifyContent: "space-between", gap: 10 }}
           >
             <input
               type="search"
@@ -265,7 +265,7 @@ export default function SalesPage() {
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              style={{ flex: "1 1 320px", minWidth: 260, maxWidth: "none" }}
+              style={{ flex: "1 1 260px", minWidth: 220, maxWidth: 420 }}
             />
             <div
               style={{
@@ -282,7 +282,7 @@ export default function SalesPage() {
                   setStatusFilter(e.target.value);
                   setPage(1);
                 }}
-                style={{ width: 175, flex: "0 0 auto" }}
+                style={{ width: 165, flex: "0 0 auto" }}
                 aria-label="Filter by status"
               >
                 <option value="all">All Statuses</option>
@@ -299,7 +299,7 @@ export default function SalesPage() {
                   setPaymentFilter(e.target.value);
                   setPage(1);
                 }}
-                style={{ width: 215, flex: "0 0 auto" }}
+                style={{ width: 200, flex: "0 0 auto" }}
                 aria-label="Filter by payment method"
               >
                 <option value="all">All Payment Methods</option>
@@ -317,11 +317,11 @@ export default function SalesPage() {
           <table className="data-table">
             <thead>
               <tr>
-                <th style={{ width: 110 }}>Order ID</th>
-                <th style={{ minWidth: 165 }}>Date</th>
-                <th style={{ minWidth: 165 }}>Customer</th>
-                <th style={{ textAlign: "right", width: 175 }}>Status</th>
-                <th style={{ textAlign: "right", width: 95 }}>Detail</th>
+                <th style={{ width: "18%" }}>Order ID</th>
+                <th style={{ width: "22%" }}>Date</th>
+                <th style={{ width: "26%" }}>Customer</th>
+                <th style={{ width: "20%" }}>Status</th>
+                <th style={{ width: "14%", textAlign: "right" }}>Detail</th>
               </tr>
             </thead>
             <tbody>
@@ -356,11 +356,14 @@ export default function SalesPage() {
                         )
                       }
                       style={{
-                        width: 160,
-                        marginLeft: "auto",
-                        display: "block",
-                        padding: "6px 10px",
+                        width: "auto",
+                        minWidth: 136,
+                        maxWidth: 160,
+                        height: 32,
+                        padding: "4px 10px",
                         fontSize: 12.5,
+                        lineHeight: 1.25,
+                        borderRadius: 8,
                       }}
                       aria-label={`Status for ${order.id}`}
                     >
