@@ -846,9 +846,9 @@ export async function authenticateOrCreateCustomerByPhone(rawPhone: string): Pro
         ? rawDigits
         : "";
 
-  if (!/^\d{10}$/.test(phoneKey) || phoneKey === "0000000000") {
+  if (!/^[6-9]\d{9}$/.test(phoneKey)) {
     return {
-      error: "Please enter a valid 10-digit mobile number.",
+      error: "Please enter a valid mobile number.",
       status: 400,
     };
   }

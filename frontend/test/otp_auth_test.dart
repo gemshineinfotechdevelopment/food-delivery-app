@@ -387,6 +387,20 @@ void main() {
       );
       expect(find.byKey(const Key('otp_code_field')), findsNothing);
 
+      // 10-digit numbers starting with 0-5 are rejected
+      await tester.enterText(
+        find.byKey(const Key('login_phone_field')),
+        '5876543210',
+      );
+      await tester.pump();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Please enter a valid mobile number'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('otp_code_field')), findsNothing);
+
       // Valid 10-digit mobile triggers server OTP (not exposed in UI) + 2m expiry & 30s resend timers
       await tester.enterText(
         find.byKey(const Key('login_phone_field')),

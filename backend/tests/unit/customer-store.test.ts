@@ -52,4 +52,14 @@ describe("listCustomersWithRules ordering", () => {
     expect(customers[0].totalOrders).toBe(0);
     expect(customers[1].name).toBe("Old Order Customer");
   });
+
+  it("rejects 10-digit mobile numbers starting with 0-5", async () => {
+    const { authenticateOrCreateCustomerByPhone } = await import(
+      "@/lib/customer-store"
+    );
+
+    const rejected = await authenticateOrCreateCustomerByPhone("5876543210");
+    expect(rejected.customer).toBeUndefined();
+    expect(rejected.status).toBe(400);
+  });
 });
