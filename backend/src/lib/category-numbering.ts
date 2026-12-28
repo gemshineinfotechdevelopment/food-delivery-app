@@ -30,22 +30,30 @@ export function normalizeCategoryNumber(value: unknown): number | undefined {
 }
 
 /**
- * Suggests the next unused multiple of 10 (10, 20, 30, ...) for a new category.
+ * Suggests the next continuous multiple of 10 (10, 20, 30, ...) continuing
+ * after the highest existing category number.
  */
 export function suggestNextCategoryNumber(
   categories: Array<{ categoryNumber?: number; id?: string }>,
 ): number {
   const used = new Set<number>();
+  let maxUsed = 0;
   for (const cat of categories) {
     const explicit = normalizeCategoryNumber(cat.categoryNumber);
-    if (explicit !== undefined) used.add(explicit);
+    if (explicit !== undefined) {
+      used.add(explicit);
+      if (explicit > maxUsed) maxUsed = explicit;
+    }
     if (typeof cat.id === "string" && /^\d+$/.test(cat.id.trim())) {
       const fromId = normalizeCategoryNumber(cat.id.trim());
-      if (fromId !== undefined) used.add(fromId);
+      if (fromId !== undefined) {
+        used.add(fromId);
+        if (fromId > maxUsed) maxUsed = fromId;
+      }
     }
   }
 
-  let candidate = 10;
+  let candidate = maxUsed === 0 ? 10 : Math.floor(maxUsed / 10) * 10 + 10;
   while (used.has(candidate)) {
     candidate += 10;
   }
@@ -53,7 +61,8 @@ export function suggestNextCategoryNumber(
 }
 
 /**
- * Guarantees every category has a unique positive integer `categoryNumber`.
+ * Guarantees every category has a unique positive integer `categoryNumber`
+ * and returns categories sorted in continuous ascending order (10, 20, 30...).
  */
 export function ensureUniqueCategoryNumbers(
   categories: AdminCategory[],
@@ -76,7 +85,12 @@ export function ensureUniqueCategoryNumbers(
     }
   }
 
-  return categories.map((cat) => {
+  let maxAssigned = 0;
+  for (const num of used) {
+    if (num > maxAssigned) maxAssigned = num;
+  }
+
+  const assignedList = categories.map((cat) => {
     const assigned = preassigned.get(cat.id);
     if (assigned !== undefined) {
       return { ...cat, categoryNumber: assigned };
@@ -88,16 +102,22 @@ export function ensureUniqueCategoryNumbers(
       DEFAULT_CATEGORY_NUMBERS[slug];
     if (preferred !== undefined && !used.has(preferred)) {
       used.add(preferred);
+      if (preferred > maxAssigned) maxAssigned = preferred;
       return { ...cat, categoryNumber: preferred };
     }
 
-    let next = 10;
+    let next = maxAssigned === 0 ? 10 : Math.floor(maxAssigned / 10) * 10 + 10;
     while (used.has(next)) {
       next += 10;
     }
     used.add(next);
+    if (next > maxAssigned) maxAssigned = next;
     return { ...cat, categoryNumber: next };
   });
+
+  return assignedList.sort(
+    (a, b) => (a.categoryNumber ?? 0) - (b.categoryNumber ?? 0),
+  );
 }
 
 /**

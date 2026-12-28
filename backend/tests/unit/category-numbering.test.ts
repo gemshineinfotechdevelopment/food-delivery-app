@@ -37,6 +37,14 @@ describe("category numbering and sequential product IDs", () => {
     const numbered = ensureUniqueCategoryNumbers(input);
     expect(numbered.map((c) => c.categoryNumber)).toEqual([10, 20, 30, 40]);
     expect(suggestNextCategoryNumber(numbered)).toBe(50);
+
+    // Continues forward (max + 10) even when an earlier number like 20 is absent
+    expect(
+      suggestNextCategoryNumber([
+        makeCategory("rice", "Rice", 10),
+        makeCategory("snacks", "Snacks", 30),
+      ]),
+    ).toBe(40);
   });
 
   it("generates category-prefixed sequential product IDs (10 -> 101, 102, 103 and 20 -> 201, 202, 203)", () => {
