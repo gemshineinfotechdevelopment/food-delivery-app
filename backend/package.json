@@ -9,7 +9,9 @@
     "seed": "node scripts/seed.mjs",
     "migrate:images": "node scripts/migrate-images-to-supabase.mjs",
     "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
     "test:watch": "vitest",
+    "test:report": "vitest run --reporter=verbose --reporter=json --outputFile=test-results/unit-report.json",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:all": "npm test && npm run test:e2e"

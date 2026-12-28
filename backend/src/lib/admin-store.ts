@@ -882,9 +882,22 @@ function normalizeCategory(
 function readLocalDb(): AdminDatabase {
   try {
     if (!fs.existsSync(DATA_FILE)) {
+      const seededCategories = ensureUniqueCategoryNumbers(
+        structuredClone(INITIAL_DATABASE.categories),
+        readCategoryNumbersMap(),
+      );
+      const seededFoods = assignCategoryProductNumbers(
+        structuredClone(INITIAL_DATABASE.foods),
+        seededCategories,
+      );
+      const seeded: AdminDatabase = {
+        ...structuredClone(INITIAL_DATABASE),
+        categories: seededCategories,
+        foods: seededFoods,
+      };
       fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DATA_FILE, JSON.stringify(INITIAL_DATABASE, null, 2));
-      return structuredClone(INITIAL_DATABASE);
+      fs.writeFileSync(DATA_FILE, JSON.stringify(seeded, null, 2));
+      return seeded;
     }
     const raw = fs.readFileSync(DATA_FILE, "utf8");
     const parsed = JSON.parse(raw) as Partial<AdminDatabase>;
