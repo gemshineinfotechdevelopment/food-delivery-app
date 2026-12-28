@@ -321,8 +321,8 @@ export default function SalesPage() {
             <thead>
               <tr>
                 <th style={{ width: 105, whiteSpace: "nowrap" }}>Order ID</th>
-                <th style={{ width: 160, whiteSpace: "nowrap" }}>Date</th>
-                <th style={{ width: 215 }}>Customer</th>
+                <th style={{ width: 200, whiteSpace: "nowrap" }}>Date</th>
+                <th style={{ width: 215, paddingLeft: 22 }}>Customer</th>
                 <th style={{ width: 180 }}>Status</th>
                 <th>Detail</th>
               </tr>
@@ -334,11 +334,15 @@ export default function SalesPage() {
                     <strong>{order.id}</strong>
                   </td>
                   <td
-                    style={{ whiteSpace: "nowrap", color: "var(--text-muted)" }}
+                    style={{
+                      whiteSpace: "nowrap",
+                      color: "var(--text-muted)",
+                      paddingRight: 20,
+                    }}
                   >
                     {order.orderDate}
                   </td>
-                  <td>
+                  <td style={{ paddingLeft: 22 }}>
                     <div className="table-cell-title">{order.customerName}</div>
                     <div
                       className="table-cell-sub"
