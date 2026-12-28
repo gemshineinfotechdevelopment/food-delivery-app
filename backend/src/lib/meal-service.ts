@@ -322,7 +322,11 @@ export function validateOrderMealAvailability(params: {
 
   for (const entry of itemsToCheck) {
     const matchedFood =
-      (entry.foodId ? foods.find((f) => f.id === entry.foodId) : undefined) ??
+      (entry.foodId
+        ? foods.find(
+            (f) => f.id === entry.foodId || f.productNumber === entry.foodId,
+          )
+        : undefined) ??
       foods.find(
         (f) => f.name.toLowerCase() === entry.name.trim().toLowerCase(),
       );

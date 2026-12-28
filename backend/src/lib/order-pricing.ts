@@ -146,6 +146,9 @@ export function calculateAndValidateOrderPricing(input: {
   const foodsByName = new Map<string, AdminFoodItem>();
   for (const food of input.foods) {
     foodsById.set(food.id, food);
+    if (food.productNumber) {
+      foodsById.set(food.productNumber, food);
+    }
     foodsByName.set(food.name.trim().toLowerCase(), food);
   }
 

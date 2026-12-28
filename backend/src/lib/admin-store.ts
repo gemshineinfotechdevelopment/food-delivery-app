@@ -23,6 +23,7 @@ import {
   validateScheduleWindow,
 } from "./meal-service";
 import {
+  assignCategoryProductNumbers,
   ensureUniqueCategoryNumbers,
   generateNextProductId,
   normalizeCategoryNumber,
@@ -896,9 +897,10 @@ function readLocalDb(): AdminDatabase {
         : structuredClone(INITIAL_DATABASE.categories),
       readCategoryNumbersMap(),
     );
-    const foods = Array.isArray(parsed.foods)
+    const rawFoods = Array.isArray(parsed.foods)
       ? parsed.foods.map((item) => normalizeFoodItem(item, categories, mealTimes))
       : structuredClone(INITIAL_DATABASE.foods);
+    const foods = assignCategoryProductNumbers(rawFoods, categories);
 
     return {
       categories,
@@ -1196,7 +1198,7 @@ async function fetchDbFromSource(): Promise<AdminDatabase> {
       prodMealMap.set(String(link.product_id), list);
     }
 
-    const foods: AdminFoodItem[] = (prodRes.data ?? []).map((row) =>
+    const rawFoods: AdminFoodItem[] = (prodRes.data ?? []).map((row) =>
       normalizeFoodItem(
         {
           id: String(row.id),
@@ -1224,6 +1226,7 @@ async function fetchDbFromSource(): Promise<AdminDatabase> {
         mealTimes,
       ),
     );
+    const foods = assignCategoryProductNumbers(rawFoods, categories);
 
     const orders: AdminOrderSummary[] = (ordersRes.data ?? []).map((row) => ({
       id: String(row.id),
@@ -2091,8 +2094,14 @@ export async function createFood(
     input.category_id,
   );
 
+  const sameCatCount = db.foods.filter(
+    (f) => f.category_id === input.category_id,
+  ).length;
+  const generatedNumber = `${resolvedCategoryNumber}${sameCatCount + 1}`;
+
   const food: AdminFoodItem = {
     id: generatedId,
+    productNumber: generatedNumber,
     name: input.name.trim(),
     description: input.description.trim(),
     price: cleanPrice,

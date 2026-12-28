@@ -57,6 +57,7 @@ export interface MealAvailabilityView {
 
 export interface AdminFoodItem {
   id: string;
+  productNumber?: string;
   name: string;
   description: string;
   price: number;

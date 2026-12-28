@@ -1,4 +1,4 @@
-import type { AdminCategory } from "./admin-types";
+import type { AdminCategory, AdminFoodItem } from "./admin-types";
 
 export const DEFAULT_CATEGORY_NUMBERS: Record<string, number> = {
   rice: 10,
@@ -126,28 +126,35 @@ export function ensureUniqueCategoryNumbers(
  */
 export function generateNextProductId(
   categoryNumber: number,
-  existingFoods: Array<{ id: string; category_id: string }>,
+  existingFoods: Array<{
+    id: string;
+    productNumber?: string;
+    category_id: string;
+  }>,
   categoryId?: string,
 ): string {
   const prefix = String(categoryNumber);
-  const usedIds = new Set(existingFoods.map((f) => String(f.id).trim()));
+  const usedIds = new Set<string>();
+  for (const f of existingFoods) {
+    usedIds.add(String(f.id).trim());
+    if (f.productNumber) usedIds.add(String(f.productNumber).trim());
+  }
 
   let maxSeq = 0;
   for (const food of existingFoods) {
-    const foodId = String(food.id).trim();
-    if (!foodId.startsWith(prefix)) continue;
-
-    // If categoryId is known, avoid falsely reading IDs from a different category
-    // whose categoryNumber happens to share a leading digit (e.g. 1 vs 10).
     if (categoryId && food.category_id && food.category_id !== categoryId) {
       continue;
     }
 
-    const suffix = foodId.slice(prefix.length);
-    if (/^[1-9]\d*$/.test(suffix)) {
-      const seq = Number.parseInt(suffix, 10);
-      if (seq > maxSeq) {
-        maxSeq = seq;
+    for (const candidateVal of [food.productNumber, food.id]) {
+      const foodId = typeof candidateVal === "string" ? candidateVal.trim() : "";
+      if (!foodId.startsWith(prefix)) continue;
+      const suffix = foodId.slice(prefix.length);
+      if (/^[1-9]\d*$/.test(suffix)) {
+        const seq = Number.parseInt(suffix, 10);
+        if (seq > maxSeq) {
+          maxSeq = seq;
+        }
       }
     }
   }
@@ -159,4 +166,56 @@ export function generateNextProductId(
     candidate = `${prefix}${nextSeq}`;
   }
   return candidate;
+}
+
+/**
+ * Assigns dynamic category-prefixed `productNumber` (`101`, `102`, `103`...)
+ * to every product based on its category's current `categoryNumber`.
+ * Whenever a category's number changes (e.g. 10 -> 50), all its products
+ * immediately reflect 501, 502, 503... while preserving DB primary keys.
+ */
+export function assignCategoryProductNumbers(
+  foods: AdminFoodItem[],
+  categories: AdminCategory[],
+): AdminFoodItem[] {
+  const catNumberById = new Map<string, number>();
+  for (const cat of categories) {
+    const num = normalizeCategoryNumber(cat.categoryNumber);
+    if (num !== undefined) {
+      catNumberById.set(cat.id, num);
+    }
+  }
+
+  // Group indices by category and sort oldest-first within each category so
+  // product 1 gets 101, product 2 gets 102, product 3 gets 103 deterministically.
+  const indicesByCat = new Map<string, number[]>();
+  foods.forEach((food, idx) => {
+    const list = indicesByCat.get(food.category_id) ?? [];
+    list.push(idx);
+    indicesByCat.set(food.category_id, list);
+  });
+
+  const assignedNumbers = new Array<string | undefined>(foods.length);
+
+  for (const [catId, indices] of indicesByCat.entries()) {
+    const catNum = catNumberById.get(catId);
+    if (catNum === undefined) continue;
+
+    const sortedIndices = [...indices].sort((a, b) => {
+      const ca = foods[a].createdAt ?? "";
+      const cb = foods[b].createdAt ?? "";
+      if (ca !== cb) return ca.localeCompare(cb);
+      return foods[a].id.localeCompare(foods[b].id);
+    });
+
+    sortedIndices.forEach((foodIdx, pos) => {
+      assignedNumbers[foodIdx] = `${catNum}${pos + 1}`;
+    });
+  }
+
+  return foods.map((food, idx) =>
+    assignedNumbers[idx] !== undefined
+      ? { ...food, productNumber: assignedNumbers[idx] }
+      : food,
+  );
 }

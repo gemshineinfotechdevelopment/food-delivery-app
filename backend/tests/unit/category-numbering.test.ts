@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { AdminCategory } from "@/lib/admin-types";
+import type { AdminCategory, AdminFoodItem } from "@/lib/admin-types";
 import {
+  assignCategoryProductNumbers,
   ensureUniqueCategoryNumbers,
   generateNextProductId,
   suggestNextCategoryNumber,
@@ -83,5 +84,77 @@ describe("category numbering and sequential product IDs", () => {
 
     expect(generateNextProductId(10, foods, "rice")).toBe("104");
     expect(generateNextProductId(1, foods, "cat_1")).toBe("12");
+  });
+
+  it("renumbers existing category products dynamically when category number changes", () => {
+    const categories: AdminCategory[] = [
+      makeCategory("rice", "Rice", 50),
+      makeCategory("biryani", "Biryani", 20),
+    ];
+    const foods: AdminFoodItem[] = [
+      {
+        id: "f13",
+        name: "Egg Fried Rice",
+        description: "",
+        price: 209,
+        rating: 4.8,
+        category_id: "rice",
+        category: "Rice",
+        food_type: "non-veg",
+        isVeg: false,
+        mealTimeIds: ["lunch"],
+        mealTimes: ["Lunch"],
+        imageUrl: "",
+        prepTime: "20 mins",
+        isAvailable: true,
+        isPopular: false,
+        isBestSeller: false,
+        isRecommended: true,
+        createdAt: "2026-12-01T10:00:00.000Z",
+      },
+      {
+        id: "f14",
+        name: "Jeera Rice",
+        description: "",
+        price: 179,
+        rating: 4.7,
+        category_id: "rice",
+        category: "Rice",
+        food_type: "veg",
+        isVeg: true,
+        mealTimeIds: ["lunch"],
+        mealTimes: ["Lunch"],
+        imageUrl: "",
+        prepTime: "15 mins",
+        isAvailable: true,
+        isPopular: false,
+        isBestSeller: false,
+        isRecommended: false,
+        createdAt: "2026-12-02T10:00:00.000Z",
+      },
+      {
+        id: "f1",
+        name: "Chicken Biryani",
+        description: "",
+        price: 329,
+        rating: 4.9,
+        category_id: "biryani",
+        category: "Biryani",
+        food_type: "non-veg",
+        isVeg: false,
+        mealTimeIds: ["lunch"],
+        mealTimes: ["Lunch"],
+        imageUrl: "",
+        prepTime: "25 mins",
+        isAvailable: true,
+        isPopular: true,
+        isBestSeller: true,
+        isRecommended: true,
+        createdAt: "2026-12-01T10:00:00.000Z",
+      },
+    ];
+
+    const numbered = assignCategoryProductNumbers(foods, categories);
+    expect(numbered.map((f) => f.productNumber)).toEqual(["501", "502", "201"]);
   });
 });

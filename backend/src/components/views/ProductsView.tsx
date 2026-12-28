@@ -867,7 +867,7 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
                           className="badge-red"
                           style={{ fontSize: 11, padding: "2px 8px" }}
                         >
-                          ID: {product.id}
+                          ID: {product.productNumber ?? product.id}
                         </span>
                       </h4>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>

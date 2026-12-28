@@ -21,7 +21,6 @@ import type {
   AdminMealTime,
   FoodType,
 } from "@/lib/admin-types";
-import { generateNextProductId } from "@/lib/category-numbering";
 
 function FoodTypeBadge({ foodType }: { foodType: FoodType }) {
   const isVeg = foodType === "veg";
@@ -303,7 +302,7 @@ export function CategoryProductsView({
       : `ID: ${categoryId}`;
   const previewProductId =
     !editingId && category?.categoryNumber !== undefined
-      ? generateNextProductId(category.categoryNumber, products, categoryId)
+      ? `${category.categoryNumber}${products.length + 1}`
       : null;
 
   return (
@@ -727,7 +726,7 @@ export function CategoryProductsView({
                           className="badge-red"
                           style={{ fontSize: 11, padding: "2px 8px" }}
                         >
-                          ID: {product.id}
+                          ID: {product.productNumber ?? product.id}
                         </span>
                       </div>
                     </div>
