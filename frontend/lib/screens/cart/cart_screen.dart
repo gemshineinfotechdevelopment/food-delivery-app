@@ -284,27 +284,29 @@ class _CartScreenState extends State<CartScreen> {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          height: 162,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: cart.availableCoupons.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(width: 12),
-                            itemBuilder: (context, index) {
-                              final coupon = cart.availableCoupons[index];
-                              return CouponCard(
-                                coupon: coupon,
-                                width: 232,
-                                isApplied:
-                                    cart.appliedCoupon?.code == coupon.code,
-                                onApply: () =>
-                                    _applyCouponCode(coupon.code, cart),
-                              );
-                            },
+                        if (cart.availableCoupons.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            height: 162,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: cart.availableCoupons.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(width: 12),
+                              itemBuilder: (context, index) {
+                                final coupon = cart.availableCoupons[index];
+                                return CouponCard(
+                                  coupon: coupon,
+                                  width: 232,
+                                  isApplied:
+                                      cart.appliedCoupon?.code == coupon.code,
+                                  onApply: () =>
+                                      _applyCouponCode(coupon.code, cart),
+                                );
+                              },
+                            ),
                           ),
-                        ),
+                        ],
                         const SizedBox(height: 16),
                         OrderSummary(
                           subtotal: cart.subtotal,

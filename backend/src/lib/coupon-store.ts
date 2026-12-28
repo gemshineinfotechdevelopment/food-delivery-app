@@ -74,6 +74,7 @@ export const DEFAULT_COUPONS: AdminCoupon[] = [
 let memoryCoupons: AdminCoupon[] = structuredClone(DEFAULT_COUPONS);
 let cachedCoupons: AdminCoupon[] | null = null;
 let cachedAt = 0;
+let supabaseSeedChecked = false;
 const COUPONS_CACHE_TTL_MS = 10_000;
 
 function invalidateCouponsCache(): void {
@@ -202,7 +203,8 @@ export async function listCoupons(options?: {
       .order("created_at", { ascending: true });
 
     if (!error && Array.isArray(data)) {
-      if (data.length === 0) {
+      if (data.length === 0 && !supabaseSeedChecked) {
+        supabaseSeedChecked = true;
         await supabase.from("coupons").upsert(
           DEFAULT_COUPONS.map((c) => ({
             id: c.id,
@@ -222,6 +224,7 @@ export async function listCoupons(options?: {
         );
         coupons = structuredClone(DEFAULT_COUPONS);
       } else {
+        supabaseSeedChecked = true;
         coupons = data.map((r) => rowToCoupon(r as Record<string, unknown>));
       }
       memoryCoupons = structuredClone(coupons);

@@ -221,7 +221,6 @@ class CartProvider extends ChangeNotifier {
   }
 
   void syncCoupons(List<CouponModel> coupons) {
-    if (coupons.isEmpty) return;
     _availableCoupons = List.of(coupons);
     if (_appliedCoupon != null) {
       final refreshed =
@@ -239,6 +238,9 @@ class CartProvider extends ChangeNotifier {
   String? applyCoupon(String code) {
     final coupon = _cartService.findCouponByCode(code, _availableCoupons);
     if (coupon == null) {
+      if (_availableCoupons.isEmpty) {
+        return 'Invalid coupon code.';
+      }
       final sampleCodes = _availableCoupons.take(3).map((c) => c.code).join(', ');
       return 'Invalid coupon code. Try $sampleCodes.';
     }

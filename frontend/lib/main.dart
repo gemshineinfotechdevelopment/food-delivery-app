@@ -90,7 +90,9 @@ class _FoodDeliveryAppState extends State<FoodDeliveryApp>
   void _onMenuUpdated() {
     if (_menuProvider.isBackendConnected) {
       _cartProvider.syncPricesWithCatalog(_menuProvider.allFoods);
-      _cartProvider.syncCoupons(_menuProvider.coupons);
+      if (_menuProvider.hasServerCoupons) {
+        _cartProvider.syncCoupons(_menuProvider.coupons);
+      }
     }
   }
 

@@ -769,7 +769,11 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverToBoxAdapter(
               child: Selector<CartProvider, List<CouponModel>>(
                 selector: (_, cart) => cart.availableCoupons,
-                builder: (context, coupons, _) => FoodListSection(
+                builder: (context, coupons, _) {
+                  if (coupons.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  return FoodListSection(
                   title: 'Special Offers',
                   subtitle: 'Tap any coupon to apply in your cart',
                   child: SizedBox(
@@ -806,7 +810,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       },
                     ),
                   ),
-                ),
+                );
+                },
               ),
             ),
 

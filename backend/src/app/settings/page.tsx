@@ -1,14 +1,12 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 
 import { AdminShell } from "@/components/AdminShell";
 import { EditIcon, PlusIcon, TrashIcon } from "@/components/Icons";
-import type {
-  AdminCoupon,
-  AdminSettings,
-  CouponDiscountType,
-} from "@/lib/admin-types";
+import type { AdminCoupon, AdminSettings } from "@/lib/admin-types";
 
 const DEFAULT_SETTINGS: AdminSettings = {
   restaurantName: "SpiceCraft Kitchen",
@@ -25,7 +23,10 @@ const DEFAULT_SETTINGS: AdminSettings = {
   showUnavailableItems: false,
 };
 
-export default function SettingsPage() {
+function SettingsContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   const [savedSettings, setSavedSettings] =
     useState<AdminSettings>(DEFAULT_SETTINGS);
   const [settings, setSettings] = useState<AdminSettings>(DEFAULT_SETTINGS);
@@ -36,19 +37,6 @@ export default function SettingsPage() {
 
   // Coupon codes state
   const [coupons, setCoupons] = useState<AdminCoupon[]>([]);
-  const [showCouponForm, setShowCouponForm] = useState(false);
-  const [editingCouponId, setEditingCouponId] = useState<string | null>(null);
-  const [couponCode, setCouponCode] = useState("");
-  const [couponTitle, setCouponTitle] = useState("");
-  const [couponDescription, setCouponDescription] = useState("");
-  const [couponDiscountType, setCouponDiscountType] =
-    useState<CouponDiscountType>("percentage");
-  const [couponDiscountPercent, setCouponDiscountPercent] = useState("20");
-  const [couponMaxDiscount, setCouponMaxDiscount] = useState("100");
-  const [couponMinOrder, setCouponMinOrder] = useState("200");
-  const [couponBadgeText, setCouponBadgeText] = useState("SAVE BIG");
-  const [couponIsActive, setCouponIsActive] = useState(true);
-  const [savingCoupon, setSavingCoupon] = useState(false);
   const [togglingCouponId, setTogglingCouponId] = useState<string | null>(null);
 
   async function loadCoupons() {
@@ -62,6 +50,20 @@ export default function SettingsPage() {
       // Ignore silent fetch error
     }
   }
+
+  useEffect(() => {
+    const couponSaved = searchParams.get("couponSaved");
+    if (!couponSaved) return;
+    const couponMode = searchParams.get("couponMode");
+    const minOrder = searchParams.get("minOrder");
+    const minOrderLabel = minOrder ? ` (Min spend ₹${minOrder})` : "";
+    setNotice(
+      couponMode === "updated"
+        ? `Updated coupon code "${couponSaved}"${minOrderLabel}.`
+        : `Added coupon code "${couponSaved}"${minOrderLabel}.`,
+    );
+    router.replace("/settings", { scroll: false });
+  }, [router, searchParams]);
 
   useEffect(() => {
     let active = true;
@@ -87,118 +89,8 @@ export default function SettingsPage() {
     };
   }, []);
 
-  function resetCouponForm() {
-    setShowCouponForm(false);
-    setEditingCouponId(null);
-    setCouponCode("");
-    setCouponTitle("");
-    setCouponDescription("");
-    setCouponDiscountType("percentage");
-    setCouponDiscountPercent("20");
-    setCouponMaxDiscount("100");
-    setCouponMinOrder("200");
-    setCouponBadgeText("SAVE BIG");
-    setCouponIsActive(true);
-  }
-
-  function openNewCouponForm() {
-    resetCouponForm();
-    setNotice(null);
-    setError(null);
-    setShowCouponForm(true);
-  }
-
-  function openEditCouponForm(coupon: AdminCoupon) {
-    setEditingCouponId(coupon.id);
-    setCouponCode(coupon.code);
-    setCouponTitle(coupon.title);
-    setCouponDescription(coupon.description);
-    setCouponDiscountType(coupon.discountType);
-    setCouponDiscountPercent(String(coupon.discountPercent));
-    setCouponMaxDiscount(String(coupon.maxDiscount));
-    setCouponMinOrder(String(coupon.minOrder));
-    setCouponBadgeText(coupon.badgeText);
-    setCouponIsActive(coupon.isActive);
-    setShowCouponForm(true);
-    setNotice(null);
-    setError(null);
-  }
-
-  async function handleSaveCoupon(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setNotice(null);
-
-    const normalizedCode = couponCode
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9_-]/g, "");
-    if (normalizedCode.length < 3) {
-      setError("Coupon code must be at least 3 letters or numbers.");
-      return;
-    }
-
-    const maxDiscount = Number(couponMaxDiscount);
-    const minOrder = Number(couponMinOrder);
-    const discountPercent =
-      couponDiscountType === "flat" ? 100 : Number(couponDiscountPercent);
-
-    if (!Number.isFinite(maxDiscount) || maxDiscount <= 0) {
-      setError("Please enter a valid discount amount greater than 0.");
-      return;
-    }
-    if (!Number.isFinite(minOrder) || minOrder < 0) {
-      setError("Please enter a valid minimum spend amount.");
-      return;
-    }
-    if (
-      couponDiscountType === "percentage" &&
-      (!Number.isFinite(discountPercent) ||
-        discountPercent <= 0 ||
-        discountPercent > 100)
-    ) {
-      setError("Discount percentage must be between 1 and 100.");
-      return;
-    }
-
-    setSavingCoupon(true);
-    try {
-      const res = await fetch("/api/admin/coupons", {
-        method: editingCouponId ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(editingCouponId ? { id: editingCouponId } : {}),
-          code: normalizedCode,
-          title: couponTitle.trim(),
-          description: couponDescription.trim(),
-          discountType: couponDiscountType,
-          discountPercent,
-          maxDiscount,
-          minOrder,
-          badgeText: couponBadgeText.trim() || "OFFER",
-          isActive: couponIsActive,
-        }),
-      });
-      const json = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setError(json.error ?? "Failed to save coupon code.");
-      } else {
-        setNotice(
-          editingCouponId
-            ? `Updated coupon code "${normalizedCode}" (Min spend ₹${minOrder}).`
-            : `Added coupon code "${normalizedCode}" (Min spend ₹${minOrder}).`,
-        );
-        resetCouponForm();
-        await loadCoupons();
-      }
-    } catch {
-      setError("Network error while saving coupon code.");
-    } finally {
-      setSavingCoupon(false);
-    }
-  }
-
   async function handleToggleCouponActive(coupon: AdminCoupon) {
+    if (!isEditing) return;
     setTogglingCouponId(coupon.id);
     setError(null);
     setNotice(null);
@@ -233,7 +125,6 @@ export default function SettingsPage() {
         { method: "DELETE" },
       );
       if (res.ok) {
-        if (editingCouponId === coupon.id) resetCouponForm();
         setNotice(`Deleted coupon "${coupon.code}".`);
         await loadCoupons();
       } else {
@@ -691,195 +582,11 @@ export default function SettingsPage() {
               to unlock discount in customer cart)
             </p>
           </div>
-          {showCouponForm ? (
-            <button
-              type="button"
-              className="btn-outline"
-              onClick={resetCouponForm}
-            >
-              Cancel
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={openNewCouponForm}
-            >
-              <PlusIcon />
-              <span>Add Coupon</span>
-            </button>
-          )}
+          <Link href="/settings/coupons" className="btn-primary">
+            <PlusIcon />
+            <span>Add Coupon</span>
+          </Link>
         </div>
-
-        {showCouponForm && (
-          <form
-            onSubmit={handleSaveCoupon}
-            className="form-grid"
-            style={{
-              marginBottom: 20,
-              padding: 16,
-              borderRadius: 12,
-              border: "1px solid var(--border-light)",
-              background: "var(--bg-subtle)",
-            }}
-          >
-            <div className="form-field">
-              <label className="form-label" htmlFor="coupon-code">
-                Coupon Code *
-              </label>
-              <input
-                id="coupon-code"
-                className="input"
-                placeholder="e.g. SAVE20"
-                value={couponCode}
-                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                required
-              />
-            </div>
-
-            <div className="form-field">
-              <label className="form-label" htmlFor="coupon-min-order">
-                Minimum Spend (₹) *
-              </label>
-              <input
-                id="coupon-min-order"
-                type="number"
-                min={0}
-                className="input"
-                value={couponMinOrder}
-                onChange={(e) => setCouponMinOrder(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="form-field">
-              <label className="form-label" htmlFor="coupon-type">
-                Discount Type *
-              </label>
-              <select
-                id="coupon-type"
-                className="select"
-                value={couponDiscountType}
-                onChange={(e) =>
-                  setCouponDiscountType(e.target.value as CouponDiscountType)
-                }
-              >
-                <option value="percentage">Percentage (%)</option>
-                <option value="flat">Flat Amount (₹)</option>
-              </select>
-            </div>
-
-            {couponDiscountType === "percentage" && (
-              <div className="form-field">
-                <label className="form-label" htmlFor="coupon-percent">
-                  Discount Percentage (%) *
-                </label>
-                <input
-                  id="coupon-percent"
-                  type="number"
-                  min={1}
-                  max={100}
-                  className="input"
-                  value={couponDiscountPercent}
-                  onChange={(e) => setCouponDiscountPercent(e.target.value)}
-                  required
-                />
-              </div>
-            )}
-
-            <div className="form-field">
-              <label className="form-label" htmlFor="coupon-max-discount">
-                {couponDiscountType === "flat"
-                  ? "Flat Discount Amount (₹) *"
-                  : "Max Discount Cap (₹) *"}
-              </label>
-              <input
-                id="coupon-max-discount"
-                type="number"
-                min={1}
-                className="input"
-                value={couponMaxDiscount}
-                onChange={(e) => setCouponMaxDiscount(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="form-field">
-              <label className="form-label" htmlFor="coupon-badge">
-                Badge Label
-              </label>
-              <input
-                id="coupon-badge"
-                className="input"
-                placeholder="e.g. SAVE BIG"
-                value={couponBadgeText}
-                onChange={(e) => setCouponBadgeText(e.target.value.toUpperCase())}
-              />
-            </div>
-
-            <div className="form-field">
-              <label className="form-label" htmlFor="coupon-title">
-                Offer Title
-              </label>
-              <input
-                id="coupon-title"
-                className="input"
-                placeholder="e.g. 20% OFF Above ₹200"
-                value={couponTitle}
-                onChange={(e) => setCouponTitle(e.target.value)}
-              />
-            </div>
-
-            <div className="form-field form-field-full">
-              <label className="form-label" htmlFor="coupon-description">
-                Offer Description
-              </label>
-              <input
-                id="coupon-description"
-                className="input"
-                placeholder="e.g. Spend more than ₹200 and get 20% off (up to ₹100)"
-                value={couponDescription}
-                onChange={(e) => setCouponDescription(e.target.value)}
-              />
-            </div>
-
-            <div
-              className="form-field-full"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={couponIsActive}
-                  onClick={() => setCouponIsActive((v) => !v)}
-                  className={`toggle-switch ${couponIsActive ? "toggle-switch-on" : ""}`}
-                >
-                  <span className="toggle-knob" />
-                </button>
-                <span style={{ fontSize: 13, fontWeight: 600 }}>
-                  {couponIsActive ? "Active for customers" : "Disabled"}
-                </span>
-              </div>
-              <button
-                type="submit"
-                className="btn-primary"
-                disabled={savingCoupon}
-              >
-                {savingCoupon
-                  ? "Saving..."
-                  : editingCouponId
-                    ? "Update Coupon"
-                    : "Create Coupon"}
-              </button>
-            </div>
-          </form>
-        )}
 
         <div className="table-wrap">
           <table className="data-table">
@@ -919,7 +626,12 @@ export default function SettingsPage() {
                       role="switch"
                       aria-checked={coupon.isActive}
                       aria-label={`Toggle ${coupon.code}`}
-                      disabled={togglingCouponId === coupon.id}
+                      title={
+                        !isEditing
+                          ? 'Click "Edit Settings" to change coupon status'
+                          : undefined
+                      }
+                      disabled={!isEditing || togglingCouponId === coupon.id}
                       onClick={() => void handleToggleCouponActive(coupon)}
                       className={`toggle-switch ${coupon.isActive ? "toggle-switch-on" : ""}`}
                     >
@@ -934,14 +646,13 @@ export default function SettingsPage() {
                         gap: 6,
                       }}
                     >
-                      <button
-                        type="button"
+                      <Link
+                        href={`/settings/coupons?id=${encodeURIComponent(coupon.id)}`}
                         className="icon-btn"
                         aria-label={`Edit ${coupon.code}`}
-                        onClick={() => openEditCouponForm(coupon)}
                       >
                         <EditIcon />
-                      </button>
+                      </Link>
                       <button
                         type="button"
                         className="icon-btn icon-btn-danger"
@@ -969,5 +680,13 @@ export default function SettingsPage() {
         </div>
       </section>
     </AdminShell>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={null}>
+      <SettingsContent />
+    </Suspense>
   );
 }
