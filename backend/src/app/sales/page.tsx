@@ -316,15 +316,15 @@ export default function SalesPage() {
         <div className="table-wrap">
           <table
             className="data-table"
-            style={{ tableLayout: "fixed", minWidth: 740 }}
+            style={{ tableLayout: "fixed", width: "100%", minWidth: 740 }}
           >
             <thead>
               <tr>
-                <th style={{ width: 105, whiteSpace: "nowrap" }}>Order ID</th>
-                <th style={{ width: 200, whiteSpace: "nowrap" }}>Date</th>
-                <th style={{ width: 215, paddingLeft: 22 }}>Customer</th>
-                <th style={{ width: 180 }}>Status</th>
-                <th>Detail</th>
+                <th style={{ width: "13%", whiteSpace: "nowrap" }}>Order ID</th>
+                <th style={{ width: "25%", whiteSpace: "nowrap" }}>Date</th>
+                <th style={{ width: "28%" }}>Customer</th>
+                <th style={{ width: "22%" }}>Status</th>
+                <th style={{ width: "12%", textAlign: "right" }}>Detail</th>
               </tr>
             </thead>
             <tbody>
@@ -337,12 +337,11 @@ export default function SalesPage() {
                     style={{
                       whiteSpace: "nowrap",
                       color: "var(--text-muted)",
-                      paddingRight: 20,
                     }}
                   >
                     {order.orderDate}
                   </td>
-                  <td style={{ paddingLeft: 22 }}>
+                  <td>
                     <div className="table-cell-title">{order.customerName}</div>
                     <div
                       className="table-cell-sub"
@@ -381,7 +380,7 @@ export default function SalesPage() {
                       ))}
                     </select>
                   </td>
-                  <td>
+                  <td style={{ textAlign: "right" }}>
                     <button
                       type="button"
                       className="btn-outline"
