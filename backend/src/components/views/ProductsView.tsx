@@ -18,6 +18,7 @@ import type {
   AdminMealTime,
   FoodType,
 } from "@/lib/admin-types";
+import { compareProductsByNumber } from "@/lib/category-numbering";
 
 function FoodTypeBadge({ foodType }: { foodType: FoodType }) {
   const isVeg = foodType === "veg";
@@ -385,11 +386,13 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
   const bestSellerActiveCount = products.filter(
     (p) => p.isBestSeller && p.isAvailable,
   ).length;
-  const visibleProducts = products.filter((p) => {
-    if (recommendedOnly && !p.isRecommended) return false;
-    if (bestSellerOnly && !p.isBestSeller) return false;
-    return true;
-  });
+  const visibleProducts = products
+    .filter((p) => {
+      if (recommendedOnly && !p.isRecommended) return false;
+      if (bestSellerOnly && !p.isBestSeller) return false;
+      return true;
+    })
+    .sort(compareProductsByNumber);
 
   const isFormOpen = showForm || (canEditOrDelete && Boolean(editingId));
 

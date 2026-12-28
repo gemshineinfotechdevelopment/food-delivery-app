@@ -24,6 +24,7 @@ import {
 } from "./meal-service";
 import {
   assignCategoryProductNumbers,
+  compareProductsByNumber,
   ensureUniqueCategoryNumbers,
   generateNextProductId,
   normalizeCategoryNumber,
@@ -2046,7 +2047,7 @@ export async function listFoods(
       }
       return true;
     })
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    .sort(compareProductsByNumber);
 }
 
 export interface CreateFoodInput {

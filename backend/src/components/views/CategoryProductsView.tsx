@@ -21,6 +21,7 @@ import type {
   AdminMealTime,
   FoodType,
 } from "@/lib/admin-types";
+import { compareProductsByNumber } from "@/lib/category-numbering";
 
 function FoodTypeBadge({ foodType }: { foodType: FoodType }) {
   const isVeg = foodType === "veg";
@@ -286,13 +287,20 @@ export function CategoryProductsView({
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return products.filter((p) => {
-      if (dietFilter !== "all" && p.food_type !== dietFilter) return false;
-      if (availabilityFilter === "available" && !p.isAvailable) return false;
-      if (availabilityFilter === "unavailable" && p.isAvailable) return false;
-      if (!q) return true;
-      return p.name.toLowerCase().includes(q);
-    });
+    return products
+      .filter((p) => {
+        if (dietFilter !== "all" && p.food_type !== dietFilter) return false;
+        if (availabilityFilter === "available" && !p.isAvailable) return false;
+        if (availabilityFilter === "unavailable" && p.isAvailable) return false;
+        if (!q) return true;
+        return (
+          p.name.toLowerCase().includes(q) ||
+          String(p.productNumber ?? p.id)
+            .toLowerCase()
+            .includes(q)
+        );
+      })
+      .sort(compareProductsByNumber);
   }, [products, search, dietFilter, availabilityFilter]);
 
   const categoryTitle = category?.name ?? categoryId;

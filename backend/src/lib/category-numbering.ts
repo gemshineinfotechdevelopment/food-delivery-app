@@ -219,3 +219,26 @@ export function assignCategoryProductNumbers(
       : food,
   );
 }
+
+/**
+ * Sorts products numerically by `productNumber` (e.g. 101, 102, 103, 201, 1010)
+ * rather than alphabetically or by reverse creation timestamp.
+ */
+export function compareProductsByNumber(
+  a: Pick<AdminFoodItem, "id" | "productNumber" | "createdAt">,
+  b: Pick<AdminFoodItem, "id" | "productNumber" | "createdAt">,
+): number {
+  const rawA = String(a.productNumber ?? a.id).trim();
+  const rawB = String(b.productNumber ?? b.id).trim();
+  const isNumA = /^\d+$/.test(rawA);
+  const isNumB = /^\d+$/.test(rawB);
+
+  if (isNumA && isNumB) {
+    const diff = Number(rawA) - Number(rawB);
+    if (diff !== 0) return diff;
+  } else if (isNumA !== isNumB) {
+    return isNumA ? -1 : 1;
+  }
+
+  return (a.createdAt ?? "").localeCompare(b.createdAt ?? "");
+}

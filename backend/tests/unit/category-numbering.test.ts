@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { AdminCategory, AdminFoodItem } from "@/lib/admin-types";
 import {
   assignCategoryProductNumbers,
+  compareProductsByNumber,
   ensureUniqueCategoryNumbers,
   generateNextProductId,
   suggestNextCategoryNumber,
@@ -156,5 +157,14 @@ describe("category numbering and sequential product IDs", () => {
 
     const numbered = assignCategoryProductNumbers(foods, categories);
     expect(numbered.map((f) => f.productNumber)).toEqual(["501", "502", "201"]);
+
+    const sorted = [...numbered, { ...numbered[0], id: "x", productNumber: "1010" }]
+      .sort(compareProductsByNumber);
+    expect(sorted.map((f) => f.productNumber)).toEqual([
+      "201",
+      "501",
+      "502",
+      "1010",
+    ]);
   });
 });
