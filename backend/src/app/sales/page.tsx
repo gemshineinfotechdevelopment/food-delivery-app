@@ -314,14 +314,17 @@ export default function SalesPage() {
         </div>
 
         <div className="table-wrap">
-          <table className="data-table">
+          <table
+            className="data-table"
+            style={{ tableLayout: "fixed", minWidth: 740 }}
+          >
             <thead>
               <tr>
-                <th style={{ width: 96, whiteSpace: "nowrap" }}>Order ID</th>
-                <th style={{ width: 155, whiteSpace: "nowrap" }}>Date</th>
-                <th>Customer</th>
-                <th style={{ width: 170 }}>Status</th>
-                <th style={{ width: 96, textAlign: "right" }}>Detail</th>
+                <th style={{ width: 105, whiteSpace: "nowrap" }}>Order ID</th>
+                <th style={{ width: 160, whiteSpace: "nowrap" }}>Date</th>
+                <th style={{ width: 215 }}>Customer</th>
+                <th style={{ width: 180 }}>Status</th>
+                <th>Detail</th>
               </tr>
             </thead>
             <tbody>
@@ -374,7 +377,7 @@ export default function SalesPage() {
                       ))}
                     </select>
                   </td>
-                  <td style={{ textAlign: "right" }}>
+                  <td>
                     <button
                       type="button"
                       className="btn-outline"
