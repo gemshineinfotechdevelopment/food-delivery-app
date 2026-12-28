@@ -31,6 +31,36 @@ class CouponModel {
     required this.gradientColors,
   });
 
+  factory CouponModel.fromJson(Map<String, dynamic> json) {
+    final code = (json['code'] ?? '').toString().trim().toUpperCase();
+    final discountType = (json['discountType'] ?? 'percentage').toString();
+    final rawPercent = (json['discountPercent'] as num?)?.toDouble() ?? 10;
+    final discountPercent = discountType == 'flat' ? 100.0 : rawPercent;
+    final maxDiscount = (json['maxDiscount'] as num?)?.toDouble() ?? 50;
+    final minOrder = (json['minOrder'] as num?)?.toDouble() ?? 200;
+    final badgeText = (json['badgeText'] ?? 'OFFER').toString().trim();
+
+    List<Color> colors = const [AppColors.primary, AppColors.primaryDark];
+    if (discountType == 'flat' || badgeText.contains('MEGA')) {
+      colors = const [Color(0xFF222222), Color(0xFF424247)];
+    } else if (badgeText.contains('COMBO') || badgeText.contains('SAVE')) {
+      colors = const [AppColors.success, Color(0xFF0E7C3A)];
+    }
+
+    return CouponModel(
+      code: code,
+      title: (json['title'] ?? '$code Offer').toString(),
+      description: (json['description'] ??
+              'Spend ₹${minOrder.toStringAsFixed(0)}+ to unlock discount')
+          .toString(),
+      discountPercent: discountPercent,
+      maxDiscount: maxDiscount,
+      minOrder: minOrder,
+      badgeText: badgeText.isEmpty ? 'OFFER' : badgeText,
+      gradientColors: colors,
+    );
+  }
+
   final String code;
   final String title;
   final String description;
@@ -65,6 +95,16 @@ class DummyFoodData {
   ];
 
   static const List<CouponModel> coupons = [
+    CouponModel(
+      code: 'SAVE20',
+      title: '20% OFF Above ₹200',
+      description: 'Spend more than ₹200 and get 20% off (up to ₹100)',
+      discountPercent: 20,
+      maxDiscount: 100,
+      minOrder: 200,
+      badgeText: 'SAVE BIG',
+      gradientColors: [AppColors.success, Color(0xFF0E7C3A)],
+    ),
     CouponModel(
       code: 'FIRST20',
       title: '20% OFF First Order',

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../data/dummy_food_data.dart';
 import '../models/auth_user_model.dart';
 import '../models/category_model.dart';
 import '../models/food_model.dart';
@@ -12,6 +13,7 @@ class MenuCatalogPayload {
     required this.categories,
     required this.mealTimes,
     required this.activeMealTimes,
+    this.coupons = const [],
     this.serverTimeIst,
   });
 
@@ -19,6 +21,7 @@ class MenuCatalogPayload {
   final List<CategoryModel> categories;
   final List<MealTimeSlot> mealTimes;
   final List<MealTimeSlot> activeMealTimes;
+  final List<CouponModel> coupons;
   final String? serverTimeIst;
 }
 
@@ -195,11 +198,18 @@ class ApiService {
             .map(MealTimeSlot.fromJson)
             .toList();
 
+    final rawCoupons = (decoded['coupons'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(CouponModel.fromJson)
+        .where((c) => c.code.isNotEmpty)
+        .toList();
+
     return MenuCatalogPayload(
       products: rawProducts,
       categories: rawCategories,
       mealTimes: rawMealTimes,
       activeMealTimes: rawActiveMealTimes,
+      coupons: rawCoupons,
       serverTimeIst: decoded['serverTimeIst']?.toString(),
     );
   }

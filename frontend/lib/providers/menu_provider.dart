@@ -51,6 +51,7 @@ class MenuProvider extends ChangeNotifier {
   List<CategoryModel> _categories = List.of(DummyCategoryData.categories);
   List<FoodModel> _foods = List.of(DummyFoodData.foods);
   List<MealTimeSlot> _mealTimes = List.of(MealTimeCatalog.slots);
+  List<CouponModel> _coupons = List.of(DummyFoodData.coupons);
   String? _serverTimeIst;
   bool _isLoading = false;
   bool _isBackendConnected = false;
@@ -61,6 +62,7 @@ class MenuProvider extends ChangeNotifier {
       _categories.where((c) => c.isActive).toList(growable: false);
   List<FoodModel> get allFoods => _foods;
   List<MealTimeSlot> get mealTimes => _mealTimes;
+  List<CouponModel> get coupons => List.unmodifiable(_coupons);
   String? get serverTimeIst => _serverTimeIst;
   bool get isLoading => _isLoading;
   bool get isBackendConnected => _isBackendConnected;
@@ -322,6 +324,9 @@ class MenuProvider extends ChangeNotifier {
       _foods = payload.products;
       if (payload.mealTimes.isNotEmpty) {
         _mealTimes = payload.mealTimes;
+      }
+      if (payload.coupons.isNotEmpty) {
+        _coupons = payload.coupons;
       }
       _serverTimeIst = payload.serverTimeIst;
       _isBackendConnected = true;

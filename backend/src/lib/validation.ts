@@ -400,3 +400,42 @@ export const restaurantSettingsUpdateSchema = z.object({
   autoConfirmOrders: z.boolean().optional(),
   showUnavailableItems: z.boolean().optional(),
 });
+
+export const createCouponSchema = z.object({
+  code: trimmedString
+    .min(3, "Coupon code must be at least 3 characters.")
+    .max(24, "Coupon code cannot exceed 24 characters."),
+  title: optionalTrimmedString.default(""),
+  description: optionalTrimmedString.default(""),
+  discountType: z.enum(["percentage", "flat"]).default("percentage"),
+  discountPercent: z.coerce
+    .number()
+    .finite()
+    .positive("Discount percent must be greater than 0.")
+    .max(100, "Discount percent cannot exceed 100.")
+    .optional(),
+  maxDiscount: z.coerce
+    .number()
+    .finite()
+    .positive("Discount amount must be greater than 0."),
+  minOrder: z.coerce
+    .number()
+    .finite()
+    .min(0, "Minimum spend cannot be negative.")
+    .default(200),
+  badgeText: optionalTrimmedString.default("OFFER"),
+  isActive: z.boolean().optional().default(true),
+});
+
+export const updateCouponSchema = z.object({
+  id: trimmedString.min(1, "Coupon id is required."),
+  code: trimmedString.min(3).max(24).optional(),
+  title: optionalTrimmedString,
+  description: optionalTrimmedString,
+  discountType: z.enum(["percentage", "flat"]).optional(),
+  discountPercent: z.coerce.number().finite().positive().max(100).optional(),
+  maxDiscount: z.coerce.number().finite().positive().optional(),
+  minOrder: z.coerce.number().finite().min(0).optional(),
+  badgeText: optionalTrimmedString,
+  isActive: z.boolean().optional(),
+});

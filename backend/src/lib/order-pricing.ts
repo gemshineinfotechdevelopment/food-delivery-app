@@ -1,4 +1,5 @@
-import type { AdminCategory, AdminFoodItem } from "./admin-types";
+import type { AdminCategory, AdminCoupon, AdminFoodItem } from "./admin-types";
+import { DEFAULT_COUPONS } from "./coupon-store";
 
 export const FREE_DELIVERY_THRESHOLD = 299;
 export const STANDARD_DELIVERY_FEE = 30;
@@ -81,9 +82,26 @@ function roundMoney(value: number): number {
 function calculateServerCouponDiscount(
   subtotal: number,
   couponCode?: string | null,
+  coupons?: AdminCoupon[],
 ): number {
   const normalized = (couponCode ?? "").trim().toUpperCase();
   if (!normalized) return 0;
+
+  const catalog = coupons && coupons.length > 0 ? coupons : DEFAULT_COUPONS;
+  const activeRule = catalog.find(
+    (c) => c.isActive && c.code.trim().toUpperCase() === normalized,
+  );
+  if (activeRule) {
+    if (subtotal < activeRule.minOrder) return 0;
+    const raw =
+      activeRule.discountType === "flat" || activeRule.discountPercent >= 100
+        ? activeRule.maxDiscount
+        : subtotal * (activeRule.discountPercent / 100);
+    return roundMoney(Math.min(raw, activeRule.maxDiscount));
+  }
+
+  // Fallback to legacy static rules only when no custom catalog was passed
+  if (coupons) return 0;
   const rule = SERVER_COUPONS[normalized];
   if (!rule || subtotal < rule.minOrder) return 0;
   const raw =
@@ -104,6 +122,7 @@ export function calculateAndValidateOrderPricing(input: {
   clientTotalAmount?: number;
   foods: AdminFoodItem[];
   categories: AdminCategory[];
+  coupons?: AdminCoupon[];
 }): ServerOrderPricingResult {
   if (!Array.isArray(input.items) || input.items.length === 0) {
     return {
@@ -294,7 +313,11 @@ export function calculateAndValidateOrderPricing(input: {
       ? 0
       : STANDARD_DELIVERY_FEE;
   const tax = roundMoney(subtotal * GST_RATE);
-  const discount = calculateServerCouponDiscount(subtotal, input.couponCode);
+  const discount = calculateServerCouponDiscount(
+    subtotal,
+    input.couponCode,
+    input.coupons,
+  );
   const serverTotal = Math.max(
     0,
     roundMoney(subtotal + deliveryCharge + tax - discount),

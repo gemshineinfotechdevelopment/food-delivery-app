@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_text_styles.dart';
-import '../../data/dummy_food_data.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/menu_provider.dart';
 import '../../widgets/cart/cart_item_card.dart';
@@ -262,8 +261,9 @@ class _CartScreenState extends State<CartScreen> {
                                         textCapitalization:
                                             TextCapitalization.characters,
                                         decoration: InputDecoration(
-                                          hintText:
-                                              'Enter code (e.g. FIRST20)',
+                                          hintText: cart.availableCoupons.isNotEmpty
+                                              ? 'Enter code (e.g. ${cart.availableCoupons.first.code})'
+                                              : 'Enter coupon code',
                                           isDense: true,
                                           fillColor: AppColors.background,
                                         ),
@@ -289,11 +289,11 @@ class _CartScreenState extends State<CartScreen> {
                           height: 162,
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
-                            itemCount: DummyFoodData.coupons.length,
+                            itemCount: cart.availableCoupons.length,
                             separatorBuilder: (_, _) =>
                                 const SizedBox(width: 12),
                             itemBuilder: (context, index) {
-                              final coupon = DummyFoodData.coupons[index];
+                              final coupon = cart.availableCoupons[index];
                               return CouponCard(
                                 coupon: coupon,
                                 width: 232,

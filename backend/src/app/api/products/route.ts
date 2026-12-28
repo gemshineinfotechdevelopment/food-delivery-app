@@ -7,6 +7,7 @@ import {
   parseFoodType,
   parseTimeToMinutes,
 } from "@/lib/admin-store";
+import { listCoupons } from "@/lib/coupon-store";
 import { buildMealAvailabilityView, getIstClock } from "@/lib/meal-service";
 
 export async function GET(request: NextRequest) {
@@ -44,22 +45,24 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const [products, allCategories, allMealTimes] = await Promise.all([
-    listFoods({
-      categoryId: categoryId || undefined,
-      category: category || undefined,
-      foodType: foodTypeFilter ?? undefined,
-      mealTimeId: mealTimeId || undefined,
-      mealTime: mealTime || undefined,
-      activeMealTimeOnly: !includeOutOfTime,
-      now,
-      useLocalWallClock,
-      availableOnly: !includeUnavailable,
-      search: search || undefined,
-    }),
-    listCategories(),
-    listMealTimes(),
-  ]);
+  const [products, allCategories, allMealTimes, activeCoupons] =
+    await Promise.all([
+      listFoods({
+        categoryId: categoryId || undefined,
+        category: category || undefined,
+        foodType: foodTypeFilter ?? undefined,
+        mealTimeId: mealTimeId || undefined,
+        mealTime: mealTime || undefined,
+        activeMealTimeOnly: !includeOutOfTime,
+        now,
+        useLocalWallClock,
+        availableOnly: !includeUnavailable,
+        search: search || undefined,
+      }),
+      listCategories(),
+      listMealTimes(),
+      listCoupons({ activeOnly: true }),
+    ]);
 
   const categories = allCategories.filter((c) => c.isActive);
   const istClock = getIstClock(now, useLocalWallClock);
@@ -78,5 +81,6 @@ export async function GET(request: NextRequest) {
     categories,
     mealTimes,
     activeMealTimes,
+    coupons: activeCoupons,
   });
 }

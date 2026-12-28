@@ -8,6 +8,7 @@ import {
   listMealTimes,
   listOrders,
 } from "@/lib/admin-store";
+import { listCoupons } from "@/lib/coupon-store";
 import {
   isCustomerBlockedByPhone,
   syncCustomerFromOrder,
@@ -107,11 +108,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Fetch live products, categories, and meal times directly from PostgreSQL
-    const [foods, categories, mealTimes] = await Promise.all([
+    // Fetch live products, categories, meal times, and coupons directly from PostgreSQL
+    const [foods, categories, mealTimes, coupons] = await Promise.all([
       listFoods(),
       listCategories(),
       listMealTimes(),
+      listCoupons(),
     ]);
 
     // 1. Validate meal availability dynamically in Asia/Kolkata
@@ -138,6 +140,7 @@ export async function POST(request: NextRequest) {
       clientTotalAmount,
       foods,
       categories,
+      coupons,
     });
     if (!pricing.ok) {
       return NextResponse.json(

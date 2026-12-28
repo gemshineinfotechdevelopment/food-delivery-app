@@ -192,6 +192,23 @@ export interface SalesReportData {
   orders: AdminOrderSummary[];
 }
 
+export type CouponDiscountType = "percentage" | "flat";
+
+export interface AdminCoupon {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  discountType: CouponDiscountType;
+  discountPercent: number;
+  maxDiscount: number;
+  minOrder: number;
+  badgeText: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AdminSettings {
   restaurantName: string;
   tagline: string;

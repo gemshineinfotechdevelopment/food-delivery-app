@@ -51,6 +51,7 @@ class CartProvider extends ChangeNotifier {
     return trimmed;
   }
 
+  List<CouponModel> _availableCoupons = List.of(DummyFoodData.coupons);
   CouponModel? _appliedCoupon;
   String _selectedAddressId = '';
   String _customerName = '';
@@ -62,6 +63,7 @@ class CartProvider extends ChangeNotifier {
   List<OrderModel> get orders => List.unmodifiable(_orders);
   List<AddressModel> get addresses => List.unmodifiable(_addresses);
   List<String> get recentSearches => List.unmodifiable(_recentSearches);
+  List<CouponModel> get availableCoupons => List.unmodifiable(_availableCoupons);
   CouponModel? get appliedCoupon => _appliedCoupon;
 
   String get customerName => _customerName;
@@ -218,11 +220,27 @@ class CartProvider extends ChangeNotifier {
     }
   }
 
+  void syncCoupons(List<CouponModel> coupons) {
+    if (coupons.isEmpty) return;
+    _availableCoupons = List.of(coupons);
+    if (_appliedCoupon != null) {
+      final refreshed =
+          _cartService.findCouponByCode(_appliedCoupon!.code, _availableCoupons);
+      if (refreshed == null || subtotal < refreshed.minOrder) {
+        _appliedCoupon = null;
+      } else {
+        _appliedCoupon = refreshed;
+      }
+    }
+    notifyListeners();
+  }
+
   /// Returns null on success or a human-readable validation error message.
   String? applyCoupon(String code) {
-    final coupon = _cartService.findCouponByCode(code);
+    final coupon = _cartService.findCouponByCode(code, _availableCoupons);
     if (coupon == null) {
-      return 'Invalid coupon code. Try FIRST20, FEAST150, or SWEET15.';
+      final sampleCodes = _availableCoupons.take(3).map((c) => c.code).join(', ');
+      return 'Invalid coupon code. Try $sampleCodes.';
     }
     if (subtotal < coupon.minOrder) {
       return 'Add ₹${(coupon.minOrder - subtotal).ceil()} more to use ${coupon.code}.';
@@ -991,7 +1009,8 @@ class CartProvider extends ChangeNotifier {
 
           final couponCode = decoded['appliedCouponCode'];
           if (couponCode is String && couponCode.isNotEmpty) {
-            _appliedCoupon = _cartService.findCouponByCode(couponCode);
+            _appliedCoupon =
+                _cartService.findCouponByCode(couponCode, _availableCoupons);
             _validateCouponAfterCartChange();
           }
 

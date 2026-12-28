@@ -767,41 +767,44 @@ class _HomeScreenState extends State<HomeScreen> {
 
             // 8. Special Offers
             SliverToBoxAdapter(
-              child: FoodListSection(
-                title: 'Special Offers',
-                subtitle: 'Tap any coupon to apply in your cart',
-                child: SizedBox(
-                  height: 162,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.lg,
+              child: Selector<CartProvider, List<CouponModel>>(
+                selector: (_, cart) => cart.availableCoupons,
+                builder: (context, coupons, _) => FoodListSection(
+                  title: 'Special Offers',
+                  subtitle: 'Tap any coupon to apply in your cart',
+                  child: SizedBox(
+                    height: 162,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.lg,
+                      ),
+                      itemCount: coupons.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 14),
+                      itemBuilder: (context, index) {
+                        final coupon = coupons[index];
+                        return Selector<CartProvider, String?>(
+                          selector: (_, cart) => cart.appliedCoupon?.code,
+                          builder: (context, appliedCode, _) {
+                            return CouponCard(
+                              coupon: coupon,
+                              width: 248,
+                              isApplied: appliedCode == coupon.code,
+                              onApply: () {
+                                final error = context
+                                    .read<CartProvider>()
+                                    .applyCoupon(coupon.code);
+                                showAppSnackBar(
+                                  context,
+                                  error ??
+                                      'Coupon ${coupon.code} applied to your cart!',
+                                );
+                              },
+                            );
+                          },
+                        );
+                      },
                     ),
-                    itemCount: DummyFoodData.coupons.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 14),
-                    itemBuilder: (context, index) {
-                      final coupon = DummyFoodData.coupons[index];
-                      return Selector<CartProvider, String?>(
-                        selector: (_, cart) => cart.appliedCoupon?.code,
-                        builder: (context, appliedCode, _) {
-                          return CouponCard(
-                            coupon: coupon,
-                            width: 248,
-                            isApplied: appliedCode == coupon.code,
-                            onApply: () {
-                              final error = context
-                                  .read<CartProvider>()
-                                  .applyCoupon(coupon.code);
-                              showAppSnackBar(
-                                context,
-                                error ??
-                                    'Coupon ${coupon.code} applied to your cart!',
-                              );
-                            },
-                          );
-                        },
-                      );
-                    },
                   ),
                 ),
               ),

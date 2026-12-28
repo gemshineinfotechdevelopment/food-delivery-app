@@ -44,9 +44,13 @@ class CartService {
     return total < 0 ? 0 : total;
   }
 
-  CouponModel? findCouponByCode(String code) {
+  CouponModel? findCouponByCode(
+    String code, [
+    List<CouponModel>? availableCoupons,
+  ]) {
     final normalized = code.trim().toUpperCase();
-    for (final coupon in DummyFoodData.coupons) {
+    final catalog = availableCoupons ?? DummyFoodData.coupons;
+    for (final coupon in catalog) {
       if (coupon.code == normalized) {
         return coupon;
       }

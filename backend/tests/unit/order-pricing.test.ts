@@ -6,7 +6,7 @@ import {
   STANDARD_DELIVERY_FEE,
   calculateAndValidateOrderPricing,
 } from "@/lib/order-pricing";
-import type { AdminCategory, AdminFoodItem } from "@/lib/admin-types";
+import type { AdminCategory, AdminCoupon, AdminFoodItem } from "@/lib/admin-types";
 
 const categories: AdminCategory[] = [
   {
@@ -213,6 +213,46 @@ describe("calculateAndValidateOrderPricing", () => {
     });
     expect(capped.ok).toBe(true);
     expect(capped.discount).toBe(120);
+  });
+
+  it("applies custom settings coupon only when spend meets minimum ₹200", () => {
+    const customCoupons: AdminCoupon[] = [
+      {
+        id: "coupon_test",
+        code: "SPEND200",
+        title: "Flat ₹50 OFF",
+        description: "Spend 200+",
+        discountType: "flat",
+        discountPercent: 100,
+        maxDiscount: 50,
+        minOrder: 200,
+        badgeText: "SAVE",
+        isActive: true,
+        createdAt: "2026-12-01T10:00:00.000Z",
+        updatedAt: "2026-12-01T10:00:00.000Z",
+      },
+    ];
+
+    const underThreshold = calculateAndValidateOrderPricing({
+      items: [{ foodId: "f2", quantity: 1 }],
+      couponCode: "SPEND200",
+      foods,
+      categories,
+      coupons: customCoupons,
+    });
+    expect(underThreshold.ok).toBe(true);
+    expect(underThreshold.discount).toBe(0);
+
+    const eligible = calculateAndValidateOrderPricing({
+      items: [{ foodId: "f1", quantity: 1 }],
+      couponCode: "SPEND200",
+      foods,
+      categories,
+      coupons: customCoupons,
+    });
+    expect(eligible.ok).toBe(true);
+    expect(eligible.discount).toBe(50);
+    expect(eligible.totalAmount).toBe(265);
   });
 
   it("rejects tampered item price with 409 priceMismatch", () => {
