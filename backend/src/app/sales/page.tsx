@@ -320,9 +320,6 @@ export default function SalesPage() {
                 <th style={{ width: 110 }}>Order ID</th>
                 <th style={{ minWidth: 165 }}>Date</th>
                 <th style={{ minWidth: 165 }}>Customer</th>
-                <th style={{ minWidth: 220 }}>Items Ordered</th>
-                <th style={{ minWidth: 175 }}>Payment</th>
-                <th style={{ textAlign: "right", width: 115 }}>Amount</th>
                 <th style={{ textAlign: "right", width: 175 }}>Status</th>
                 <th style={{ textAlign: "right", width: 95 }}>Detail</th>
               </tr>
@@ -346,19 +343,6 @@ export default function SalesPage() {
                     >
                       {order.customerPhone}
                     </div>
-                  </td>
-                  <td style={{ maxWidth: 280 }}>{order.itemsSummary}</td>
-                  <td>
-                    <span className="badge-white">{order.paymentMethod}</span>
-                  </td>
-                  <td
-                    style={{
-                      textAlign: "right",
-                      whiteSpace: "nowrap",
-                      fontVariantNumeric: "tabular-nums",
-                    }}
-                  >
-                    <strong>₹{order.totalAmount.toFixed(2)}</strong>
                   </td>
                   <td>
                     <select
@@ -402,7 +386,7 @@ export default function SalesPage() {
               {!loading && paginatedOrders.length === 0 && (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={5}
                     style={{ textAlign: "center", color: "var(--text-muted)" }}
                   >
                     No orders match your selected filters.
