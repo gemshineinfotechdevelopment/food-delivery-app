@@ -491,6 +491,9 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name}
+                    {cat.categoryNumber !== undefined
+                      ? ` (ID: ${cat.categoryNumber})`
+                      : ""}
                   </option>
                 ))}
               </select>
@@ -850,7 +853,23 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
                       className="product-row-img"
                     />
                     <div className="product-row-info">
-                      <h4 className="product-row-name">{product.name}</h4>
+                      <h4
+                        className="product-row-name"
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <span>{product.name}</span>
+                        <span
+                          className="badge-red"
+                          style={{ fontSize: 11, padding: "2px 8px" }}
+                        >
+                          ID: {product.id}
+                        </span>
+                      </h4>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
                         {canEditOrDelete ? (
                           <>

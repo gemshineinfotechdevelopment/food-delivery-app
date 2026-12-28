@@ -15,6 +15,7 @@ import {
 } from "@/components/Icons";
 import { ProductImageUpload } from "@/components/ProductImageUpload";
 import type { AdminCategory, AdminFoodItem } from "@/lib/admin-types";
+import { suggestNextCategoryNumber } from "@/lib/category-numbering";
 
 export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
   const router = useRouter();
@@ -36,6 +37,7 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
     null,
   );
   const [catName, setCatName] = useState("");
+  const [catNumber, setCatNumber] = useState("");
   const [catSubtitle, setCatSubtitle] = useState("");
   const [catImageUrl, setCatImageUrl] = useState("");
   const [catIsActive, setCatIsActive] = useState(true);
@@ -85,7 +87,9 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
       if (statusFilter === "hidden" && c.isActive) return false;
       if (!q) return true;
       return (
-        c.name.toLowerCase().includes(q) || c.subtitle.toLowerCase().includes(q)
+        c.name.toLowerCase().includes(q) ||
+        c.subtitle.toLowerCase().includes(q) ||
+        String(c.categoryNumber ?? "").includes(q)
       );
     });
   }, [categories, search, statusFilter]);
@@ -94,6 +98,7 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
     setShowForm(false);
     setEditingCategoryId(null);
     setCatName("");
+    setCatNumber("");
     setCatSubtitle("");
     setCatImageUrl("");
     setCatIsActive(true);
@@ -103,6 +108,7 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
 
   function openAddCategory() {
     resetForm();
+    setCatNumber(String(suggestNextCategoryNumber(categories)));
     setNotice(null);
     setShowForm(true);
   }
@@ -112,6 +118,11 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
     resetForm();
     setEditingCategoryId(category.id);
     setCatName(category.name);
+    setCatNumber(
+      category.categoryNumber !== undefined
+        ? String(category.categoryNumber)
+        : "",
+    );
     setCatSubtitle(category.subtitle);
     setCatImageUrl(category.imageUrl);
     setCatIsActive(category.isActive);
@@ -135,6 +146,22 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
       return;
     }
 
+    const parsedNum = Number.parseInt(catNumber.trim(), 10);
+    if (!Number.isInteger(parsedNum) || parsedNum <= 0) {
+      setFormError("Please enter a valid unique Category ID number (e.g. 10, 20, 30).");
+      return;
+    }
+
+    const duplicateNumber = categories.find(
+      (c) => c.id !== editingCategoryId && c.categoryNumber === parsedNum,
+    );
+    if (duplicateNumber) {
+      setFormError(
+        `Category ID ${parsedNum} is already used by "${duplicateNumber.name}". Choose a unique number.`,
+      );
+      return;
+    }
+
     if (imageUploading) {
       setFormError("Please wait for the image upload to finish.");
       return;
@@ -148,6 +175,7 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
         body: JSON.stringify({
           ...(editingCategoryId ? { id: editingCategoryId } : {}),
           name: catName,
+          categoryNumber: parsedNum,
           subtitle: catSubtitle,
           imageUrl: catImageUrl,
           isActive: catIsActive,
@@ -320,7 +348,7 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
               <input
                 id="cat-name"
                 className="input"
-                placeholder="e.g. Idly, Dosa, Biryani"
+                placeholder="e.g. Rice, Biryani, Snacks"
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
                 required
@@ -328,6 +356,37 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
             </div>
 
             <div className="form-field">
+              <label className="form-label" htmlFor="cat-number">
+                Unique Category ID Number *
+              </label>
+              <input
+                id="cat-number"
+                type="number"
+                min={1}
+                step={1}
+                className="input"
+                placeholder="e.g. 10, 20, 30"
+                value={catNumber}
+                onChange={(e) =>
+                  setCatNumber(e.target.value.replace(/[^0-9]/g, ""))
+                }
+                required
+              />
+              <span
+                style={{
+                  display: "block",
+                  marginTop: 4,
+                  fontSize: 11.5,
+                  color: "var(--text-muted)",
+                }}
+              >
+                Products in this category get IDs starting with{" "}
+                <strong>{catNumber || "10"}</strong> (e.g.{" "}
+                {catNumber ? `${catNumber}1, ${catNumber}2, ${catNumber}3` : "101, 102, 103"}).
+              </span>
+            </div>
+
+            <div className="form-field form-field-full">
               <label className="form-label" htmlFor="cat-subtitle">
                 Subtitle
               </label>
@@ -543,9 +602,27 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
 
                     <div className="cat-card-body">
                       <div>
-                        <h3 className="card-title" style={{ margin: 0 }}>
-                          {category.name}
-                        </h3>
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 8,
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <h3 className="card-title" style={{ margin: 0 }}>
+                            {category.name}
+                          </h3>
+                          {category.categoryNumber !== undefined && (
+                            <span
+                              className="badge-red"
+                              style={{ fontWeight: 700, fontSize: 12 }}
+                            >
+                              ID: {category.categoryNumber}
+                            </span>
+                          )}
+                        </div>
                         {category.subtitle && (
                           <p
                             className="card-subtitle"

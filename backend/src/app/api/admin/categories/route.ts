@@ -30,7 +30,13 @@ export async function POST(request: NextRequest) {
     });
     if (!parsed.ok) return parsed.response;
 
-    const { name, subtitle = "", imageUrl = "", isActive } = parsed.data;
+    const {
+      name,
+      categoryNumber,
+      subtitle = "",
+      imageUrl = "",
+      isActive,
+    } = parsed.data;
     if (isDataUrl(imageUrl)) {
       return NextResponse.json(
         { error: "Base64 image data is not allowed. Please upload an image file." },
@@ -43,6 +49,7 @@ export async function POST(request: NextRequest) {
 
     const created = await createCategory({
       name,
+      categoryNumber,
       subtitle: subtitle || "Freshly curated dishes",
       imageUrl:
         imageUrl ||
@@ -53,10 +60,14 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json({ category: created }, { status: 201 });
-  } catch {
+  } catch (error) {
+    const message =
+      error instanceof Error && error.message
+        ? error.message
+        : "Invalid request payload.";
     return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 },
+      { error: message },
+      { status: message.includes("already assigned") ? 409 : 400 },
     );
   }
 }
@@ -77,6 +88,7 @@ export async function PATCH(request: NextRequest) {
     const isAvailabilityOnly =
       body.isActive !== undefined &&
       body.name === undefined &&
+      body.categoryNumber === undefined &&
       body.subtitle === undefined &&
       body.imageUrl === undefined &&
       body.mealTimeIds === undefined &&
@@ -107,6 +119,9 @@ export async function PATCH(request: NextRequest) {
 
     const updated = await updateCategory(id, {
       ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(body.categoryNumber !== undefined
+        ? { categoryNumber: body.categoryNumber }
+        : {}),
       ...(body.subtitle !== undefined ? { subtitle: body.subtitle } : {}),
       ...(body.imageUrl !== undefined ? { imageUrl: body.imageUrl } : {}),
       ...(mealTimeIds !== undefined ? { mealTimeIds } : {}),
@@ -128,10 +143,14 @@ export async function PATCH(request: NextRequest) {
       await deleteStoredProductImage(existingCategory.imageUrl);
     }
     return NextResponse.json({ category: updated });
-  } catch {
+  } catch (error) {
+    const message =
+      error instanceof Error && error.message
+        ? error.message
+        : "Invalid request payload.";
     return NextResponse.json(
-      { error: "Invalid request payload." },
-      { status: 400 },
+      { error: message },
+      { status: message.includes("already assigned") ? 409 : 400 },
     );
   }
 }

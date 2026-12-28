@@ -21,6 +21,7 @@ import type {
   AdminMealTime,
   FoodType,
 } from "@/lib/admin-types";
+import { generateNextProductId } from "@/lib/category-numbering";
 
 function FoodTypeBadge({ foodType }: { foodType: FoodType }) {
   const isVeg = foodType === "veg";
@@ -296,6 +297,14 @@ export function CategoryProductsView({
   }, [products, search, dietFilter, availabilityFilter]);
 
   const categoryTitle = category?.name ?? categoryId;
+  const categoryNumberLabel =
+    category?.categoryNumber !== undefined
+      ? `Category ID: ${category.categoryNumber}`
+      : `ID: ${categoryId}`;
+  const previewProductId =
+    !editingId && category?.categoryNumber !== undefined
+      ? generateNextProductId(category.categoryNumber, products, categoryId)
+      : null;
 
   return (
     <AdminShell
@@ -310,8 +319,8 @@ export function CategoryProductsView({
       backLabel={showForm ? `Back to ${categoryTitle}` : "All Categories"}
       subtitle={
         showForm
-          ? `Category: ${categoryTitle} (automatically assigned)`
-          : `${products.length} total ${products.length === 1 ? "product" : "products"} in ${categoryTitle}`
+          ? `${categoryNumberLabel} • ${editingId ? `Product ID: ${editingId}` : `New Product ID: ${previewProductId ?? "auto"}`}`
+          : `${categoryNumberLabel} • ${products.length} total ${products.length === 1 ? "product" : "products"} in ${categoryTitle}`
       }
       action={
         showForm ? (
@@ -376,7 +385,16 @@ export function CategoryProductsView({
                   : `Add Product to ${categoryTitle}`}
               </h3>
               <p className="card-subtitle">
-                Automatically saved with category_id = <code>{categoryId}</code>
+                {editingId ? (
+                  <>
+                    Product ID: <code>{editingId}</code> ({categoryNumberLabel})
+                  </>
+                ) : (
+                  <>
+                    {categoryNumberLabel} &rarr; Auto-generated Product ID:{" "}
+                    <code>{previewProductId ?? "auto"}</code>
+                  </>
+                )}
               </p>
             </div>
             <button type="button" className="btn-outline" onClick={closeForm}>
@@ -419,7 +437,11 @@ export function CategoryProductsView({
               <input
                 id="cat-only-cat-display"
                 className="input"
-                value={categoryTitle}
+                value={
+                  category?.categoryNumber !== undefined
+                    ? `${categoryTitle} (ID: ${category.categoryNumber})`
+                    : categoryTitle
+                }
                 disabled
               />
             </div>
@@ -691,7 +713,23 @@ export function CategoryProductsView({
                       </div>
                     )}
                     <div style={{ minWidth: 0 }}>
-                      <div className="table-cell-title">{product.name}</div>
+                      <div
+                        className="table-cell-title"
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <span>{product.name}</span>
+                        <span
+                          className="badge-red"
+                          style={{ fontSize: 11, padding: "2px 8px" }}
+                        >
+                          ID: {product.id}
+                        </span>
+                      </div>
                     </div>
                   </div>
 

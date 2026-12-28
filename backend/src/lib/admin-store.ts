@@ -22,6 +22,12 @@ import {
   parseTimeToMinutes,
   validateScheduleWindow,
 } from "./meal-service";
+import {
+  ensureUniqueCategoryNumbers,
+  generateNextProductId,
+  normalizeCategoryNumber,
+  suggestNextCategoryNumber,
+} from "./category-numbering";
 import { seedSupabaseAdminUsers } from "./admin-users-store";
 import { getSupabaseServerClient, isSupabaseConfigured } from "./supabase";
 
@@ -599,8 +605,44 @@ const DATA_DIR = process.env.VERCEL
   ? path.join(os.tmpdir(), "spicecraft-data")
   : path.join(process.cwd(), ".data");
 const DATA_FILE = path.join(DATA_DIR, "admin-db.json");
+const CATEGORY_NUMBERS_FILE = path.join(DATA_DIR, "category-numbers.json");
 
 let memoryFallback: AdminDatabase = structuredClone(INITIAL_DATABASE);
+let memoryCategoryNumbers: Record<string, number> = {};
+
+function readCategoryNumbersMap(): Record<string, number> {
+  try {
+    if (!fs.existsSync(CATEGORY_NUMBERS_FILE)) {
+      return { ...memoryCategoryNumbers };
+    }
+    const raw = fs.readFileSync(CATEGORY_NUMBERS_FILE, "utf8");
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") {
+      return { ...memoryCategoryNumbers };
+    }
+    const next: Record<string, number> = {};
+    for (const [key, val] of Object.entries(parsed)) {
+      const num = normalizeCategoryNumber(val);
+      if (num !== undefined) next[key] = num;
+    }
+    memoryCategoryNumbers = next;
+    return { ...next };
+  } catch {
+    return { ...memoryCategoryNumbers };
+  }
+}
+
+function writeCategoryNumberEntry(categoryId: string, num: number): void {
+  const current = readCategoryNumbersMap();
+  current[categoryId] = num;
+  memoryCategoryNumbers = current;
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(CATEGORY_NUMBERS_FILE, JSON.stringify(current, null, 2));
+  } catch {
+    // Keep memory fallback on read-only FS
+  }
+}
 
 function slugifyCategory(value: string): string {
   return value
@@ -817,9 +859,12 @@ function normalizeCategory(
         ? fallbackResolved
         : mealTimesCatalog.slice(0, 1);
 
+  const categoryNumber = normalizeCategoryNumber(raw.categoryNumber);
+
   return {
     id,
     name,
+    ...(categoryNumber !== undefined ? { categoryNumber } : {}),
     subtitle: typeof raw.subtitle === "string" ? raw.subtitle.trim() : "",
     imageUrl: typeof raw.imageUrl === "string" ? raw.imageUrl.trim() : "",
     mealTimeIds: finalMealTimes.map((mt) => mt.id),
@@ -845,9 +890,12 @@ function readLocalDb(): AdminDatabase {
       Array.isArray(parsed.mealTimes) && parsed.mealTimes.length > 0
         ? parsed.mealTimes.map((mt) => normalizeMealTime(mt))
         : structuredClone(INITIAL_DATABASE.mealTimes);
-    const categories = Array.isArray(parsed.categories)
-      ? parsed.categories.map((cat) => normalizeCategory(cat, mealTimes))
-      : structuredClone(INITIAL_DATABASE.categories);
+    const categories = ensureUniqueCategoryNumbers(
+      Array.isArray(parsed.categories)
+        ? parsed.categories.map((cat) => normalizeCategory(cat, mealTimes))
+        : structuredClone(INITIAL_DATABASE.categories),
+      readCategoryNumbersMap(),
+    );
     const foods = Array.isArray(parsed.foods)
       ? parsed.foods.map((item) => normalizeFoodItem(item, categories, mealTimes))
       : structuredClone(INITIAL_DATABASE.foods);
@@ -1122,19 +1170,23 @@ async function fetchDbFromSource(): Promise<AdminDatabase> {
       catMealMap.set(String(link.category_id), list);
     }
 
-    const categories: AdminCategory[] = (catRes.data ?? []).map((row) =>
-      normalizeCategory(
-        {
-          id: String(row.id),
-          name: String(row.name),
-          subtitle: String(row.subtitle ?? ""),
-          imageUrl: String(row.image_url ?? ""),
-          mealTimeIds: catMealMap.get(String(row.id)) ?? [],
-          isActive: Boolean(row.is_active),
-          createdAt: String(row.created_at ?? new Date().toISOString()),
-        },
-        mealTimes,
+    const categories: AdminCategory[] = ensureUniqueCategoryNumbers(
+      (catRes.data ?? []).map((row) =>
+        normalizeCategory(
+          {
+            id: String(row.id),
+            name: String(row.name),
+            categoryNumber: normalizeCategoryNumber(row.category_number),
+            subtitle: String(row.subtitle ?? ""),
+            imageUrl: String(row.image_url ?? ""),
+            mealTimeIds: catMealMap.get(String(row.id)) ?? [],
+            isActive: Boolean(row.is_active),
+            createdAt: String(row.created_at ?? new Date().toISOString()),
+          },
+          mealTimes,
+        ),
       ),
+      readCategoryNumbersMap(),
     );
 
     const prodMealMap = new Map<string, string[]>();
@@ -1352,12 +1404,31 @@ export async function createCategory(
     AdminCategory,
     "id" | "createdAt" | "mealTimeIds" | "mealTimes"
   > & {
+    categoryNumber?: number;
     mealTimeIds?: string[];
     mealTimes?: string[];
   },
 ): Promise<AdminCategory> {
   const db = await readDb({ bypassCache: true });
   const slug = slugifyCategory(input.name);
+  const requestedNumber = normalizeCategoryNumber(input.categoryNumber);
+
+  if (requestedNumber !== undefined) {
+    const duplicateNum = db.categories.find(
+      (c) => c.categoryNumber === requestedNumber,
+    );
+    if (duplicateNum) {
+      throw new Error(
+        `Category number ${requestedNumber} is already assigned to "${duplicateNum.name}".`,
+      );
+    }
+  }
+
+  const categoryNumber =
+    requestedNumber ?? suggestNextCategoryNumber(db.categories);
+  const numericIdCandidate = String(categoryNumber);
+  const idTaken = db.categories.some((c) => c.id === numericIdCandidate);
+
   const resolvedMealTimes = resolveMealTimeList(
     input.mealTimeIds,
     input.mealTimes,
@@ -1376,8 +1447,9 @@ export async function createCategory(
         : db.mealTimes.slice(0, 1);
 
   const category: AdminCategory = {
-    id: `${slug || "cat"}_${Date.now()}`,
+    id: idTaken ? `${slug || "cat"}_${Date.now()}` : numericIdCandidate,
     name: input.name.trim(),
+    categoryNumber,
     subtitle: input.subtitle.trim(),
     imageUrl: input.imageUrl.trim(),
     mealTimeIds: finalMealTimes.map((mt) => mt.id),
@@ -1386,18 +1458,35 @@ export async function createCategory(
     createdAt: new Date().toISOString(),
   };
 
+  writeCategoryNumberEntry(category.id, categoryNumber);
+
   const supabase = (await isSupabaseSchemaReady())
     ? getSupabaseServerClient()
     : null;
   if (supabase) {
-    await supabase.from("categories").insert({
-      id: category.id,
-      name: category.name,
-      subtitle: category.subtitle,
-      image_url: category.imageUrl,
-      is_active: category.isActive,
-      created_at: category.createdAt,
-    });
+    const { error: insertWithNumErr } = await supabase
+      .from("categories")
+      .insert({
+        id: category.id,
+        name: category.name,
+        category_number: categoryNumber,
+        subtitle: category.subtitle,
+        image_url: category.imageUrl,
+        is_active: category.isActive,
+        created_at: category.createdAt,
+      });
+
+    if (insertWithNumErr) {
+      // Fallback if DB column `category_number` has not been migrated yet
+      await supabase.from("categories").insert({
+        id: category.id,
+        name: category.name,
+        subtitle: category.subtitle,
+        image_url: category.imageUrl,
+        is_active: category.isActive,
+        created_at: category.createdAt,
+      });
+    }
     if (category.mealTimeIds.length > 0) {
       await supabase.from("category_meal_times").insert(
         category.mealTimeIds.map((mtId) => ({
@@ -1427,6 +1516,27 @@ export async function updateCategory(
   const index = db.categories.findIndex((c) => c.id === id);
   if (index < 0) return null;
   const existing = db.categories[index];
+
+  const requestedNumber =
+    patch.categoryNumber !== undefined
+      ? normalizeCategoryNumber(patch.categoryNumber)
+      : undefined;
+  if (patch.categoryNumber !== undefined && requestedNumber === undefined) {
+    throw new Error("Category number must be a positive whole number.");
+  }
+  if (requestedNumber !== undefined) {
+    const duplicateNum = db.categories.find(
+      (c) => c.id !== id && c.categoryNumber === requestedNumber,
+    );
+    if (duplicateNum) {
+      throw new Error(
+        `Category number ${requestedNumber} is already assigned to "${duplicateNum.name}".`,
+      );
+    }
+  }
+
+  const nextCategoryNumber = requestedNumber ?? existing.categoryNumber;
+
   const hasMealTimePatch =
     patch.mealTimeIds !== undefined || patch.mealTimes !== undefined;
   const resolvedMealTimes = hasMealTimePatch
@@ -1436,6 +1546,9 @@ export async function updateCategory(
   const updated: AdminCategory = {
     ...existing,
     ...patch,
+    ...(nextCategoryNumber !== undefined
+      ? { categoryNumber: nextCategoryNumber }
+      : {}),
     name: patch.name !== undefined ? patch.name.trim() : existing.name,
     subtitle:
       patch.subtitle !== undefined ? patch.subtitle.trim() : existing.subtitle,
@@ -1445,19 +1558,38 @@ export async function updateCategory(
     mealTimes: resolvedMealTimes.map((mt) => mt.name),
   };
 
+  if (nextCategoryNumber !== undefined) {
+    writeCategoryNumberEntry(id, nextCategoryNumber);
+  }
+
   const supabase = (await isSupabaseSchemaReady())
     ? getSupabaseServerClient()
     : null;
   if (supabase) {
-    await supabase
+    const { error: updateWithNumErr } = await supabase
       .from("categories")
       .update({
         name: updated.name,
+        ...(nextCategoryNumber !== undefined
+          ? { category_number: nextCategoryNumber }
+          : {}),
         subtitle: updated.subtitle,
         image_url: updated.imageUrl,
         is_active: updated.isActive,
       })
       .eq("id", id);
+
+    if (updateWithNumErr && nextCategoryNumber !== undefined) {
+      await supabase
+        .from("categories")
+        .update({
+          name: updated.name,
+          subtitle: updated.subtitle,
+          image_url: updated.imageUrl,
+          is_active: updated.isActive,
+        })
+        .eq("id", id);
+    }
 
     if (hasMealTimePatch) {
       await supabase
@@ -1949,8 +2081,18 @@ export async function createFood(
       ? Math.round(input.originalPrice * 100) / 100
       : undefined;
 
+  const resolvedCategoryNumber =
+    matchedCat?.categoryNumber ??
+    normalizeCategoryNumber(input.category_id) ??
+    suggestNextCategoryNumber(db.categories);
+  const generatedId = generateNextProductId(
+    resolvedCategoryNumber,
+    db.foods,
+    input.category_id,
+  );
+
   const food: AdminFoodItem = {
-    id: `f_${Date.now()}`,
+    id: generatedId,
     name: input.name.trim(),
     description: input.description.trim(),
     price: cleanPrice,
