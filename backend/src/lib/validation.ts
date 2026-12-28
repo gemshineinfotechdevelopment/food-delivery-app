@@ -189,6 +189,12 @@ export const adminCustomersPatchSchema = z.preprocess((val) => {
 
 export const createCategorySchema = z.object({
   name: trimmedString.min(1, "Category name is required."),
+  categoryNumber: z.coerce
+    .number()
+    .int("Category number must be a whole positive number.")
+    .positive("Category number must be a positive number.")
+    .max(999999, "Category number is too large.")
+    .optional(),
   subtitle: optionalTrimmedString,
   imageUrl: optionalTrimmedString,
   isActive: z.boolean().optional().default(true),
@@ -200,6 +206,12 @@ export const createCategorySchema = z.object({
 export const updateCategorySchema = z.object({
   id: z.string().min(1, "Category id is required."),
   name: z.string().optional(),
+  categoryNumber: z.coerce
+    .number()
+    .int("Category number must be a whole positive number.")
+    .positive("Category number must be a positive number.")
+    .max(999999, "Category number is too large.")
+    .optional(),
   subtitle: z.string().optional(),
   imageUrl: z.string().optional(),
   isActive: z.boolean().optional(),

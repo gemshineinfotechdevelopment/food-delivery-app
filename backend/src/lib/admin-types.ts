@@ -5,6 +5,7 @@ export type MealManualOverride = "auto" | "enabled" | "disabled";
 export interface AdminCategory {
   id: string;
   name: string;
+  categoryNumber?: number;
   subtitle: string;
   imageUrl: string;
   mealTimeIds: string[];
@@ -56,6 +57,7 @@ export interface MealAvailabilityView {
 
 export interface AdminFoodItem {
   id: string;
+  productNumber?: string;
   name: string;
   description: string;
   price: number;
