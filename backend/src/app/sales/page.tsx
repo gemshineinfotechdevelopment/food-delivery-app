@@ -317,11 +317,11 @@ export default function SalesPage() {
           <table className="data-table">
             <thead>
               <tr>
-                <th style={{ width: "18%" }}>Order ID</th>
-                <th style={{ width: "22%" }}>Date</th>
-                <th style={{ width: "26%" }}>Customer</th>
-                <th style={{ width: "20%" }}>Status</th>
-                <th style={{ width: "14%", textAlign: "right" }}>Detail</th>
+                <th style={{ width: 96, whiteSpace: "nowrap" }}>Order ID</th>
+                <th style={{ width: 155, whiteSpace: "nowrap" }}>Date</th>
+                <th>Customer</th>
+                <th style={{ width: 170 }}>Status</th>
+                <th style={{ width: 96, textAlign: "right" }}>Detail</th>
               </tr>
             </thead>
             <tbody>
