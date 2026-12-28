@@ -6,12 +6,17 @@ import { useEffect, useMemo, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
 import {
   CategoriesIcon,
+  CloseIcon,
   DashboardIcon,
   FoodIcon,
   ReportIcon,
   SalesReportIcon,
 } from "@/components/Icons";
-import type { OrderStatus, SalesReportData } from "@/lib/admin-types";
+import type {
+  AdminOrderSummary,
+  OrderStatus,
+  SalesReportData,
+} from "@/lib/admin-types";
 
 const STATUS_OPTIONS: { value: OrderStatus; label: string }[] = [
   { value: "placed", label: "Order Placed" },
@@ -35,7 +40,20 @@ export default function SalesPage() {
   const [paymentFilter, setPaymentFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [selectedOrder, setSelectedOrder] =
+    useState<AdminOrderSummary | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedOrder) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setSelectedOrder(null);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedOrder]);
 
   useEffect(() => {
     let active = true;
@@ -306,6 +324,7 @@ export default function SalesPage() {
                 <th style={{ minWidth: 175 }}>Payment</th>
                 <th style={{ textAlign: "right", width: 115 }}>Amount</th>
                 <th style={{ textAlign: "right", width: 175 }}>Status</th>
+                <th style={{ textAlign: "right", width: 95 }}>Detail</th>
               </tr>
             </thead>
             <tbody>
@@ -368,12 +387,22 @@ export default function SalesPage() {
                       ))}
                     </select>
                   </td>
+                  <td style={{ textAlign: "right" }}>
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      style={{ padding: "6px 12px", fontSize: 13 }}
+                      onClick={() => setSelectedOrder(order)}
+                    >
+                      Detail
+                    </button>
+                  </td>
                 </tr>
               ))}
               {!loading && paginatedOrders.length === 0 && (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     style={{ textAlign: "center", color: "var(--text-muted)" }}
                   >
                     No orders match your selected filters.
@@ -420,6 +449,81 @@ export default function SalesPage() {
           </div>
         )}
       </section>
+
+      {selectedOrder && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setSelectedOrder(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Order details for order ${selectedOrder.id}`}
+        >
+          <div
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 500 }}
+          >
+            <div className="modal-header">
+              <div>
+                <h3 className="card-title">Order Details</h3>
+                <p className="card-subtitle">
+                  Order #{selectedOrder.id} • {selectedOrder.orderDate}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setSelectedOrder(null)}
+                aria-label="Close order details"
+              >
+                <CloseIcon />
+              </button>
+            </div>
+
+            <div className="modal-body">
+              <div className="order-detail-grid">
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Items Ordered</span>
+                  <span className="order-detail-value">
+                    {selectedOrder.itemsSummary || "—"}
+                  </span>
+                </div>
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Payment</span>
+                  <span className="order-detail-value">
+                    {selectedOrder.paymentMethod || "—"}
+                  </span>
+                </div>
+                <div className="order-detail-row">
+                  <span className="order-detail-label">Amount</span>
+                  <span
+                    className="order-detail-value"
+                    style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}
+                  >
+                    ₹{selectedOrder.totalAmount.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  marginTop: 18,
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => setSelectedOrder(null)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </AdminShell>
   );
 }
