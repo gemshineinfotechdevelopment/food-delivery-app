@@ -76,6 +76,28 @@ describe("category numbering and sequential product IDs", () => {
     expect(biryani3).toBe("203");
   });
 
+  it("continues 10 -> 101..109, 110, 111 (not 1010) and 20 -> 201..209, 210, 211", () => {
+    const foods: Array<{ id: string; category_id: string }> = [];
+    for (let i = 1; i <= 11; i += 1) {
+      const next = generateNextProductId(10, foods, "rice");
+      expect(next).toBe(String(100 + i));
+      foods.push({ id: next, category_id: "rice" });
+    }
+    expect(foods.slice(8).map((f) => f.id)).toEqual(["109", "110", "111"]);
+
+    const biryaniFoods: Array<{ id: string; category_id: string }> = [];
+    for (let i = 1; i <= 11; i += 1) {
+      const next = generateNextProductId(20, biryaniFoods, "biryani");
+      expect(next).toBe(String(200 + i));
+      biryaniFoods.push({ id: next, category_id: "biryani" });
+    }
+    expect(biryaniFoods.slice(8).map((f) => f.id)).toEqual([
+      "209",
+      "210",
+      "211",
+    ]);
+  });
+
   it("never collides when products are deleted or share a leading digit", () => {
     const foods = [
       { id: "101", category_id: "rice" },
@@ -158,13 +180,13 @@ describe("category numbering and sequential product IDs", () => {
     const numbered = assignCategoryProductNumbers(foods, categories);
     expect(numbered.map((f) => f.productNumber)).toEqual(["501", "502", "201"]);
 
-    const sorted = [...numbered, { ...numbered[0], id: "x", productNumber: "1010" }]
+    const sorted = [...numbered, { ...numbered[0], id: "x", productNumber: "510" }]
       .sort(compareProductsByNumber);
     expect(sorted.map((f) => f.productNumber)).toEqual([
       "201",
       "501",
       "502",
-      "1010",
+      "510",
     ]);
   });
 });

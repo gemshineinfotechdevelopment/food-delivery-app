@@ -21,7 +21,10 @@ import type {
   AdminMealTime,
   FoodType,
 } from "@/lib/admin-types";
-import { compareProductsByNumber } from "@/lib/category-numbering";
+import {
+  compareProductsByNumber,
+  generateNextProductId,
+} from "@/lib/category-numbering";
 
 function FoodTypeBadge({ foodType }: { foodType: FoodType }) {
   const isVeg = foodType === "veg";
@@ -310,7 +313,7 @@ export function CategoryProductsView({
       : `ID: ${categoryId}`;
   const previewProductId =
     !editingId && category?.categoryNumber !== undefined
-      ? `${category.categoryNumber}${products.length + 1}`
+      ? generateNextProductId(category.categoryNumber, products, categoryId)
       : null;
 
   return (

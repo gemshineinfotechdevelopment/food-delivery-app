@@ -380,9 +380,13 @@ export function CategoriesView({ role = "super-admin" }: { role?: PanelRole }) {
                   color: "var(--text-muted)",
                 }}
               >
-                Products in this category get IDs starting with{" "}
-                <strong>{catNumber || "10"}</strong> (e.g.{" "}
-                {catNumber ? `${catNumber}1, ${catNumber}2, ${catNumber}3` : "101, 102, 103"}).
+                Products in this category get sequential IDs:{" "}
+                <strong>
+                  {catNumber
+                    ? `${Number(catNumber) * 10 + 1}, ${Number(catNumber) * 10 + 2}, ... ${Number(catNumber) * 10 + 10}, ${Number(catNumber) * 10 + 11}`
+                    : "101, 102, ... 110, 111"}
+                </strong>
+                .
               </span>
             </div>
 

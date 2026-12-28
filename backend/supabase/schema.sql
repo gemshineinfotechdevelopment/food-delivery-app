@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS category_meal_times (
 
 CREATE TABLE IF NOT EXISTS products (
   id VARCHAR(120) PRIMARY KEY,
+  product_number VARCHAR(40),
   name VARCHAR(180) NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   price NUMERIC(10, 2) NOT NULL CHECK (price > 0),

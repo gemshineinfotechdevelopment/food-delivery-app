@@ -121,8 +121,8 @@ export function ensureUniqueCategoryNumbers(
 }
 
 /**
- * Generates sequential product IDs prefixed with the category's unique number:
- * e.g. Category 10 -> "101", "102", "103"; Category 20 -> "201", "202", "203".
+ * Generates sequential product IDs using `categoryNumber * 10 + seq`:
+ * e.g. Category 10 -> "101".."109", "110", "111"; Category 20 -> "201".."209", "210", "211".
  */
 export function generateNextProductId(
   categoryNumber: number,
@@ -133,7 +133,7 @@ export function generateNextProductId(
   }>,
   categoryId?: string,
 ): string {
-  const prefix = String(categoryNumber);
+  const base = categoryNumber * 10;
   const usedIds = new Set<string>();
   for (const f of existingFoods) {
     usedIds.add(String(f.id).trim());
@@ -147,11 +147,11 @@ export function generateNextProductId(
     }
 
     for (const candidateVal of [food.productNumber, food.id]) {
-      const foodId = typeof candidateVal === "string" ? candidateVal.trim() : "";
-      if (!foodId.startsWith(prefix)) continue;
-      const suffix = foodId.slice(prefix.length);
-      if (/^[1-9]\d*$/.test(suffix)) {
-        const seq = Number.parseInt(suffix, 10);
+      const raw = typeof candidateVal === "string" ? candidateVal.trim() : "";
+      if (!/^\d+$/.test(raw)) continue;
+      const numeric = Number.parseInt(raw, 10);
+      if (numeric > base) {
+        const seq = numeric - base;
         if (seq > maxSeq) {
           maxSeq = seq;
         }
@@ -160,19 +160,19 @@ export function generateNextProductId(
   }
 
   let nextSeq = maxSeq + 1;
-  let candidate = `${prefix}${nextSeq}`;
+  let candidate = String(base + nextSeq);
   while (usedIds.has(candidate)) {
     nextSeq += 1;
-    candidate = `${prefix}${nextSeq}`;
+    candidate = String(base + nextSeq);
   }
   return candidate;
 }
 
 /**
- * Assigns dynamic category-prefixed `productNumber` (`101`, `102`, `103`...)
- * to every product based on its category's current `categoryNumber`.
+ * Assigns dynamic `productNumber` (`categoryNumber * 10 + pos`) ->
+ * `101..109, 110, 111...` for Category 10; `201..209, 210, 211...` for Category 20.
  * Whenever a category's number changes (e.g. 10 -> 50), all its products
- * immediately reflect 501, 502, 503... while preserving DB primary keys.
+ * immediately reflect 501..509, 510, 511... while preserving DB primary keys.
  */
 export function assignCategoryProductNumbers(
   foods: AdminFoodItem[],
@@ -187,7 +187,7 @@ export function assignCategoryProductNumbers(
   }
 
   // Group indices by category and sort oldest-first within each category so
-  // product 1 gets 101, product 2 gets 102, product 3 gets 103 deterministically.
+  // product 1..9 get 101..109, product 10 gets 110, product 11 gets 111.
   const indicesByCat = new Map<string, number[]>();
   foods.forEach((food, idx) => {
     const list = indicesByCat.get(food.category_id) ?? [];
@@ -208,8 +208,9 @@ export function assignCategoryProductNumbers(
       return foods[a].id.localeCompare(foods[b].id);
     });
 
+    const base = catNum * 10;
     sortedIndices.forEach((foodIdx, pos) => {
-      assignedNumbers[foodIdx] = `${catNum}${pos + 1}`;
+      assignedNumbers[foodIdx] = String(base + (pos + 1));
     });
   }
 

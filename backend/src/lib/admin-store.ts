@@ -1203,6 +1203,10 @@ async function fetchDbFromSource(): Promise<AdminDatabase> {
       normalizeFoodItem(
         {
           id: String(row.id),
+          ...(typeof row.product_number === "string" &&
+          row.product_number.trim()
+            ? { productNumber: row.product_number.trim() }
+            : {}),
           name: String(row.name),
           description: String(row.description ?? ""),
           price: Number(row.price ?? 100),
@@ -1607,6 +1611,29 @@ export async function updateCategory(
             meal_time_id: mtId,
           })),
         );
+      }
+    }
+
+    if (
+      nextCategoryNumber !== undefined &&
+      nextCategoryNumber !== existing.categoryNumber
+    ) {
+      const catFoods = db.foods
+        .filter((f) => f.category_id === id)
+        .sort((a, b) => {
+          const ca = a.createdAt ?? "";
+          const cb = b.createdAt ?? "";
+          if (ca !== cb) return ca.localeCompare(cb);
+          return a.id.localeCompare(b.id);
+        });
+      const base = nextCategoryNumber * 10;
+      for (let i = 0; i < catFoods.length; i += 1) {
+        const nextNum = String(base + (i + 1));
+        const { error: prodNumErr } = await supabase
+          .from("products")
+          .update({ product_number: nextNum })
+          .eq("id", catFoods[i].id);
+        if (prodNumErr) break;
       }
     }
     invalidateDbCache();
@@ -2095,14 +2122,9 @@ export async function createFood(
     input.category_id,
   );
 
-  const sameCatCount = db.foods.filter(
-    (f) => f.category_id === input.category_id,
-  ).length;
-  const generatedNumber = `${resolvedCategoryNumber}${sameCatCount + 1}`;
-
   const food: AdminFoodItem = {
     id: generatedId,
-    productNumber: generatedNumber,
+    productNumber: generatedId,
     name: input.name.trim(),
     description: input.description.trim(),
     price: cleanPrice,
@@ -2129,7 +2151,7 @@ export async function createFood(
     ? getSupabaseServerClient()
     : null;
   if (supabase) {
-    const { error: insertErr } = await supabase.from("products").insert({
+    const baseInsertPayload = {
       id: food.id,
       name: food.name,
       description: food.description,
@@ -2146,7 +2168,15 @@ export async function createFood(
       is_best_seller: food.isBestSeller,
       is_recommended: food.isRecommended,
       created_at: food.createdAt,
+    };
+    let { error: insertErr } = await supabase.from("products").insert({
+      ...baseInsertPayload,
+      product_number: food.productNumber,
     });
+    if (insertErr && insertErr.message.includes("product_number")) {
+      const retry = await supabase.from("products").insert(baseInsertPayload);
+      insertErr = retry.error;
+    }
     if (insertErr) {
       throw new Error(`Failed to save product to PostgreSQL: ${insertErr.message}`);
     }
@@ -2205,8 +2235,20 @@ export async function updateFood(
       ? resolveMealTimeList(patch.mealTimeIds, undefined, db.mealTimes)
       : resolveMealTimeList(existing.mealTimeIds, existing.mealTimes, db.mealTimes);
 
+  const categoryChanged = nextCategoryId !== existing.category_id;
+  const resolvedCategoryNumber =
+    matchedCat?.categoryNumber ??
+    normalizeCategoryNumber(nextCategoryId) ??
+    suggestNextCategoryNumber(db.categories);
+  const nextProductNumber = categoryChanged
+    ? generateNextProductId(resolvedCategoryNumber, db.foods, nextCategoryId)
+    : existing.productNumber;
+
   const updated: AdminFoodItem = {
     ...existing,
+    ...(nextProductNumber !== undefined
+      ? { productNumber: nextProductNumber }
+      : {}),
     ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
     ...(patch.description !== undefined
       ? { description: patch.description.trim() }
@@ -2255,24 +2297,38 @@ export async function updateFood(
     ? getSupabaseServerClient()
     : null;
   if (supabase) {
-    const { error: updateErr } = await supabase
+    const baseUpdatePayload = {
+      name: updated.name,
+      description: updated.description,
+      price: updated.price,
+      original_price: updated.originalPrice ?? null,
+      category_id: updated.category_id,
+      food_type: updated.food_type,
+      image_url: updated.imageUrl,
+      prep_time: updated.prepTime,
+      badge: updated.badge ?? null,
+      is_available: updated.isAvailable,
+      is_popular: updated.isPopular,
+      is_best_seller: updated.isBestSeller,
+      is_recommended: updated.isRecommended,
+    };
+    let { error: updateErr } = await supabase
       .from("products")
       .update({
-        name: updated.name,
-        description: updated.description,
-        price: updated.price,
-        original_price: updated.originalPrice ?? null,
-        category_id: updated.category_id,
-        food_type: updated.food_type,
-        image_url: updated.imageUrl,
-        prep_time: updated.prepTime,
-        badge: updated.badge ?? null,
-        is_available: updated.isAvailable,
-        is_popular: updated.isPopular,
-        is_best_seller: updated.isBestSeller,
-        is_recommended: updated.isRecommended,
+        ...baseUpdatePayload,
+        ...(updated.productNumber !== undefined
+          ? { product_number: updated.productNumber }
+          : {}),
       })
       .eq("id", id);
+
+    if (updateErr && updateErr.message.includes("product_number")) {
+      const retry = await supabase
+        .from("products")
+        .update(baseUpdatePayload)
+        .eq("id", id);
+      updateErr = retry.error;
+    }
 
     if (updateErr) {
       throw new Error(`Failed to update product in PostgreSQL: ${updateErr.message}`);
