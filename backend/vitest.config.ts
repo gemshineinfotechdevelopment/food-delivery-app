@@ -9,7 +9,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["tests/unit/**/*.test.{ts,tsx}"],
+    include: ["tests/{unit,integration}/**/*.test.{ts,tsx}"],
     clearMocks: true,
     restoreMocks: true,
   },
