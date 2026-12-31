@@ -792,6 +792,7 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
 
           {!loadingProducts && visibleProducts.length > 0 && (
             <div className="products-col-header">
+              <span>Product ID</span>
               <span>Product</span>
               <span>Category</span>
               <span>Meal Time</span>
@@ -849,6 +850,12 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
             <div className="products-rows">
               {visibleProducts.map((product) => (
                 <article key={product.id} className="product-row">
+                  <div className="product-row-id">
+                    <span className="product-id-pill">
+                      {product.productNumber ?? product.id}
+                    </span>
+                  </div>
+
                   <div className="product-row-left">
                     <ProductThumb
                       src={product.imageUrl}
@@ -856,23 +863,7 @@ export function ProductsView({ role = "super-admin" }: { role?: PanelRole }) {
                       className="product-row-img"
                     />
                     <div className="product-row-info">
-                      <h4
-                        className="product-row-name"
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 8,
-                          flexWrap: "wrap",
-                        }}
-                      >
-                        <span>{product.name}</span>
-                        <span
-                          className="badge-red"
-                          style={{ fontSize: 11, padding: "2px 8px" }}
-                        >
-                          ID: {product.productNumber ?? product.id}
-                        </span>
-                      </h4>
+                      <h4 className="product-row-name">{product.name}</h4>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
                         {canEditOrDelete ? (
                           <>

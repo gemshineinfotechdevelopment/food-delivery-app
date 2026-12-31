@@ -1843,15 +1843,16 @@ textarea {
 .products-col-header {
   display: grid;
   grid-template-columns:
-    minmax(240px, 2fr)
-    minmax(130px, 0.9fr)
-    minmax(185px, 1.25fr)
-    125px
-    100px
-    92px;
+    88px
+    minmax(230px, 1.5fr)
+    minmax(115px, 0.75fr)
+    minmax(150px, 0.95fr)
+    minmax(110px, 0.65fr)
+    minmax(78px, 0.45fr)
+    84px;
   align-items: center;
-  gap: 16px;
-  padding: 11px 20px;
+  gap: 14px;
+  padding: 12px 20px;
   border-bottom: 1px solid #e2e8f0;
   background: #ffffff;
   font-size: 12.5px;
@@ -1859,6 +1860,10 @@ textarea {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: #64748b;
+}
+
+.products-col-header > span:first-child {
+  text-align: center;
 }
 
 .products-search-wrap {
@@ -1896,18 +1901,42 @@ textarea {
 .product-row {
   display: grid;
   grid-template-columns:
-    minmax(240px, 2fr)
-    minmax(130px, 0.9fr)
-    minmax(185px, 1.25fr)
-    125px
-    100px
-    92px;
+    88px
+    minmax(230px, 1.5fr)
+    minmax(115px, 0.75fr)
+    minmax(150px, 0.95fr)
+    minmax(110px, 0.65fr)
+    minmax(78px, 0.45fr)
+    84px;
   align-items: center;
-  gap: 16px;
-  min-height: 106px;
-  padding: 13px 20px;
+  gap: 14px;
+  min-height: 98px;
+  padding: 12px 20px;
   border-bottom: 1px solid #e2e8f0;
   background: #ffffff;
+}
+
+.product-row-id {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.product-id-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 54px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .product-row:last-child {
@@ -2170,8 +2199,10 @@ textarea {
     gap: 10px 14px;
   }
 
+  .product-row-id,
   .product-row-left {
     grid-column: 1 / -1;
+    justify-content: flex-start;
   }
 
   .product-row-price {
